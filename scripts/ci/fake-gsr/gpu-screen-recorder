@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""A stand-in for gpu-screen-recorder, for testing Savefile's gpu-screen-recorder backend where the real one can't
+run (CI runners and cloud machines have no GPU, no Wayland and no KMS). It speaks the same command line, signals
+and stdout protocol as the real tool, but makes a test picture instead of capturing the screen:
+
+  --help / --version / --list-monitors       like the real tool
+  -r N -o DIR [-ro DIR] ...                    replay mode: prints "update fps" lines on stderr
+  SIGUSR1                                      writes DIR/Replay_<date>.mkv (the last N s) and prints its path
+  SIGRTMIN                                     starts / stops a recording into the -ro folder, prints its path
+  SIGINT                                       quits
+
+Each -a gives one audio track (sine tones); -s limits the size like the real -s. It only tests Savefile's side:
+signals, stdout parsing, trimming, chapters. It proves nothing about capturing a real Wayland or gamescope screen.
+"""
+import os, signal, subprocess, sys, time, datetime, threading
+
+USAGE = ("usage: gpu-screen-recorder -w <window_id|monitor|focused|portal|region|v4l2_device_path> [-c <container_format>] [-s WxH] "
+         "[-f <fps>] [-a <audio_input>] [-q <quality>] [-r <replay_buffer_size_sec>] [-replay-storage ram|disk] "
+         "[-k h264|hevc|av1] [-ac aac|opus|flac] [-ab <bitrate>] [-fm cfr|vfr|content] [-bm auto|qp|vbr|cbr] "
+         "[-cursor yes|no] [-keyint <value>] [-restore-portal-session yes|no] [-portal-session-token-filepath filepath] "
+         "[-encoder gpu|cpu] [-fallback-cpu-encoding yes|no] [-o <output_file>] [-ro <output_directory>] "
+         "[--list-monitors] [--list-v4l2-devices] [-v yes|no] [--version] [-h|--help]")
+
+args = sys.argv[1:]
+if not args or args[0] in ("-h", "--help"):
+    print(USAGE); sys.exit(0)
+if args[0] == "--version":
+    print("5.10.2-fake"); sys.exit(0)
+if args[0] == "--list-monitors":
+    print("FAKE-1|1920x1080"); sys.exit(0)
+
+opts, audio = {}, []
+i = 0
+while i < len(args):
+    k = args[i]; v = args[i + 1] if i + 1 < len(args) else ""
+    if k == "-a": audio.append(v)
+    else: opts[k] = v
+    i += 2
+for need in ("-w", "-o", "-r"):
+    if need not in opts:
+        print(f"gsr error: {need} missing (this fake only does replay mode)", file=sys.stderr); sys.exit(2)
+
+fps = int(opts.get("-f", "60"))
+replay = int(opts["-r"])
+w, h = 1920, 1080
+if "-s" in opts:
+    mw, mh = (int(x) for x in opts["-s"].split("x"))
+    if mw and mh:
+        scale = min(mw / w, mh / h, 1.0)
+        w, h = int(w * scale) // 2 * 2, int(h * scale) // 2 * 2
+ext = opts.get("-c", "mkv")
+codec = {"hevc": "libx265", "av1": "libaom-av1"}.get(opts.get("-k"), "libx264")
+codec = "libx264"  # the test only needs a valid file; x264 is everywhere
+started = time.time()
+recording = None
+lock = threading.Lock()
+
+def make(path, seconds):
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+           "-f", "lavfi", "-i", f"testsrc2=size={w}x{h}:rate={fps}:duration={seconds:.2f}"]
+    for n, _ in enumerate(audio):
+        cmd += ["-f", "lavfi", "-i", f"sine=frequency={440 + 220 * n}:duration={seconds:.2f}"]
+    cmd += ["-map", "0:v"]
+    for n, _ in enumerate(audio):
+        cmd += ["-map", f"{n + 1}:a"]
+    cmd += ["-c:v", codec, "-preset", "ultrafast", "-g", str(fps * 2), "-pix_fmt", "yuv420p"]
+    if audio: cmd += ["-c:a", "aac"]
+    cmd += [path]
+    subprocess.run(cmd, check=True)
+
+def stamp():
+    return datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+
+def on_usr1(*_):
+    def work():
+        with lock:
+            seconds = max(1.0, min(replay, time.time() - started))
+            path = os.path.join(opts["-o"], f"Replay_{stamp()}.{ext}")
+            make(path, seconds)
+            print(path, flush=True)
+    threading.Thread(target=work).start()
+
+def on_rtmin(*_):
+    global recording
+    if "-ro" not in opts:
+        return
+    if recording is None:
+        recording = time.time()
+        return
+    seconds, recording_start = time.time() - recording, recording
+    recording = None
+    def work():
+        with lock:
+            path = os.path.join(opts["-ro"], f"Video_{stamp()}.{ext}")
+            make(path, max(1.0, seconds))
+            print(path, flush=True)
+    threading.Thread(target=work).start()
+
+signal.signal(signal.SIGUSR1, on_usr1)
+signal.signal(signal.SIGRTMIN, on_rtmin)
+signal.signal(signal.SIGINT, lambda *_: os._exit(0))
+signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
+while True:
+    time.sleep(1)
+    print(f"update fps: {fps}, damage fps: {fps}", file=sys.stderr, flush=True)

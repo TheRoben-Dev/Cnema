@@ -24,7 +24,8 @@ Savefile updates itself after that.
 
 - **macOS:** right-click Cnema.app and choose **Open** (or run `xattr -dr com.apple.quarantine /Applications/Cnema.app`).
 - **Windows:** run `Savefile-…-windows-x64-setup.exe` and choose to install for just you (no administrator needed) or for everyone on the PC (Program Files). It adds Start menu and desktop shortcuts and an entry in Apps to uninstall it. The setup isn't signed, so if SmartScreen shows "Windows protected your PC", click **More info**, then **Run anyway**. The `windows-x64.zip` is the portable version: unzip it anywhere (a USB stick works) and run `Cnema.exe`.
-- **Linux:** install libVLC from your distro first, e.g. `sudo apt install libvlc5 vlc-plugin-base`.
+- **Linux:** install libVLC from your distro first, e.g. `sudo apt install libvlc5 vlc-plugin-base`. See
+  [Linux](#linux) below for clipping on Wayland and in Steam Game Mode.
 
 ## Features
 
@@ -61,13 +62,48 @@ Savefile updates itself after that.
 - **Share:** one-click presets for Discord (10 / 50 MB), vertical 9:16 (smart crop follows the action) and GIF.
 - **Clipping:** a rolling replay buffer with GPU encoding (H.264, HEVC, AV1). Several hotkeys with their own
   clip lengths, webcam overlay, session recording with bookmarks, separate game and mic tracks,
-  per-game profiles and storage limits.
+  per-game profiles and storage limits. Works on X11, Wayland (KDE Plasma 6) and in Steam Game Mode (gamescope)
+  on Linux.
 - **Make it yours:** everything optional can be switched off under **Settings, Features**. Dark and light mode,
   rebindable shortcuts (press **?**), accessibility options, portable mode and settings backup.
 - **Languages:** English and Swedish, following the system language by default. Translations are flat JSON
   files in `src/Cnema/Assets/Lang/` (`"English": "translation"`); `scripts/check-translations.py` lists gaps.
 
 See [CHANGELOG.md](CHANGELOG.md) for what's new in each version.
+
+## Linux
+
+| | Needed for |
+| --- | --- |
+| `libvlc` + base plugins (`libvlc5 vlc-plugin-base` on Debian/Ubuntu, `vlc` on Arch) | playing videos |
+| `ffmpeg` (the tarball brings one; clipping on X11 needs one with `x11grab` and `pulse`, like your distribution's) | thumbnails, exports, clipping on X11 |
+| `gpu-screen-recorder` | clipping on **Wayland** and in **Steam Game Mode** (gamescope) |
+| `pactl` (`pipewire-pulse` or PulseAudio) | listing sound devices in Settings |
+
+**How clips are recorded.** On X11, ffmpeg records the screen (`x11grab`). On Wayland and under gamescope that would
+record a black picture, so Savefile drives [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/)
+instead, which encodes on the graphics card (NVIDIA, AMD and Intel). On KDE Plasma the desktop asks once which
+screen to share and Savefile remembers it; in Steam Game Mode the monitor is recorded directly with no dialog.
+Settings › Clipping › Capture shows which one is in use and why, and can force either. If gpu-screen-recorder is
+missing, Savefile says so (install the `gpu-screen-recorder` package) instead of recording black. Nothing is
+downloaded and nothing runs as root: gpu-screen-recorder runs as Savefile's child process only while clipping is on.
+
+With gpu-screen-recorder some things work a little differently: the replay buffer lives in memory, a saved clip is
+cut from it at the nearest keyframe (up to 2 seconds longer than asked), sessions need gpu-screen-recorder 5 or newer,
+and the webcam overlay needs a version with camera support (Settings says when it's off).
+
+**Hotkeys on Wayland.** Apps can't catch keys on Wayland while a game has focus. Savefile asks the desktop for the
+shortcut through the GlobalShortcuts portal (Plasma 6 asks you to confirm it once). Where there's no such portal,
+bind these commands in your system's keyboard settings; they reach the running copy, even in the tray:
+
+```
+savefile --save-clip        savefile --toggle-session
+savefile --bookmark         savefile --toggle-clipping
+```
+
+**Packages.** The tarball has a `savefile` launcher, a `.desktop` file, an icon and AppStream metadata
+([packaging/linux](packaging/linux/README.md)). A distribution package marks itself with
+`/usr/share/savefile/packaged` (or `SAVEFILE_PACKAGED=1`): Savefile then leaves updates to the package manager.
 
 ## A look around
 

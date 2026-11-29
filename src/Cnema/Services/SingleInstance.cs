@@ -2,6 +2,9 @@ using System.IO.Pipes;
 
 namespace Cnema.Services;
 
+/// <summary>What another launch asks the running copy to do (one byte over the pipe).</summary>
+public enum RemoteAction : byte { Show = 1, SaveClip = 2, Bookmark = 3, ToggleSession = 4, ToggleClipping = 5 }
+
 /// <summary>
 /// Cnema keeps running in the tray, so opening it again must bring back the running copy instead
 /// of starting a second one (which would also fight over the capture). Named pipes work the same
@@ -14,6 +17,31 @@ public sealed class SingleInstance : IDisposable
 
     /// <summary>Raised on a background thread when another launch asked this one to show itself.</summary>
     public event Action? ShowRequested;
+    /// <summary>
+    /// Raised on a background thread for "savefile --save-clip" and friends: on Wayland these commands are what the
+    /// desktop's own keyboard shortcuts run, since apps can't grab keys there. Works with the app in the tray.
+    /// </summary>
+    public event Action<RemoteAction>? ActionRequested;
+
+    /// <summary>The command-line switches that are forwarded to the running copy.</summary>
+    public static readonly IReadOnlyDictionary<string, RemoteAction> CommandLine = new Dictionary<string, RemoteAction>
+    {
+        ["--save-clip"] = RemoteAction.SaveClip,
+        ["--bookmark"] = RemoteAction.Bookmark,
+        ["--toggle-session"] = RemoteAction.ToggleSession,
+        ["--toggle-clipping"] = RemoteAction.ToggleClipping,
+    };
+
+    /// <summary>The action asked for on the command line, if any.</summary>
+    public static RemoteAction? ParseAction(IEnumerable<string> args)
+    {
+        foreach (var a in args)
+            if (CommandLine.TryGetValue(a.Trim().ToLowerInvariant(), out var action)) return action;
+        return null;
+    }
+
+    /// <summary>Hands <paramref name="action"/> to the running copy. False when no copy is running.</summary>
+    public static bool Send(RemoteAction action) => TrySignal(action);
 
     private static Mutex? _mutex;
 
@@ -43,13 +71,13 @@ public sealed class SingleInstance : IDisposable
         }
     }
 
-    private static bool TrySignal()
+    private static bool TrySignal(RemoteAction action = RemoteAction.Show)
     {
         try
         {
             using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
             client.Connect(250);
-            client.WriteByte(1);
+            client.WriteByte((byte)action);
             client.Flush();
             return true;
         }
@@ -68,7 +96,9 @@ public sealed class SingleInstance : IDisposable
                 await using var server = new NamedPipeServerStream(PipeName, PipeDirection.In, 1,
                     PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await server.WaitForConnectionAsync(_cts.Token);
-                if (server.ReadByte() == 1) ShowRequested?.Invoke();
+                var b = server.ReadByte();
+                if (b == (int)RemoteAction.Show) ShowRequested?.Invoke();
+                else if (b is >= 2 and <= 5) ActionRequested?.Invoke((RemoteAction)b);
             }
             catch (OperationCanceledException)
             {

@@ -1,0 +1,25 @@
+[Desktop Entry]
+Type=Application
+Name=Savefile
+GenericName=Video library and game clipper
+GenericName[sv]=Videobibliotek och spelklipp
+Comment=Keep your gaming memories: save the last moments, play and edit clips
+Comment[sv]=Spara dina spelminnen: spara de senaste ögonblicken, spela upp och redigera klipp
+Exec=savefile %U
+Icon=savefile
+Terminal=false
+Categories=AudioVideo;Video;Player;Recorder;
+Keywords=clip;replay;record;screen;video;game;
+StartupWMClass=Cnema
+StartupNotify=true
+Actions=SaveClip;ToggleSession;
+
+[Desktop Action SaveClip]
+Name=Save a clip
+Name[sv]=Spara ett klipp
+Exec=savefile --save-clip
+
+[Desktop Action ToggleSession]
+Name=Start or stop a session
+Name[sv]=Starta eller stoppa en session
+Exec=savefile --toggle-session

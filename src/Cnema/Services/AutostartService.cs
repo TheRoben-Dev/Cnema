@@ -85,9 +85,7 @@ public static class AutostartService
             }
             if (!enabled) { File.Delete(LinuxDesktop); return null; }
             Directory.CreateDirectory(Path.GetDirectoryName(LinuxDesktop)!);
-            File.WriteAllText(LinuxDesktop,
-                "[Desktop Entry]\nType=Application\nName=Savefile\n" +
-                $"Exec=\"{exe}\" {BackgroundFlag}\nX-GNOME-Autostart-enabled=true\nTerminal=false\n");
+            File.WriteAllText(LinuxDesktop, LinuxEntry(exe!, UpdateService.IsPackaged));
             return null;
         }
         catch (Exception ex)
@@ -95,6 +93,15 @@ public static class AutostartService
             return T("Could not change the login item: ") + ex.Message;
         }
     }
+
+    /// <summary>
+    /// The XDG autostart entry. A packaged install starts the launcher on PATH, so the entry keeps working when the
+    /// package manager moves or replaces the install folder; a tarball copy starts itself by its full path.
+    /// </summary>
+    internal static string LinuxEntry(string exe, bool packaged) =>
+        "[Desktop Entry]\nType=Application\nName=Savefile\nIcon=savefile\n" +
+        (packaged ? $"Exec=savefile {BackgroundFlag}\n" : $"Exec=\"{exe}\" {BackgroundFlag}\n") +
+        "X-GNOME-Autostart-enabled=true\nTerminal=false\n";
 
     /// <summary>The app may have been moved since the login item was written: point it at this copy.</summary>
     public static void RefreshIfEnabled()

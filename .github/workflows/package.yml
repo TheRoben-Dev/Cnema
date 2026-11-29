@@ -50,6 +50,21 @@ jobs:
           esac
           "$D/tools/ffmpeg" -hide_banner -version | head -1
           "$D/Cnema" --selftest
+      # Linux clipping, end to end on a virtual X11 screen with a null sound card: the ffmpeg (x11grab) backend for
+      # real, then the gpu-screen-recorder backend against scripts/ci/fake-gsr (a stand-in that speaks its command
+      # line, signals and output, since a runner has no GPU, Wayland or KMS). Each saves a 5-second clip and a session
+      # and checks them with ffprobe (size, not black, two audio tracks, chapters).
+      - name: Linux clipping self-test (X11 for real, Wayland backend with a stand-in recorder)
+        if: matrix.rid == 'linux-x64'
+        timeout-minutes: 8
+        run: |
+          sudo apt-get install -y -qq xvfb pulseaudio x11-xserver-utils ffmpeg
+          export DISPLAY=:99 XDG_SESSION_TYPE=x11 HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          Xvfb :99 -screen 0 1920x1080x24 & sleep 2
+          xsetroot -solid '#8E6BFF'
+          pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=selftest && pactl set-default-sink selftest
+          dist/Cnema/Cnema --selftest-capture --audio --session --software
+          PATH="$PWD/scripts/ci/fake-gsr:$PATH" XDG_SESSION_TYPE=wayland WAYLAND_DISPLAY=wayland-0 dist/Cnema/Cnema --selftest-capture --audio --session
       # The real start, window and all: the loading screen, a small library, the main window. v0.47.0 passed
       # every self-test above yet its main window failed to open on Apple Silicon.
       - name: Start the real app (loading screen, library, main window)

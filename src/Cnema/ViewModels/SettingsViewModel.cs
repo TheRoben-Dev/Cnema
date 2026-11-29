@@ -351,7 +351,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             ? WindowsLoopback.Supported
                 ? T("\"System audio\" records everything you hear, games included, without Savefile's own sounds. Pick your microphone as the second device to add your voice.")
                 : T("Microphones work as they are. For game sound, enable \"Stereo Mix\" in Windows sound settings (or install a loopback device) and pick it here.")
-            : T("Sources ending in \".monitor\" record what the speakers play.");
+            : T("\"System audio\" records what your speakers play and \"Default microphone\" follows the microphone picked in your sound settings. Sources ending in \".monitor\" record one particular output.");
 
     /// <summary>Temp disk the rolling buffer needs; nothing else is written until a clip is saved.</summary>
     public string Footprint
@@ -412,6 +412,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _hotkeyKey = Keys.Contains(c.HotkeyKey) ? c.HotkeyKey : "S";
         _folder = c.ResolvedFolder;
         _separateTracks = c.SeparateTracks;
+        _captureBackend = BackendOption(c);
         foreach (var profile in c.Profiles) Profiles.Add(new ProfileRow(profile));
         foreach (var extra in c.ExtraHotkeys.Take(MaxExtraHotkeys)) AddHotkeyRow(new HotkeyRow(extra));
         _keepDays = Nearest(KeepDaysOptions, c.KeepDays);
@@ -440,6 +441,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public async Task LoadDevicesAsync()
     {
         _ = LoadCodecsAsync();
+        _ = RefreshCaptureStatusAsync();
         var devices = await CaptureProbe.ListDevicesAsync();
         var (a1, a2) = (Audio1, Audio2);
         foreach (var name in devices.Audio)
@@ -462,6 +464,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     private async Task LoadCodecsAsync()
     {
         if (Codec is not null) _codecWanted = Codec.Codec;
+        if (UsesGsr)
+        {
+            Codecs.Clear();
+            foreach (var o in GsrCodecs(HardwareEncoder)) Codecs.Add(o);
+            Codec = Codecs.FirstOrDefault(o => o.Codec == _codecWanted) ?? Codecs.FirstOrDefault();
+            return;
+        }
         var ffmpeg = await CaptureProbe.FindCaptureFfmpegAsync();
         var options = ffmpeg is null
             ? new[] { new CodecOption("h264", "libx264", false) }
@@ -586,6 +595,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         c.HotkeyMeta = HotkeyMeta;
         c.HotkeyKey = HotkeyKey;
         c.SeparateTracks = SeparateTracks;
+        WriteCapture(c);
         c.Profiles = Profiles.Where(p => p.Game.Trim().Length > 0).Select(p => p.ToProfile()).ToList();
         c.ExtraHotkeys = ExtraHotkeys.Select(h => h.ToHotkey()).ToList();
         c.KeepDays = KeepDays.Value;

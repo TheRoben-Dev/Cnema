@@ -21,6 +21,8 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet build src/Cnema/Cnema.csproj -c Release -warnaserror
+      - name: Unit tests
+        run: dotnet test tests/Cnema.Tests -c Release
 
   package:
     if: github.event_name == 'pull_request'

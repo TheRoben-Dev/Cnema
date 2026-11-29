@@ -1,9 +1,13 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Cnema", "src\Cnema\Cnema.csproj", "{4B1E6F2A-7C3D-4E8B-9A1F-2D5C6E7F8A90}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{3F5B7B7A-4BA3-4685-9608-D873BA0F7E7C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cnema.Tests", "tests\Cnema.Tests\Cnema.Tests.csproj", "{C2055F11-62C6-4A29-80A8-7581B294707B}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -15,5 +19,12 @@ Global
 		{4B1E6F2A-7C3D-4E8B-9A1F-2D5C6E7F8A90}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{4B1E6F2A-7C3D-4E8B-9A1F-2D5C6E7F8A90}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{4B1E6F2A-7C3D-4E8B-9A1F-2D5C6E7F8A90}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C2055F11-62C6-4A29-80A8-7581B294707B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C2055F11-62C6-4A29-80A8-7581B294707B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C2055F11-62C6-4A29-80A8-7581B294707B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C2055F11-62C6-4A29-80A8-7581B294707B}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{C2055F11-62C6-4A29-80A8-7581B294707B} = {3F5B7B7A-4BA3-4685-9608-D873BA0F7E7C}
 	EndGlobalSection
 EndGlobal

@@ -91,6 +91,15 @@
                     <ToggleSwitch x:Name="SettingsFirst" Grid.Column="1" Classes="bare" IsChecked="{Binding LaunchAtLogin}" />
                   </Grid>
                   <Border Classes="sep" />
+                  <Grid Classes="row" ColumnDefinitions="*,Auto" IsVisible="{x:Static vm:SettingsViewModel.IsPackaged}">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding #Root.((vm:MainViewModel)DataContext).VersionText}" />
+                      <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="Updates are handled by your system" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="soft" svc:Tr.Content="What's new"
+                            Command="{Binding #Root.((vm:MainViewModel)DataContext).ShowChangelogCommand}" />
+                  </Grid>
+                  <StackPanel IsVisible="{x:Static vm:SettingsViewModel.ShowUpdater}">
                   <Grid Classes="row" ColumnDefinitions="*,Auto">
                     <TextBlock svc:Tr.Text="Tell me when a new version is out" />
                     <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding CheckForUpdates}" />
@@ -119,6 +128,7 @@
                     <Button Grid.Column="3" Classes="soft" svc:Tr.Content="Check now"
                             Command="{Binding #Root.((vm:MainViewModel)DataContext).CheckForUpdatesNowCommand}" />
                   </Grid>
+                  </StackPanel>
                   <Border Classes="sep" />
                   <Grid Classes="row" ColumnDefinitions="*,Auto">
                     <StackPanel Spacing="2">
@@ -357,6 +367,14 @@
                     </StackPanel>
                     <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding ClipEnabled}" />
                   </Grid>
+                  <Border Classes="sep" IsVisible="{x:Static vm:SettingsViewModel.IsLinux}" />
+                  <Grid Classes="row" ColumnDefinitions="*,220" IsVisible="{x:Static vm:SettingsViewModel.IsLinux}">
+                    <StackPanel Spacing="2" Margin="0,0,12,0">
+                      <TextBlock svc:Tr.Text="Capture" />
+                      <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Text="{Binding CaptureStatus}" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1" Classes="field" ItemsSource="{x:Static vm:SettingsViewModel.CaptureBackendOptions}" SelectedItem="{Binding CaptureBackend}" />
+                  </Grid>
                   <Border Classes="sep" />
                   <Grid Classes="row" ColumnDefinitions="*,220">
                     <TextBlock svc:Tr.Text="Clip length" />
@@ -373,6 +391,11 @@
                       <ComboBox Classes="field" Width="74" ItemsSource="{x:Static vm:SettingsViewModel.Keys}" SelectedItem="{Binding HotkeyKey}" />
                     </StackPanel>
                   </Grid>
+                  <StackPanel Spacing="6" Margin="14,0,14,10" IsVisible="{x:Static vm:SettingsViewModel.HotkeyNeedsDesktop}">
+                    <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Text="{Binding HotkeyHint}" />
+                    <SelectableTextBlock Classes="mono" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding ShowHotkeyCommands}"
+                                         Text="{x:Static vm:SettingsViewModel.HotkeyCommands}" />
+                  </StackPanel>
                   <ItemsControl ItemsSource="{Binding ExtraHotkeys}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:HotkeyRow">
@@ -565,8 +588,10 @@
                       <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap"
                                  svc:Tr.Text="Puts you in every clip and session, like a facecam. The camera stays on while clipping is on." />
                     </StackPanel>
-                    <ComboBox Grid.Column="1" Classes="field" ItemsSource="{Binding Cameras}" SelectedItem="{Binding Camera}" />
+                    <ComboBox Grid.Column="1" Classes="field" ItemsSource="{Binding Cameras}" SelectedItem="{Binding Camera}" IsEnabled="{Binding CameraAvailable}" />
                   </Grid>
+                  <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Margin="14,0,14,10" Text="{Binding CameraUnavailable}"
+                             IsVisible="{Binding !CameraAvailable}" />
                   <StackPanel IsVisible="{Binding HasCamera}">
                     <Border Classes="sep" />
                     <Grid Classes="row" ColumnDefinitions="*,220">
