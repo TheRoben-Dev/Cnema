@@ -148,7 +148,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async Task CheckForUpdatesAsync()
     {
-        if (!_settings.Current.CheckForUpdates) return;
+        if (!_settings.Current.CheckForUpdates || UpdateService.IsPackaged) return;
         // The check made first thing at start counts as this one; otherwise ask once startup has finished.
         if (EarlyUpdate.TakeResult(out var early)) ApplyCheckResult(early, null, announce: true);
         else
@@ -252,6 +252,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             $"Library: {_items.Count} videos in {_settings.Current.Folders.Count} folders",
             $"Clipping: enabled={clip.Enabled} state={Clips.State} mode={Clips.CaptureMode ?? "-"} encoder={Clips.Encoder ?? "-"} error={Clips.Error ?? "-"} detail={Clips.ErrorDetail ?? "-"}",
             $"Clip settings: {clip.Seconds}s {clip.Fps}fps height={clip.Height} {clip.BitrateMbps}Mbps codec={clip.Codec} hw={clip.HardwareEncoder} audio1={(clip.Audio1 is null ? "-" : "set")} audio2={(clip.Audio2 is null ? "-" : "set")} hotkey={clip.HotkeyText} hotkeyRefused={_hotkeyRefused} extraHotkeys={clip.ExtraHotkeys.Count} extraRefused={_refusedExtras.Count}",
+            CaptureDiagnostics(),
             SmartDiagnostics(),
             "",
             "--- log ---",
@@ -470,7 +471,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 string.Join(T(" and "), RefusedHotkeys))
             : ClipNotes is { Length: > 0 } notes ? $"{HotkeySummary}. {notes}" : HotkeySummary,
         ClipState.Error => Clips.Error ?? "",
-        ClipState.Starting => "",
+        ClipState.Starting => ClipNotes,
         _ => T("Record in the background and save moments after they happen."),
     };
     private string ClipNotes => string.Join(" ", new[] { Clips.CaptureNote, Clips.CameraNote }.Where(n => !string.IsNullOrEmpty(n)));
@@ -1133,6 +1134,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
             _hotkeyRefused = !_hotkey.Register(clip.HotkeyCtrl, clip.HotkeyAlt, clip.HotkeyShift, clip.HotkeyMeta, clip.HotkeyKey);
             RegisterExtraHotkeys(clip);
+            BindDesktopShortcuts(clip);
         }
         else
         {

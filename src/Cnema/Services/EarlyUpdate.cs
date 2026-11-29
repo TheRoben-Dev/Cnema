@@ -118,7 +118,7 @@ public static class EarlyUpdate
         try
         {
             var settings = new SettingsStore();
-            if (!settings.Current.CheckForUpdates) return false;
+            if (!settings.Current.CheckForUpdates || UpdateService.IsPackaged) return false;
             Loc.Apply(settings.Current.Language);
             // A second launch while this one downloads should find it, not start a download of its own.
             using var guard = new SingleInstance();

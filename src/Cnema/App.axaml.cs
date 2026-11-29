@@ -122,7 +122,7 @@ public partial class App : Application
     /// unless that points the check at a test feed.
     /// </summary>
     private static bool WantsUpdateCheck(IClassicDesktopStyleApplicationLifetime desktop, SettingsStore settings) =>
-        settings.Current.CheckForUpdates && Environment.GetEnvironmentVariable("CNEMA_NO_EARLY_UPDATE") != "1" &&
+        settings.Current.CheckForUpdates && !UpdateService.IsPackaged && Environment.GetEnvironmentVariable("CNEMA_NO_EARLY_UPDATE") != "1" &&
         (desktop.Args?.Contains(StartSelfTestFlag) != true || Environment.GetEnvironmentVariable("CNEMA_UPDATE_API") is { Length: > 0 });
 
     /// <summary>
@@ -229,6 +229,7 @@ public partial class App : Application
 
         _instance = new SingleInstance();
         _instance.ShowRequested += () => Dispatcher.UIThread.Post(ShowWindow);
+        _instance.ActionRequested += a => Dispatcher.UIThread.Post(() => _vm?.RunRemoteAction(a));
         _instance.Listen();
 
         // macOS: clicking the Dock icon of the running app brings the window back.

@@ -11,8 +11,16 @@ internal static class Program
         if (args.Contains("--selftest")) return SelfTest();
         if (args.Contains(VlcBootstrap.CacheFlag)) return VlcBootstrap.WriteCache();
         if (Array.IndexOf(args, "--selftest-models") is var mi and >= 0) return ModelSelfTest(args.Skip(mi + 1).FirstOrDefault());
+        if (args.Contains("--selftest-shortcuts")) return ShortcutsSelfTest();
         if (args.Contains("--selftest-capture")) return CaptureSelfTest(args.Contains("--break-ddagrab"), args.Contains("--system-audio"));
         if (Array.IndexOf(args, "--selftest-update") is var ui and >= 0 && ui + 1 < args.Length) return UpdateService.SelfTestInstallerUpdate(args[ui + 1]);
+        // savefile --save-clip / --bookmark / --toggle-session / --toggle-clipping: tell the running copy, then exit.
+        if (SingleInstance.ParseAction(args) is { } action)
+        {
+            if (SingleInstance.Send(action)) return 0;
+            Console.Error.WriteLine("Savefile isn't running. Start it first (for example: savefile --background).");
+            return 1;
+        }
         Log.HookUnhandled();
         Log.Info($"Cnema {UpdateService.CurrentText} starting on {System.Runtime.InteropServices.RuntimeInformation.OSDescription}");
         // Cnema can live in the tray: a second launch just brings the running copy forward.
@@ -30,6 +38,7 @@ internal static class Program
     /// </summary>
     private static int CaptureSelfTest(bool breakDdagrab, bool systemAudio = false)
     {
+        if (OperatingSystem.IsLinux()) return LinuxCaptureSelfTest(Environment.GetCommandLineArgs());
         var settings = new SettingsStore();
         var clip = settings.Current.Clip;
         clip.Enabled = true;
@@ -40,7 +49,7 @@ internal static class Program
         if (systemAudio) clip.Audio1 = CaptureProbe.SystemAudio;
         clip.Folder = Path.Combine(Path.GetTempPath(), "savefile-selftest-clips");
         clip.Profiles.Clear();
-        ClipService.BreakDdagrabForTest = breakDdagrab;
+        FfmpegCapture.BreakDdagrabForTest = breakDdagrab;
         using var clips = new ClipService(settings);
         clips.ApplyAsync().GetAwaiter().GetResult();
         var until = DateTime.UtcNow.AddSeconds(90);
@@ -67,6 +76,110 @@ internal static class Program
         }
         Console.WriteLine(ok ? "capture selftest OK" : "capture selftest FAILED");
         return ok ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Linux: starts the backend this session would use (or the one given with --backend ffmpeg|gsr), saves a
+    /// 5-second clip and checks it with ffprobe: a video stream 720 pixels high (the screen must be at least that
+    /// tall), pictures that aren't all black, and the audio tracks asked for (--audio: System audio and the default
+    /// microphone as two separate tracks). With --session it also records a short session with a bookmark.
+    /// </summary>
+    private static int LinuxCaptureSelfTest(string[] args)
+    {
+        string? Arg(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        var settings = new SettingsStore();
+        var clip = settings.Current.Clip;
+        clip.Enabled = true;
+        clip.Backend = Arg("--backend") ?? CaptureBackends.Auto;
+        clip.HardwareEncoder = !args.Contains("--software");
+        clip.Fps = 30;
+        clip.Height = 720;
+        clip.Seconds = 5;
+        clip.Camera = null;
+        var audio = args.Contains("--audio");
+        clip.Audio1 = audio ? CaptureProbe.SystemAudio : null;
+        clip.Audio2 = audio ? CaptureProbe.DefaultMicrophone : null;
+        clip.SeparateTracks = true;
+        clip.Folder = Path.Combine(Path.GetTempPath(), "savefile-selftest-clips");
+        clip.Profiles.Clear();
+        clip.ExtraHotkeys.Clear();
+        settings.Current.Features.RecoverSessions = true;
+        using var clips = new ClipService(settings);
+        Console.WriteLine($"backend: {clips.Kind} ({clips.Choice.Reason}), session {clips.Choice.Session}");
+        clips.ApplyAsync().GetAwaiter().GetResult();
+        var until = DateTime.UtcNow.AddSeconds(120); // the portal picker may be showing
+        while (DateTime.UtcNow < until && clips.State is not (ClipState.Recording or ClipState.Error or ClipState.Off))
+            Thread.Sleep(500);
+        Console.WriteLine($"capture: state={clips.State} mode={clips.CaptureMode} encoder={clips.Encoder}");
+        if (clips.CaptureNote is { } note) Console.WriteLine($"note: {note}");
+        if (clips.Error is { } error) Console.WriteLine($"error: {error}");
+        if (clips.ErrorDetail is { } detail) Console.WriteLine($"detail: {detail}");
+        if (clips.State != ClipState.Recording) { Console.WriteLine("capture selftest FAILED"); return 1; }
+
+        Thread.Sleep(9_000);
+        var saved = clips.SaveClipAsync("Selftest", 5).GetAwaiter().GetResult();
+        Console.WriteLine($"saved: {saved ?? "nothing"}");
+        var ok = saved is not null && CheckClip(saved, 720, audio ? 2 : 0, 4, 8);
+        if (ok && args.Contains("--session"))
+        {
+            ok = clips.StartSession("Selftest");
+            Thread.Sleep(3_000);
+            clips.AddBookmark();
+            Thread.Sleep(3_000);
+            var session = clips.StopSessionAsync().GetAwaiter().GetResult();
+            Console.WriteLine($"session: {session ?? "nothing"}");
+            ok = ok && session is not null && CheckClip(session, 720, audio ? 2 : 0, 4, 30);
+            if (session is not null)
+            {
+                var chapters = ProcessRunner.RunAsync(ToolLocator.Ffprobe ?? "ffprobe", new[] { "-v", "error", "-show_chapters", "-of", "csv=p=0", session }).GetAwaiter().GetResult();
+                var count = chapters.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
+                Console.WriteLine($"  chapters: {count}");
+                ok = ok && count == 2;
+            }
+        }
+        Console.WriteLine(ok ? "capture selftest OK" : "capture selftest FAILED");
+        return ok ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Linux Wayland: asks the desktop for the global shortcuts (the portal may show its confirmation dialog), then
+    /// reports every press for 30 seconds. Shows whether the GlobalShortcuts portal works on this desktop.
+    /// </summary>
+    private static int ShortcutsSelfTest()
+    {
+        var presses = 0;
+        GlobalShortcutsPortal.Activated += id => { presses++; Console.WriteLine($"pressed: {id}"); };
+        GlobalShortcutsPortal.BindOnceAsync(GlobalShortcutsPortal.Trigger(true, true, false, false, "S")).GetAwaiter().GetResult();
+        Console.WriteLine($"portal: {GlobalShortcutsPortal.Status}");
+        if (!GlobalShortcutsPortal.Bound) return 1;
+        var wait = Environment.GetEnvironmentVariable("SAVEFILE_SHORTCUT_WAIT") is { } w && int.TryParse(w, out var s) ? s : 30;
+        Console.WriteLine($"Press the shortcuts now (waiting {wait} s)…");
+        Thread.Sleep(TimeSpan.FromSeconds(wait));
+        Console.WriteLine($"{presses} press(es) seen");
+        GlobalShortcutsPortal.Close();
+        return 0;
+    }
+
+    /// <summary>ffprobe checks of a saved clip: size, length, audio track count, and pictures that aren't black.</summary>
+    private static bool CheckClip(string file, int height, int audioTracks, double minSeconds, double maxSeconds)
+    {
+        var ffprobe = ToolLocator.Ffprobe ?? "ffprobe";
+        var r = ProcessRunner.RunAsync(ffprobe, new[] { "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:format=duration", "-of", "default=nw=1", file })
+            .GetAwaiter().GetResult();
+        var lines = r.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var l in lines) Console.WriteLine($"  {l}");
+        var videos = lines.Count(l => l == "codec_type=video");
+        var audios = lines.Count(l => l == "codec_type=audio");
+        var h = lines.Where(l => l.StartsWith("height=")).Select(l => int.TryParse(l[7..], out var v) ? v : 0).FirstOrDefault();
+        var duration = lines.Where(l => l.StartsWith("duration=")).Select(l => double.TryParse(l[9..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0).FirstOrDefault();
+        // Average brightness of every frame: a black capture (the classic Wayland x11grab failure) stays near 16.
+        var stats = ProcessRunner.RunAsync(ToolLocator.Ffmpeg ?? "ffmpeg", new[] { "-hide_banner", "-i", file, "-an", "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YMAX", "-f", "null", "-" })
+            .GetAwaiter().GetResult();
+        var ymax = System.Text.RegularExpressions.Regex.Matches(stats.StdErr, @"YMAX=(\d+)").Select(m => int.Parse(m.Groups[1].Value)).ToList();
+        var lit = ymax.Count(y => y > 40);
+        Console.WriteLine($"  check: {videos} video ({h} px high), {audios} audio, {duration:0.0} s, {lit}/{ymax.Count} frames not black");
+        return videos == 1 && h == height && audios == audioTracks && duration >= minSeconds && duration <= maxSeconds
+               && ymax.Count > 0 && lit >= ymax.Count / 2;
     }
 
     public static AppBuilder BuildAvaloniaApp() =>

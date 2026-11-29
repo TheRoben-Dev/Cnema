@@ -38,7 +38,7 @@ jobs:
         run: |
           awk -v v="${TAG#v}" '$0 == "## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Savefile $TAG." > notes.md
-          printf '\n**Installing:** macOS: unzip, move Cnema.app to Applications, then right-click and Open the first time (the app file keeps its old name for now so updates keep working; it shows as Savefile). Windows: run the Savefile setup (choose just you or everyone on the PC; Windows SmartScreen may warn the first time because the installer is not signed: click More info, then Run anyway), or take the zip to run it without installing (portable, e.g. from a USB stick). Linux: needs libvlc5, vlc-plugin-base and ffmpeg from your distribution. Savefile (formerly Cnema) installs later versions by itself.\n' >> notes.md
+          printf '\n**Installing:** macOS: unzip, move Cnema.app to Applications, then right-click and Open the first time (the app file keeps its old name for now so updates keep working; it shows as Savefile). Windows: run the Savefile setup (choose just you or everyone on the PC; Windows SmartScreen may warn the first time because the installer is not signed: click More info, then Run anyway), or take the zip to run it without installing (portable, e.g. from a USB stick). Linux: needs libvlc5, vlc-plugin-base and ffmpeg from your distribution, plus gpu-screen-recorder for clipping on Wayland or in Steam Game Mode; put the savefile launcher on PATH. Savefile (formerly Cnema) installs later versions by itself.\n' >> notes.md
           cat notes.md
       - uses: softprops/action-gh-release@v2
         with:

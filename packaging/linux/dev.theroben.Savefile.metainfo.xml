@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata for software centres (Discover, GNOME Software) and distribution packages. -->
+<component type="desktop-application">
+  <id>dev.theroben.Savefile</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Savefile</name>
+  <summary>Keep your gaming memories: clip, play and relive them</summary>
+  <summary xml:lang="sv">Spara dina spelminnen: klipp, spela upp och återupplev dem</summary>
+  <description>
+    <p>
+      Savefile is a video library and background game clipper. It keeps the last moments of whatever you play in
+      a buffer and saves them as a clip when you press a shortcut, records whole sessions with bookmarks, and
+      plays, trims and exports your clips in a library that remembers who was there.
+    </p>
+    <p>
+      Everything stays on your computer: no account, no upload, no tracking. Smart features run locally and are
+      optional.
+    </p>
+    <p>
+      On Wayland and in Steam Game Mode (gamescope), clipping uses gpu-screen-recorder for GPU-encoded capture.
+    </p>
+  </description>
+  <launchable type="desktop-id">savefile.desktop</launchable>
+  <icon type="stock">savefile</icon>
+  <url type="homepage">https://github.com/TheRoben-Dev/Cnema</url>
+  <url type="bugtracker">https://github.com/TheRoben-Dev/Cnema/issues</url>
+  <developer id="dev.theroben">
+    <name>TheRoben</name>
+  </developer>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Video</category>
+  </categories>
+  <keywords>
+    <keyword>clip</keyword>
+    <keyword>replay</keyword>
+    <keyword>screen recorder</keyword>
+    <keyword>game</keyword>
+  </keywords>
+  <provides>
+    <binary>savefile</binary>
+  </provides>
+  <recommends>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </recommends>
+  <content_rating type="oars-1.1" />
+</component>

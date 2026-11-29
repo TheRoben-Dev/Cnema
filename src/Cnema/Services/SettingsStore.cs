@@ -368,6 +368,11 @@ public sealed class ClipSettings
     public int Height { get; set; } = 1080;
     public int BitrateMbps { get; set; } = 12;
     public int AudioBitrateKbps { get; set; } = 160;
+    /// <summary>
+    /// Linux: how the screen is recorded. "auto" picks gpu-screen-recorder on Wayland and gamescope and ffmpeg
+    /// (x11grab) on X11; "ffmpeg" or "gsr" forces one. Ignored on macOS and Windows.
+    /// </summary>
+    public string Backend { get; set; } = CaptureBackends.Auto;
     /// <summary>"h264", "hevc" or "av1"; unsupported choices fall back to H.264.</summary>
     public string Codec { get; set; } = "h264";
     /// <summary>False forces the software (x264) encoder.</summary>
@@ -476,7 +481,8 @@ public sealed class SettingsStore
         if (clip.AudioSettled) return;
         clip.AudioSettled = true;
         var systemAudio = OperatingSystem.IsWindows() ? WindowsLoopback.Supported
-            : OperatingSystem.IsMacOS() && CaptureProbe.SystemAudioHelper is not null;
+            : OperatingSystem.IsMacOS() ? CaptureProbe.SystemAudioHelper is not null
+            : OperatingSystem.IsLinux(); // the default output's monitor, through PulseAudio or PipeWire
         if (systemAudio && string.IsNullOrWhiteSpace(clip.Audio1) && string.IsNullOrWhiteSpace(clip.Audio2))
         {
             clip.Audio1 = CaptureProbe.SystemAudio;

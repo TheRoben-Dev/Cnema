@@ -31,6 +31,8 @@ public static class CaptureProbe
     private static bool _ffmpegResolved;
     private static bool? _ddagrab;
     private static readonly Dictionary<string, bool> EncoderOk = new();
+    /// <summary>The app's settings, so device lists match the capture backend picked there. Set at start-up.</summary>
+    public static SettingsStore? Settings { get; set; }
 
     /// <summary>The capture source ffmpeg must support on this OS.</summary>
     public static string RequiredInput =>
@@ -43,19 +45,27 @@ public static class CaptureProbe
     public static async Task<string?> FindCaptureFfmpegAsync()
     {
         lock (Gate) if (_ffmpegResolved) return _ffmpeg;
-        string? found = null;
+        string? found = null, withoutSound = null;
         foreach (var candidate in ToolLocator.FindAll("ffmpeg"))
         {
             var r = await RunQuiet(candidate, "-hide_banner", "-devices");
-            if (r is not null && Regex.IsMatch(r.StdOut, $@"^\s*D[E ]?\s+{RequiredInput}\b", RegexOptions.Multiline))
+            if (r is null || !HasDevice(r.StdOut, RequiredInput)) continue;
+            // Linux: the static ffmpeg in the download can't open PulseAudio/PipeWire sound; prefer one that can.
+            if (OperatingSystem.IsLinux() && !HasDevice(r.StdOut, "pulse"))
             {
-                found = candidate;
-                break;
+                withoutSound ??= candidate;
+                continue;
             }
+            found = candidate;
+            break;
         }
+        found ??= withoutSound;
         lock (Gate) { _ffmpeg = found; _ffmpegResolved = true; }
         return found;
     }
+
+    private static bool HasDevice(string devices, string name) =>
+        Regex.IsMatch(devices, $@"^\s*D[E ]?\s+{name}\b", RegexOptions.Multiline);
 
     /// <summary>Windows: Desktop Duplication capture (GPU frames, far cheaper than gdigrab).</summary>
     public static async Task<bool> HasDdagrabAsync(string ffmpeg)
@@ -116,6 +126,37 @@ public static class CaptureProbe
 
     // ---------- macOS system audio ----------
     public const string SystemAudio = "System audio (everything you hear)";
+    /// <summary>Linux: whatever microphone is the system default (PulseAudio/PipeWire), followed when it changes.</summary>
+    public const string DefaultMicrophone = "Default microphone";
+
+    /// <summary>The PulseAudio source ffmpeg opens for a device as Settings stores it.</summary>
+    public static string PulseSource(string device) => device switch
+    {
+        SystemAudio => "@DEFAULT_MONITOR@",
+        DefaultMicrophone => "@DEFAULT_SOURCE@",
+        _ => device,
+    };
+
+    /// <summary>
+    /// Which capture backend clipping uses here and why, plus what's missing for it. Shown in Settings ›
+    /// Clipping and written to the diagnostics. Null on macOS and Windows, where there's no choice.
+    /// </summary>
+    public static async Task<string?> BackendStatusAsync(string? setting)
+    {
+        if (!OperatingSystem.IsLinux()) return null;
+        var choice = CaptureBackends.Current(setting);
+        if (choice.Kind == CaptureBackendKind.Gsr)
+        {
+            var gsr = await GsrInfo.FindAsync();
+            if (gsr is null) return F("Capture: {0}.", choice.Reason) + " " + CaptureBackends.MissingGsrMessage;
+            var how = CaptureBackends.UsesPortal(choice.Session)
+                ? T("The first time, pick the screen in the window your desktop shows; Savefile remembers it.")
+                : T("Records the monitor directly, without a screen picker.");
+            return F("Capture: {0} ({1}).", choice.Reason, gsr.Version) + " " + how;
+        }
+        var ffmpeg = await FindCaptureFfmpegAsync();
+        return F("Capture: {0}.", choice.Reason) + (ffmpeg is null ? " " + T("No ffmpeg with x11grab was found: install ffmpeg from your distribution.") : "");
+    }
 
     /// <summary>The ScreenCaptureKit helper bundled with the macOS app, if this Mac can run it.</summary>
     public static string? SystemAudioHelper =>
@@ -156,12 +197,23 @@ public static class CaptureProbe
             }
             if (OperatingSystem.IsLinux())
             {
-                var audio = new List<string>();
+                // The defaults first: they follow the system's sound settings when headsets come and go.
+                var audio = new List<string> { SystemAudio, DefaultMicrophone };
                 var r = await RunQuiet("pactl", "list", "short", "sources");
                 if (r is { ExitCode: 0 })
                     audio.AddRange(r.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries)
                         .Select(l => l.Split('\t')).Where(c => c.Length > 1).Select(c => c[1]));
-                return new CaptureDevices(new[] { "Whole desktop" }, audio) { Cameras = ListV4l2Cameras() };
+                IReadOnlyList<string> screens = new[] { "Whole desktop" };
+                var choice = CaptureBackends.Current(Settings?.Current.Clip.Backend);
+                if (choice.Kind == CaptureBackendKind.Gsr)
+                {
+                    // The portal asks which screen; elsewhere gpu-screen-recorder records a monitor by name.
+                    var gsr = CaptureBackends.UsesPortal(choice.Session) ? null : await GsrInfo.FindAsync();
+                    var monitors = gsr is null ? Array.Empty<string>() : await gsr.ListMonitorsAsync();
+                    screens = CaptureBackends.UsesPortal(choice.Session) ? new[] { T("Picked in your desktop's screen picker") }
+                        : monitors.Count > 0 ? monitors : new[] { T("First monitor") };
+                }
+                return new CaptureDevices(screens, audio) { Cameras = ListV4l2Cameras() };
             }
         }
         catch { /* fall through to "nothing found" */ }

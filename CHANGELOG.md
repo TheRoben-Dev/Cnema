@@ -2,6 +2,14 @@
 
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
+## 0.54.0
+- Clipping works on Linux under Wayland (KDE Plasma 6) and in Steam Game Mode (gamescope). There, Savefile records with gpu-screen-recorder, which encodes on the graphics card (NVIDIA, AMD and Intel). On Plasma your desktop asks once which screen to share and Savefile remembers it; in Game Mode the monitor is recorded directly. Saving clips, sessions with bookmarks (as chapters), separate game and mic tracks and crash-safe sessions all work. X11, Windows and macOS record exactly as before.
+- If gpu-screen-recorder isn't installed, Savefile now says so and which package to install, instead of recording a black screen. Settings › Clipping › Capture shows which recorder is in use and why, and can force either one.
+- New commands for keyboard shortcuts: `savefile --save-clip`, `--bookmark`, `--toggle-session` and `--toggle-clipping` reach the copy that's running, even in the tray. On Wayland, Savefile also asks your desktop for the save shortcut (Plasma asks you to confirm it once); where that isn't possible, Settings shows these commands to bind in your system's keyboard settings.
+- Linux sound: "System audio" and "Default microphone" now follow your sound settings when headsets come and go.
+- Installed from your distribution's package manager? Savefile now leaves updates to it and says "Updates are handled by your system", and Launch at login starts `savefile --background`.
+- The Linux download now has a `savefile` launcher, a menu entry, a scalable icon and AppStream metadata.
+
 ## 0.53.0
 - A fresh look for the library. Clips sit on clean tiles with more room between them, and one soft violet highlight glides from card to card as you move the pointer or tab through them, staying on its card while you scroll. Toolbar buttons and the sort menu are flat chips, the search box is borderless, and sections have "// EVERYTHING"-style headings. Keyboard focus shows as a clear violet ring. Your theme stays the same; Light, Dark and Same as system all get the new look.
 - Mochi is now 3D, shaded like an anime character: two crisp tones, a small bright highlight, light glowing through the bottom edge and a thin outline. He's also a proper slime now. He's a low, wide dome with a round top and a flat base that sits on the ground, and he moves with more weight: deeper squashes, slower wobbles and heavier landings.

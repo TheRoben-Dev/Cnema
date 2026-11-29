@@ -35,6 +35,18 @@ public static class UpdateService
         : OperatingSystem.IsWindows() ? (IsInstalled ? "windows-x64-setup.exe" : "windows-x64.zip")
         : "linux-x64.tar.gz";
 
+    /// <summary>
+    /// Installed by the system's package manager (a distribution package drops /usr/share/savefile/packaged, or
+    /// sets SAVEFILE_PACKAGED=1). Then the package manager owns the app's files: Savefile never checks for, downloads
+    /// or installs updates itself, and Settings says "Updates are handled by your system".
+    /// </summary>
+    public static bool IsPackaged { get; } = DetectPackaged(Environment.GetEnvironmentVariable("SAVEFILE_PACKAGED"),
+        OperatingSystem.IsLinux() && File.Exists(PackagedMarker));
+
+    public const string PackagedMarker = "/usr/share/savefile/packaged";
+
+    internal static bool DetectPackaged(string? env, bool markerExists) => env?.Trim() == "1" || markerExists;
+
     /// <summary>The installer's AppId: the key of Savefile's entry under Apps (the "_is1" suffix is Inno Setup's).</summary>
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{7E6B1C3A-5D2F-4E8B-9A41-2C5D7F1E0B93}_is1";
 
@@ -72,6 +84,7 @@ public static class UpdateService
     /// <summary>Like <see cref="CheckAsync"/>, but also says why nothing came back.</summary>
     public static async Task<(UpdateInfo? Update, string? Error)> CheckDetailedAsync(CancellationToken ct = default)
     {
+        if (IsPackaged) return (null, T("Updates are handled by your system"));
         try
         {
             using var http = NewClient(TimeSpan.FromSeconds(10));
@@ -183,6 +196,7 @@ public static class UpdateService
     /// </summary>
     public static async Task<string> DownloadAsync(UpdateInfo info, IProgress<double>? progress, CancellationToken ct)
     {
+        if (IsPackaged) throw new InvalidOperationException(T("Updates are handled by your system"));
         if (info.AssetUrl is null) throw new InvalidOperationException(T("This release has no build for this system."));
         try { if (Directory.Exists(StageDir)) Directory.Delete(StageDir, true); } catch { /* reused below */ }
         Directory.CreateDirectory(StageDir);
@@ -252,6 +266,7 @@ public static class UpdateService
     /// </summary>
     public static void ApplyAndRestart(string newApp, bool background)
     {
+        if (IsPackaged) throw new InvalidOperationException("Packaged install: the system's package manager updates it.");
         var root = InstallRoot ?? throw new InvalidOperationException("Not an installed build.");
         var pid = Environment.ProcessId;
         Log.Info($"Installing update from {newApp} over {root}");
