@@ -66,7 +66,7 @@ public class LaunchArgsTests
 {
     private const string Cwd = "/home/me/Videos";
 
-    [Fact]
+    [LinuxFact]
     public void NothingMeansNothing()
     {
         Assert.Equal(LaunchArgs.None, LaunchArgs.Parse(Array.Empty<string>(), Cwd));
@@ -74,7 +74,7 @@ public class LaunchArgsTests
         Assert.Equal(LaunchArgs.None, LaunchArgs.Parse(new[] { "--background" }, Cwd));
     }
 
-    [Fact]
+    [LinuxFact]
     public void StatusWithAndWithoutJson()
     {
         var json = LaunchArgs.Parse(new[] { "status", "--json" }, Cwd);
@@ -86,7 +86,7 @@ public class LaunchArgsTests
         Assert.False(plain.Json);
     }
 
-    [Fact]
+    [LinuxFact]
     public void StatusOnlyCountsAsTheFirstWord()
     {
         // "savefile --edit status" edits a file called status in this folder.
@@ -95,7 +95,7 @@ public class LaunchArgsTests
         Assert.Equal("/home/me/Videos/status", a.Path);
     }
 
-    [Theory]
+    [LinuxTheory]
     [InlineData("/data/clips/a.mp4", "/data/clips/a.mp4")]
     [InlineData("a.mp4", "/home/me/Videos/a.mp4")]
     [InlineData("../b.mkv", "/home/me/b.mkv")]
@@ -108,7 +108,7 @@ public class LaunchArgsTests
         Assert.Null(a.Error);
     }
 
-    [Theory]
+    [LinuxTheory]
     [InlineData("--edit", "clip.mp4")]
     [InlineData("clip.mp4", "--edit")]
     [InlineData("--EDIT", "clip.mp4")]
@@ -119,7 +119,7 @@ public class LaunchArgsTests
         Assert.Equal("/home/me/Videos/clip.mp4", a.Path);
     }
 
-    [Fact]
+    [LinuxFact]
     public void EditWithEquals()
     {
         var a = LaunchArgs.Parse(new[] { "--edit=/x/y.mp4" }, Cwd);
@@ -127,7 +127,7 @@ public class LaunchArgsTests
         Assert.Equal("/x/y.mp4", a.Path);
     }
 
-    [Fact]
+    [LinuxFact]
     public void EditWithoutAPathIsAnError()
     {
         var a = LaunchArgs.Parse(new[] { "--edit" }, Cwd);
@@ -135,14 +135,14 @@ public class LaunchArgsTests
         Assert.Null(a.Path);
     }
 
-    [Fact]
+    [LinuxFact]
     public void SwitchesAreNotFiles()
     {
         var a = LaunchArgs.Parse(new[] { "--background", "--json", "clip.mp4" }, Cwd);
         Assert.Equal("/home/me/Videos/clip.mp4", a.Path);
     }
 
-    [Fact]
+    [LinuxFact]
     public void DoubleDashAllowsNamesThatLookLikeSwitches()
     {
         var a = LaunchArgs.Parse(new[] { "--edit", "--", "-odd name.mp4" }, Cwd);
@@ -150,7 +150,7 @@ public class LaunchArgsTests
         Assert.Equal("/home/me/Videos/-odd name.mp4", a.Path);
     }
 
-    [Fact]
+    [LinuxFact]
     public void TheFirstFileWins()
     {
         // %F can hand over several files; Savefile plays the first.
@@ -158,7 +158,7 @@ public class LaunchArgsTests
         Assert.Equal("/home/me/Videos/one.mp4", a.Path);
     }
 
-    [Fact]
+    [LinuxFact]
     public void HomeIsExpanded()
     {
         var a = LaunchArgs.Parse(new[] { "~/clip.mp4" }, Cwd);
@@ -180,10 +180,9 @@ public class SingleInstanceDesktopTests
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(2), $"took {sw.Elapsed}");
     }
 
-    [Fact]
+    [LinuxFact]
     public async Task StatusAndOpenReachTheRunningCopy()
     {
-        if (!OperatingSystem.IsLinux()) return;
         using var server = new SingleInstance(_pipe) { StatusProvider = () => "{\"running\":true,\"clipping\":true}" };
         var opened = new TaskCompletionSource<(string, bool)>();
         server.OpenRequested += (p, e) => opened.TrySetResult((p, e));
@@ -199,4 +198,15 @@ public class SingleInstanceDesktopTests
         Assert.Equal("/videos/å clip.mp4", path);
         Assert.True(edit);
     }
+}
+
+/// <summary>The desktop integration (and its Unix paths) is Linux only; elsewhere these tests show as skipped.</summary>
+public sealed class LinuxFactAttribute : FactAttribute
+{
+    public LinuxFactAttribute() { if (!OperatingSystem.IsLinux()) Skip = "Linux only"; }
+}
+
+public sealed class LinuxTheoryAttribute : TheoryAttribute
+{
+    public LinuxTheoryAttribute() { if (!OperatingSystem.IsLinux()) Skip = "Linux only"; }
 }
