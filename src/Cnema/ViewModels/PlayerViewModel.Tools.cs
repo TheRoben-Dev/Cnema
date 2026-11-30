@@ -129,6 +129,9 @@ public sealed partial class PlayerViewModel
         ShowPage(page);
     }
 
+    /// <summary>The editor's Trim page (a video opened with "savefile --edit" or a notification's Trim button).</summary>
+    public void ShowTrimPage() => ShowPage(ToolPage.Trim);
+
     private void ShowPage(ToolPage page)
     {
         if (!IsAvailable(page)) return;

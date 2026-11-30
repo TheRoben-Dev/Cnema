@@ -101,6 +101,30 @@ savefile --save-clip        savefile --toggle-session
 savefile --bookmark         savefile --toggle-clipping
 ```
 
+**Notifications.** "Clip saved", "Session saved" and "Clipping can't run" go to the desktop's notification centre
+(org.freedesktop.Notifications) under Savefile's name and icon, with buttons: **Open** plays the clip in Savefile,
+**Trim** opens it in the editor and **Show in folder** opens the file manager with the clip selected (Dolphin and
+others through org.freedesktop.FileManager1, otherwise the folder opens). Settings › Clipping › "Notify me when a clip is
+saved" switches them off. In Steam Game Mode there's usually no notification centre; the message then shows in Savefile only,
+as before.
+
+**Status for panels and scripts.** `savefile status --json` asks the running copy how it's doing, in well under a
+second, without opening a window:
+
+```json
+{ "running": true, "clipping": true, "bufferSeconds": 30,
+  "session": { "active": false, "startedAt": null, "bookmarks": 0 },
+  "backend": "gpu-screen-recorder",
+  "lastClip": { "path": "/home/you/Videos/Savefile/Clip 2026-11-30 18-02-11.mp4", "at": "2026-11-30T17:02:11Z", "seconds": 30 } }
+```
+
+With no copy running it prints `{"running":false}` (exit code 0). Times are UTC; `lastClip` is the last clip saved
+since Savefile started, or null. `savefile status` without `--json` prints the same for people.
+
+**Opening videos.** `savefile clip.mp4` plays a video in the running copy (or starts Savefile with it), and
+`savefile --edit clip.mp4` opens it in the editor. The menu entry lists Savefile under "Open with" for MP4, MKV and
+WebM videos; it never makes itself the default player.
+
 **Packages.** The tarball has a `savefile` launcher, a `.desktop` file, an icon and AppStream metadata
 ([packaging/linux](packaging/linux/README.md)). A distribution package marks itself with
 `/usr/share/savefile/packaged` (or `SAVEFILE_PACKAGED=1`): Savefile then leaves updates to the package manager.

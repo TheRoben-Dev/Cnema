@@ -5,11 +5,13 @@ GenericName=Video library and game clipper
 GenericName[sv]=Videobibliotek och spelklipp
 Comment=Keep your gaming memories: save the last moments, play and edit clips
 Comment[sv]=Spara dina spelminnen: spara de senaste ögonblicken, spela upp och redigera klipp
-Exec=savefile %U
+Exec=savefile %F
 Icon=savefile
 Terminal=false
 Categories=AudioVideo;Video;Player;Recorder;
 Keywords=clip;replay;record;screen;video;game;
+# Listed under "Open with" for these videos; never made the default player.
+MimeType=video/mp4;video/x-matroska;video/webm;
 StartupWMClass=Cnema
 StartupNotify=true
 Actions=SaveClip;ToggleSession;

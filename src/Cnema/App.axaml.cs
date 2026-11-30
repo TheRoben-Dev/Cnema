@@ -209,6 +209,7 @@ public partial class App : Application
             IsQuitting = true;
             _instance?.Dispose();
             _vm.Dispose();
+            LinuxDesktop.Close();
         };
         _window.Closed += (_, _) => { if (!IsQuitting) Quit(); };
         // The lifetime shows it at start; after the loading screen, that shows it when it's done.
@@ -230,7 +231,12 @@ public partial class App : Application
         _instance = new SingleInstance();
         _instance.ShowRequested += () => Dispatcher.UIThread.Post(ShowWindow);
         _instance.ActionRequested += a => Dispatcher.UIThread.Post(() => _vm?.RunRemoteAction(a));
+        // Linux: "savefile <video>", "savefile --edit <video>" and "savefile status --json".
+        _instance.OpenRequested += (path, edit) => Dispatcher.UIThread.Post(() => _ = _vm?.OpenFileAsync(path, edit));
+        var clips = _vm.Clips;
+        _instance.StatusProvider = () => DesktopStatus.From(clips, settings.Current.Clip, DateTimeOffset.UtcNow).ToJson();
         _instance.Listen();
+        _vm.WindowWanted += ShowWindow;
 
         // macOS: clicking the Dock icon of the running app brings the window back.
         if (this.TryGetFeature<IActivatableLifetime>() is { } activatable)
@@ -240,7 +246,15 @@ public partial class App : Application
             };
 
         _vm.QuitRequested += () => Dispatcher.UIThread.Post(Quit);
-        return _vm.InitializeAsync();
+        var init = _vm.InitializeAsync();
+        // Started with a video to open (Open with, or "savefile <video>" with no copy running): open it once the
+        // library is loaded, so a video in the library opens as its own card.
+        if (OperatingSystem.IsLinux() && LaunchArgs.Parse(desktop.Args, Environment.CurrentDirectory) is { Path: { } path } launch)
+        {
+            var vm = _vm;
+            _ = init.ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = vm.OpenFileAsync(path, launch.Edit)));
+        }
+        return init;
     }
 
     /// <summary>

@@ -6,7 +6,7 @@ The Linux tarball (`Savefile-v<version>-linux-x64.tar.gz`) unpacks to a `Cnema/`
 | --- | --- |
 | `Cnema` | the program (the name stays for updater compatibility) |
 | `savefile` | launcher script; put this one on PATH |
-| `share/applications/savefile.desktop` | menu entry (`Exec=savefile %U`, `Icon=savefile`) |
+| `share/applications/savefile.desktop` | menu entry (`Exec=savefile %F`, `Icon=savefile`, listed under "Open with" for `video/mp4`, `video/x-matroska` and `video/webm`, never as the default) |
 | `share/icons/hicolor/scalable/apps/savefile.svg` | scalable icon |
 | `share/metainfo/dev.theroben.Savefile.metainfo.xml` | AppStream metadata (app id `dev.theroben.Savefile`) |
 
@@ -33,3 +33,11 @@ savefile --bookmark
 savefile --toggle-session
 savefile --toggle-clipping
 ```
+
+## Desktop integration
+
+- Notifications use the desktop file id `savefile` as their `desktop-entry` hint, so install the menu entry as
+  `savefile.desktop` for Plasma to show Savefile's name and icon and to list it in its notification settings. The
+  icon is the themed `savefile` icon when it's installed, otherwise the PNG next to the program.
+- `savefile status --json`, `savefile <video>` and `savefile --edit <video>` talk to the running copy over the same
+  per-user socket as the shortcut commands. Nothing runs in the background besides Savefile itself.

@@ -66,5 +66,5 @@ public sealed partial class MainViewModel
     /// <summary>The capture backend and shortcut state, for the diagnostics.</summary>
     private string CaptureDiagnostics() =>
         $"Capture backend: {Clips.Kind} ({Clips.Choice.Reason}); session={CaptureBackends.CurrentSession}; " +
-        $"packaged={UpdateService.IsPackaged}; shortcuts portal={GlobalShortcutsPortal.Status}";
+        $"packaged={UpdateService.IsPackaged}; shortcuts portal={GlobalShortcutsPortal.Status}; notifications={LinuxDesktop.Status}";
 }

@@ -4,5 +4,7 @@
 #   savefile                  start, or show the running copy
 #   savefile --background     start in the tray (what "Launch at login" runs)
 #   savefile --save-clip      save a clip in the running copy (also --bookmark, --toggle-session, --toggle-clipping)
+#   savefile <video>          play a video in the running copy (or start one); --edit <video> opens the editor
+#   savefile status --json    the running copy's clipping/session state; {"running":false} when none is running
 here="$(dirname "$(readlink -f "$0")")"
 exec "$here/Cnema" "$@"

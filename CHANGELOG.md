@@ -2,6 +2,13 @@
 
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
+## 0.55.0
+- On Linux, "Clip saved", "Session saved" and "Clipping can't run" now appear in your desktop's notification centre under Savefile's name and icon, with buttons: Open plays the clip in Savefile, Trim opens it in the editor, and Show in folder opens Dolphin (or your file manager) with the clip selected. "Notify me when a clip is saved" in Settings › Clipping still switches them off. In Steam Game Mode, where there's usually no notification centre, the message shows in Savefile as before.
+- New for panel widgets and scripts on Linux: `savefile status --json` tells whether Savefile is running, whether clipping is on, how many seconds it keeps, the session and its bookmarks, which recorder is in use and the last clip saved. It answers in well under a second, never opens a window, and prints `{"running":false}` when Savefile isn't running.
+- `savefile clip.mp4` plays a video in Savefile (starting it if needed), and `savefile --edit clip.mp4` opens it in the editor. Savefile now shows up under "Open with" for MP4, MKV and WebM videos in your file manager, without taking over as the default player.
+- Show in folder on Linux now opens the file manager with the video selected, instead of just its folder.
+- Windows and macOS work exactly as before.
+
 ## 0.54.0
 - Clipping works on Linux under Wayland (KDE Plasma 6) and in Steam Game Mode (gamescope). There, Savefile records with gpu-screen-recorder, which encodes on the graphics card (NVIDIA, AMD and Intel). On Plasma your desktop asks once which screen to share and Savefile remembers it; in Game Mode the monitor is recorded directly. Saving clips, sessions with bookmarks (as chapters), separate game and mic tracks and crash-safe sessions all work. X11, Windows and macOS record exactly as before.
 - If gpu-screen-recorder isn't installed, Savefile now says so and which package to install, instead of recording a black screen. Settings › Clipping › Capture shows which recorder is in use and why, and can force either one.

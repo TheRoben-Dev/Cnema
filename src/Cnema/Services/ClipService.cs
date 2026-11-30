@@ -36,6 +36,8 @@ public sealed class ClipService : IDisposable
     public bool IsSession => _backend.IsSession;
     public TimeSpan SessionElapsed => _backend.SessionElapsed;
     public int BookmarkCount => _backend.BookmarkCount;
+    /// <summary>The last clip saved in this run (for <c>savefile status</c>), null until one is.</summary>
+    public LastClip? LastClip { get; private set; }
 
     public string? ActiveGame
     {
@@ -55,7 +57,11 @@ public sealed class ClipService : IDisposable
         ICaptureBackend b = kind == CaptureBackendKind.Gsr ? new GsrCapture(_settings) : new FfmpegCapture(_settings);
         b.ActiveGame = _activeGame;
         b.Changed += () => Changed?.Invoke();
-        b.ClipSaved += (p, s) => ClipSaved?.Invoke(p, s);
+        b.ClipSaved += (p, s) =>
+        {
+            LastClip = new LastClip(p, DateTimeOffset.UtcNow, s);
+            ClipSaved?.Invoke(p, s);
+        };
         b.SessionSaved += (p, m) => SessionSaved?.Invoke(p, m);
         return b;
     }
