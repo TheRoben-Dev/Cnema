@@ -14,6 +14,8 @@ public static class PlatformShell
                 Start("open", "-R", path);
             else if (OperatingSystem.IsWindows())
                 Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose();
+            else if (File.Exists(path))
+                _ = LinuxDesktop.ShowInFolderAsync(path); // the file manager opens with it selected
             else
                 Start("xdg-open", Path.GetDirectoryName(path) ?? path);
         }

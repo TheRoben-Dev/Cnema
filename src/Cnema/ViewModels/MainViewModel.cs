@@ -387,7 +387,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (_settings.Current.Clip.Sound) PlatformShell.PlayConfirmSound(_settings.Current.Clip.SoundStyle);
         var marks = bookmarks.Count == 0 ? "" : ", " + P(bookmarks.Count, "{0} bookmark", "{0} bookmarks");
         ShowToast(F("Session saved{0}: {1}", marks, name));
-        if (_settings.Current.Clip.Notify) PlatformShell.Notify(T("Session saved"), Path.GetFileName(path));
+        NotifySaved(T("Session saved"), Path.GetFileName(path), path);
         _ = RescanAsync();
     }
 
@@ -531,6 +531,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Clips.Changed += () => Dispatcher.UIThread.Post(RaiseClipState);
         Clips.ClipSaved += (path, seconds) => Dispatcher.UIThread.Post(() => OnClipSaved(path, seconds));
         Clips.SessionSaved += (path, marks) => Dispatcher.UIThread.Post(() => OnSessionSaved(path, marks));
+        HookDesktop();
         Player = new PlayerViewModel(settings);
         Player.Exported += path => { _ = RescanAsync(); };
         // Background work (indexing, Wrapped, Make room) freezes while a video plays, so playback never stutters or crackles.
@@ -1171,6 +1172,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         if (IsSession) _sessionTimer!.Start(); else _sessionTimer?.Stop();
         UpdateProfileWatch();
+        NotifyClipErrorIfNew();
         BackgroundStateChanged?.Invoke();
     }
 
@@ -1230,8 +1232,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         QueueAutoBackup();
         var (savedText, milestone) = SavedToastText(path);
         ShowSavedToast(savedText, milestone);
-        if (_settings.Current.Clip.Notify)
-            PlatformShell.Notify(T("Clip saved"), F("Last {0} · {1}", LengthText(seconds), Path.GetFileName(path)));
+        NotifySaved(T("Clip saved"), F("Last {0} · {1}", LengthText(seconds), Path.GetFileName(path)), path);
         _ = RescanAsync();
         _ = CleanupAfterSaveAsync();
     }

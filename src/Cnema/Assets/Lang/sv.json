@@ -2041,5 +2041,7 @@
   "On Wayland, apps can't catch keys while a game has focus. Set the shortcut in your system's keyboard settings and have it run one of these commands:": "På Wayland kan appar inte fånga tangenter medan ett spel har fokus. Ställ in kortkommandot i systemets tangentbordsinställningar och låt det köra något av de här kommandona:",
   "This version of gpu-screen-recorder can't record a webcam, so the webcam is off with it.": "Den här versionen av gpu-screen-recorder kan inte spela in en webbkamera, så webbkameran är avstängd med den.",
   "Your desktop manages this shortcut (it may have asked you to confirm it). Change it in your system's keyboard shortcut settings, under Savefile.": "Skrivbordet sköter det här kortkommandot (det kan ha bett dig bekräfta det). Ändra det i systemets inställningar för kortkommandon, under Savefile.",
-  "\"System audio\" records what your speakers play and \"Default microphone\" follows the microphone picked in your sound settings. Sources ending in \".monitor\" record one particular output.": "”Systemljud” spelar in det som hörs i högtalarna och ”Standardmikrofon” följer mikrofonen som är vald i ljudinställningarna. Källor som slutar på ”.monitor” spelar in en viss utgång."
+  "\"System audio\" records what your speakers play and \"Default microphone\" follows the microphone picked in your sound settings. Sources ending in \".monitor\" record one particular output.": "”Systemljud” spelar in det som hörs i högtalarna och ”Standardmikrofon” följer mikrofonen som är vald i ljudinställningarna. Källor som slutar på ”.monitor” spelar in en viss utgång.",
+  "Open": "Öppna",
+  "Can't find {0}": "Hittar inte {0}"
 }

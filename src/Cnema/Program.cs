@@ -14,6 +14,8 @@ internal static class Program
         if (args.Contains("--selftest-shortcuts")) return ShortcutsSelfTest();
         if (args.Contains("--selftest-capture")) return CaptureSelfTest(args.Contains("--break-ddagrab"), args.Contains("--system-audio"));
         if (Array.IndexOf(args, "--selftest-update") is var ui and >= 0 && ui + 1 < args.Length) return UpdateService.SelfTestInstallerUpdate(args[ui + 1]);
+        // Linux: savefile status [--json], savefile <video>, savefile --edit <video> (see LaunchArgs).
+        if (OperatingSystem.IsLinux() && LinuxLaunch(args) is { } exit) return exit;
         // savefile --save-clip / --bookmark / --toggle-session / --toggle-clipping: tell the running copy, then exit.
         if (SingleInstance.ParseAction(args) is { } action)
         {
@@ -29,6 +31,40 @@ internal static class Program
         EarlyUpdate.BeginStart();
         if (EarlyUpdate.LastStartFailed && EarlyUpdate.Recover(args.Contains(AutostartService.BackgroundFlag))) return 0;
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    /// <summary>
+    /// Linux command-line requests that don't start a window of their own. Returns the exit code, or null to start
+    /// as usual (a video to open with no copy running: the new copy opens it once it's up).
+    /// </summary>
+    private static int? LinuxLaunch(string[] args)
+    {
+        var launch = LaunchArgs.Parse(args, Environment.CurrentDirectory);
+        if (launch.Status)
+        {
+            // Never starts the window, and answers within about a second.
+            var json = SingleInstance.QueryStatus(TimeSpan.FromMilliseconds(700)) ?? DesktopStatus.NotRunningJson;
+            Console.WriteLine(launch.Json ? json : DesktopStatus.ToText(json));
+            return 0;
+        }
+        if (launch.Error is { } error)
+        {
+            Console.Error.WriteLine(error);
+            return 2;
+        }
+        if (launch.Path is not { } path) return null;
+        if (!File.Exists(path))
+        {
+            Console.Error.WriteLine($"No such file: {path}");
+            return 1;
+        }
+        // The running copy may be busy with another request for a moment: try twice before starting a new one.
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            if (SingleInstance.SendOpen(path, launch.Edit)) return 0;
+            Thread.Sleep(150);
+        }
+        return null;
     }
 
     /// <summary>
