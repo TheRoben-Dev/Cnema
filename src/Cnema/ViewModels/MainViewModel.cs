@@ -249,6 +249,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             $"ffmpeg: {(ToolLocator.Ffmpeg is null ? "MISSING" : "found")}, capture: {(ffmpeg is null ? "MISSING" : "found")}",
             $"Encoders: {codecs}",
             $"System audio helper: {(CaptureProbe.SystemAudioHelper is null ? "no" : "yes")}",
+            OperatingSystem.IsLinux() ? $"Playback sound: libVLC outputs={VlcBootstrap.AudioOutputs}; {VlcBootstrap.SoundProblem ?? "ok"}" : "",
+            OperatingSystem.IsLinux() ? (await LinuxAudio.ProbeAsync()).Describe() : "",
             $"Library: {_items.Count} videos in {_settings.Current.Folders.Count} folders",
             $"Clipping: enabled={clip.Enabled} state={Clips.State} mode={Clips.CaptureMode ?? "-"} encoder={Clips.Encoder ?? "-"} error={Clips.Error ?? "-"} detail={Clips.ErrorDetail ?? "-"}",
             $"Clip settings: {clip.Seconds}s {clip.Fps}fps height={clip.Height} {clip.BitrateMbps}Mbps codec={clip.Codec} hw={clip.HardwareEncoder} audio1={(clip.Audio1 is null ? "-" : "set")} audio2={(clip.Audio2 is null ? "-" : "set")} hotkey={clip.HotkeyText} hotkeyRefused={_hotkeyRefused} extraHotkeys={clip.ExtraHotkeys.Count} extraRefused={_refusedExtras.Count}",

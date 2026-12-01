@@ -139,6 +139,11 @@ public sealed class GsrCapture : ICaptureBackend
         if (!_info.Has("-ro"))
             CaptureNote = F("This gpu-screen-recorder ({0}) is too old to record sessions next to the replay buffer. Update it to record sessions.", _info.Version);
 
+        if (LinuxAudio.WantsSound(cfg))
+        {
+            var devices = await _info.ListAudioDevicesAsync();
+            if (devices.Count > 0) Log.Info("gpu-screen-recorder sound devices: " + string.Join(", ", devices));
+        }
         var plan = new GsrPlan(cfg, session, _info, ReplayDir, SessionDir, TokenFile, monitor, camera);
         var args = GsrCommand.BuildArguments(plan);
         var codec = GsrCommand.CodecFor(cfg);

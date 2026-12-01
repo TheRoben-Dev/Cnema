@@ -59,10 +59,17 @@ public static class CaptureProbe
             found = candidate;
             break;
         }
+        var pulse = found is not null || !OperatingSystem.IsLinux();
         found ??= withoutSound;
-        lock (Gate) { _ffmpeg = found; _ffmpegResolved = true; }
+        if (OperatingSystem.IsLinux() && found is not null && !pulse)
+            Log.Warn($"Clips: the only capture ffmpeg ({found}) can't record sound: it has no PulseAudio input");
+        lock (Gate) { _ffmpeg = found; _ffmpegPulse = pulse; _ffmpegResolved = true; }
         return found;
     }
+
+    private static bool _ffmpegPulse = true;
+    /// <summary>Linux: whether the capture ffmpeg can open PulseAudio/PipeWire sound (call after <see cref="FindCaptureFfmpegAsync"/>).</summary>
+    public static bool CaptureFfmpegHasSound { get { lock (Gate) return _ffmpegPulse; } }
 
     private static bool HasDevice(string devices, string name) =>
         Regex.IsMatch(devices, $@"^\s*D[E ]?\s+{name}\b", RegexOptions.Multiline);

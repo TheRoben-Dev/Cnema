@@ -192,6 +192,23 @@
                            svc:Tr.Text="Mochi's fix: download Savefile again and replace the app. It brings its own video player, so nothing else needs installing." />
               </StackPanel>
             </Border>
+            <Border IsVisible="{Binding ShowSoundFix}" Background="{DynamicResource AccentSoft}" CornerRadius="8" Padding="10">
+              <StackPanel Spacing="6">
+                <c:BlobMascot Width="40" Height="36" HorizontalAlignment="Left" Mood="Puzzled" Hat="{Binding MochiHat}" Still="{Binding ReducedMotion}" MaxFps="24"
+                              IsVisible="{Binding ShowMochiHelper}" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{StaticResource IcWarn}" Width="13" Height="13" Foreground="{DynamicResource Accent}" />
+                  <TextBlock svc:Tr.Text="Videos have no sound" FontWeight="SemiBold" FontSize="12" />
+                </StackPanel>
+                <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Text="{Binding SoundFixText}" />
+                <SelectableTextBlock Classes="mono" FontSize="11" Text="{Binding SoundFixCommand}" Foreground="{DynamicResource Accent}"
+                                     TextWrapping="Wrap" IsVisible="{Binding HasSoundFixCommand}" />
+                <Button Classes="ghost" FontSize="12" HorizontalAlignment="Left" svc:Tr.Content="Install it for me"
+                        Command="{Binding InstallSoundFixCommand}" IsVisible="{Binding CanInstallSoundFix}" />
+                <TextBlock FontSize="11" TextWrapping="Wrap" Text="{Binding SoundFixStatus}"
+                           IsVisible="{Binding SoundFixStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+            </Border>
             <Button Classes="updatebar" HorizontalAlignment="Stretch" Command="{Binding OpenUpdateCommand}" IsVisible="{Binding HasUpdate}"
 >
               <StackPanel Spacing="4">

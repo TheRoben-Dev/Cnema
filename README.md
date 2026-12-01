@@ -24,7 +24,9 @@ Savefile updates itself after that.
 
 - **macOS:** right-click Cnema.app and choose **Open** (or run `xattr -dr com.apple.quarantine /Applications/Cnema.app`).
 - **Windows:** run `Savefile-…-windows-x64-setup.exe` and choose to install for just you (no administrator needed) or for everyone on the PC (Program Files). It adds Start menu and desktop shortcuts and an entry in Apps to uninstall it. The setup isn't signed, so if SmartScreen shows "Windows protected your PC", click **More info**, then **Run anyway**. The `windows-x64.zip` is the portable version: unzip it anywhere (a USB stick works) and run `Cnema.exe`.
-- **Linux:** install libVLC from your distro first, e.g. `sudo apt install libvlc5 vlc-plugin-base`. See
+- **Linux:** install libVLC with its PulseAudio sound plugin from your distro first: `sudo apt install libvlc5 vlc-plugin-base`
+  (Debian/Ubuntu), `sudo pacman -S vlc-plugin-pulse` (Arch; without it videos play silently), `sudo dnf install vlc-plugin-pulseaudio`
+  (Fedora). See
   [Linux](#linux) below for clipping on Wayland and in Steam Game Mode.
 
 ## Features
@@ -75,7 +77,7 @@ See [CHANGELOG.md](CHANGELOG.md) for what's new in each version.
 
 | | Needed for |
 | --- | --- |
-| `libvlc` + base plugins (`libvlc5 vlc-plugin-base` on Debian/Ubuntu, `vlc` on Arch) | playing videos |
+| `libvlc` + base plugins + PulseAudio output (`libvlc5 vlc-plugin-base` on Debian/Ubuntu, `vlc vlc-plugin-pulse` on Arch, `vlc-plugin-pulseaudio` on Fedora) | playing videos **with sound** (Savefile warns when the sound plugin is missing) |
 | `ffmpeg` (the tarball brings one; clipping on X11 needs one with `x11grab` and `pulse`, like your distribution's) | thumbnails, exports, clipping on X11 |
 | `gpu-screen-recorder` | clipping on **Wayland** and in **Steam Game Mode** (gamescope) |
 | `pactl` (`pipewire-pulse` or PulseAudio) | listing sound devices in Settings |

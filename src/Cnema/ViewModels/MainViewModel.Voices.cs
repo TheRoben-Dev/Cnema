@@ -494,6 +494,7 @@ public sealed partial class MainViewModel
             if (_voicePlayer is null)
             {
                 var made = new MediaPlayer(lib);
+                PulseOut.Attach(made);
                 // libVLC's own threads: never call back into it from here, just tell the UI.
                 made.EndReached += (_, _) => Dispatcher.UIThread.Post(VoicePlaybackEnded);
                 made.EncounteredError += (_, _) => Dispatcher.UIThread.Post(VoicePlaybackEnded);

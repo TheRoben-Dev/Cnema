@@ -375,6 +375,12 @@ public sealed class FfmpegCapture : ICaptureBackend
         Directory.CreateDirectory(AppPaths.ClipBufferDir);
 
         var cfg = _withoutCamera ? Cfg.WithoutCamera() : Cfg;
+        if (OperatingSystem.IsLinux() && LinuxAudio.WantsSound(cfg) && !CaptureProbe.CaptureFfmpegHasSound)
+        {
+            // "-f pulse" would stop ffmpeg from starting at all: record the picture, and say why there's no sound.
+            cfg = cfg.WithoutAudio();
+            CaptureNote = T("The ffmpeg Savefile found can't record sound (it was built without PulseAudio). Install ffmpeg from your distribution to get sound in clips.");
+        }
         _cameraUsed = !string.IsNullOrWhiteSpace(cfg.Camera) && devices?.Cameras.Contains(cfg.Camera) == true;
         if (!string.IsNullOrWhiteSpace(cfg.Camera) && !_cameraUsed)
             CameraNote = F("{0} isn't connected, so clips are recorded without the camera.", cfg.Camera);

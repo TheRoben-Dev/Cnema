@@ -12,6 +12,7 @@ internal static class Program
         if (args.Contains(VlcBootstrap.CacheFlag)) return VlcBootstrap.WriteCache();
         if (Array.IndexOf(args, "--selftest-models") is var mi and >= 0) return ModelSelfTest(args.Skip(mi + 1).FirstOrDefault());
         if (args.Contains("--selftest-shortcuts")) return ShortcutsSelfTest();
+        if (args.Contains("--selftest-sound")) return SoundSelfTest();
         if (args.Contains("--selftest-capture")) return CaptureSelfTest(args.Contains("--break-ddagrab"), args.Contains("--system-audio"));
         if (Array.IndexOf(args, "--selftest-update") is var ui and >= 0 && ui + 1 < args.Length) return UpdateService.SelfTestInstallerUpdate(args[ui + 1]);
         // Linux: savefile status [--json], savefile <video>, savefile --edit <video> (see LaunchArgs).
@@ -111,6 +112,41 @@ internal static class Program
             ok = streams.Any(l => l.Contains("Audio:")) && streams.Any(l => l.Contains("Video:"));
         }
         Console.WriteLine(ok ? "capture selftest OK" : "capture selftest FAILED");
+        return ok ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Linux: plays a 4-second tone through Savefile's player and records the default output's monitor meanwhile,
+    /// to prove videos have sound (with SAVEFILE_OWN_SOUND=1, through Savefile's own PulseAudio output).
+    /// </summary>
+    private static int SoundSelfTest()
+    {
+        VlcBootstrap.Initialize();
+        Console.WriteLine($"libVLC sound outputs: {VlcBootstrap.AudioOutputs}; own output: {VlcBootstrap.OwnSound}; problem: {VlcBootstrap.SoundProblem ?? "-"}");
+        if (VlcBootstrap.LibVLC is not { } vlc || ToolLocator.Ffmpeg is not { } ffmpeg) { Console.WriteLine("sound selftest FAILED: no libVLC or ffmpeg"); return 1; }
+        var dir = Path.Combine(Path.GetTempPath(), "savefile-sound-test");
+        Directory.CreateDirectory(dir);
+        var tone = Path.Combine(dir, "tone.mp4");
+        var heard = Path.Combine(dir, "heard.wav");
+        ProcessRunner.RunAsync(ffmpeg, new[] { "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
+            "-f", "lavfi", "-i", "color=black:s=320x240:r=30:d=4", "-c:a", "aac", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-shortest", tone }).GetAwaiter().GetResult();
+        var record = ProcessRunner.RunAsync(ffmpeg, new[] { "-hide_banner", "-loglevel", "error", "-y", "-f", "pulse", "-i", "@DEFAULT_MONITOR@", "-t", "5", heard });
+        Thread.Sleep(500);
+        using (var media = new LibVLCSharp.Shared.Media(vlc, tone, LibVLCSharp.Shared.FromType.FromPath))
+        using (var player = new LibVLCSharp.Shared.MediaPlayer(media))
+        {
+            media.AddOption(":no-video");
+            PulseOut.Attach(player);
+            player.Play();
+            Thread.Sleep(4500);
+            player.Stop();
+        }
+        record.GetAwaiter().GetResult();
+        var r = ProcessRunner.RunAsync(ffmpeg, new[] { "-hide_banner", "-nostats", "-i", heard, "-af", "volumedetect", "-f", "null", "-" }).GetAwaiter().GetResult();
+        var max = LinuxAudio.ParseMaxVolume(r.StdErr);
+        Console.WriteLine($"heard: loudest {max?.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) ?? "?"} dB");
+        var ok = max is > -40;
+        Console.WriteLine(ok ? "sound selftest OK" : "sound selftest FAILED");
         return ok ? 0 : 1;
     }
 

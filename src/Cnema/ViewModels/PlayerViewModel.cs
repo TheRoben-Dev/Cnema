@@ -242,6 +242,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if (VlcBootstrap.LibVLC is not { } lib) return;
 
         _player = new MediaPlayer(lib) { EnableHardwareDecoding = true };
+        PulseOut.Attach(_player);
         Frames = new VideoFrameBuffer(_player);
 
         // libVLC raises events on its own threads, and calling back into libVLC from inside an
@@ -316,6 +317,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     // ---------- lifecycle ----------
+    private static bool _soundWarned;
     public async Task OpenAsync(VideoItemViewModel item)
     {
         if (_player is null || VlcBootstrap.LibVLC is not { } lib)
@@ -324,6 +326,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             return;
         }
         HideToast();
+        if (VlcBootstrap.SoundProblem is { } noSound && !_soundWarned)
+        {
+            _soundWarned = true; // once per run: it's in the diagnostics too
+            ShowToast(noSound);
+        }
         var startAt = StartAt;
         var startNote = StartAtNote;
         StartAt = null;
