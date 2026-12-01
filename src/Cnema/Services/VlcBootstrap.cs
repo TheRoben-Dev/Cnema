@@ -75,6 +75,7 @@ public static class VlcBootstrap
             LibVLC = writeCache
                 ? new LibVLC("--quiet", "--reset-plugins-cache")
                 : new LibVLC("--no-video-title-show", "--no-snapshot-preview", "--quiet");
+            if (OperatingSystem.IsLinux() && !writeCache) CheckLinuxSound(LibVLC);
         }
         catch (Exception ex)
         {
@@ -87,6 +88,67 @@ public static class VlcBootstrap
         }
         StartMs = clock.ElapsedMilliseconds;
     }
+
+    /// <summary>Linux: the sound outputs the system's libVLC has (its audio_output plugins), for diagnostics.</summary>
+    public static string AudioOutputs { get; private set; } = "-";
+
+    /// <summary>
+    /// Linux: why videos would play without sound, or null. Distros split VLC into packages, and without the
+    /// PulseAudio plugin libVLC falls back to raw ALSA, which on a PipeWire system (without pipewire-alsa) plays
+    /// into a card nobody listens to: silent, with no error anywhere.
+    /// </summary>
+    public static string? SoundProblem { get; private set; }
+
+    /// <summary>Linux: sound goes through <see cref="PulseOut"/> because libVLC has no PulseAudio output of its own.</summary>
+    public static bool OwnSound { get; private set; }
+
+    /// <summary>The package that brings libVLC's PulseAudio output on this distribution, or null when unknown.</summary>
+    public static string? SoundPackage { get; private set; }
+
+    private static void CheckLinuxSound(LibVLC lib)
+    {
+        try
+        {
+            var names = lib.AudioOutputs.Select(o => o.Name).Where(n => !string.IsNullOrEmpty(n)).ToList();
+            AudioOutputs = names.Count == 0 ? "none" : string.Join(", ", names);
+            Log.Info($"libVLC sound outputs: {AudioOutputs}");
+            var problem = LinuxSoundProblem(names, File.Exists);
+            var own = Environment.GetEnvironmentVariable("SAVEFILE_OWN_SOUND");
+            var canOwn = names.Contains("amem") && PulseOut.Available;
+            if (own != "0" && canOwn && (problem is not null || own == "1"))
+            {
+                // Play the sound ourselves: same result, without the missing package.
+                PulseOut.Enabled = true;
+                OwnSound = true;
+                Log.Info("libVLC has no PulseAudio output: videos play their sound through Savefile's own PulseAudio/PipeWire output");
+                problem = null;
+            }
+            SoundPackage = SoundPackageFor(File.Exists);
+            SoundProblem = problem;
+            if (SoundProblem is not null) Log.Warn("libVLC: " + SoundProblem);
+        }
+        catch (Exception ex) { Log.Warn($"libVLC sound outputs: couldn't list them: {ex.Message}"); }
+    }
+
+    /// <summary>The check behind <see cref="SoundProblem"/>, given libVLC's output names (testable).</summary>
+    public static string? LinuxSoundProblem(IReadOnlyCollection<string> outputs, Func<string, bool> fileExists)
+    {
+        bool Has(string n) => outputs.Any(o => o.Equals(n, StringComparison.OrdinalIgnoreCase));
+        if (Has("pulse") || Has("pipewire")) return null;
+        var package = SoundPackageFor(fileExists);
+        // ALSA alone works when PipeWire's ALSA bridge is there to take the sound.
+        if (Has("alsa") && (fileExists("/usr/share/alsa/alsa.conf.d/50-pipewire.conf") || fileExists("/etc/alsa/conf.d/50-pipewire.conf")
+                            || fileExists("/usr/share/alsa/alsa.conf.d/99-pipewire-default.conf") || fileExists("/etc/alsa/conf.d/99-pipewire-default.conf")))
+            return null;
+        return package is null
+            ? T("Videos may play without sound: the VLC on this system has no PulseAudio/PipeWire sound output. Install your distribution's VLC PulseAudio plugin, then restart Savefile.")
+            : F("Videos may play without sound: the VLC on this system has no PulseAudio/PipeWire sound output. Install the {0} package, then restart Savefile.", package);
+    }
+
+    public static string? SoundPackageFor(Func<string, bool> fileExists) => fileExists("/usr/bin/dnf") || fileExists("/usr/bin/rpm-ostree") ? "vlc-plugin-pulseaudio"
+            : fileExists("/usr/bin/apt") ? "vlc-plugin-base"
+            : fileExists("/usr/bin/pacman") ? "vlc-plugin-pulse"
+            : null;
 
     private static string CacheFile(string dir) => Path.Combine(dir, "plugins.dat");
 

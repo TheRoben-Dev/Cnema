@@ -17,7 +17,8 @@ The Linux tarball (`Savefile-v<version>-linux-x64.tar.gz`) unpacks to a `Cnema/`
 - Create the empty file `/usr/share/savefile/packaged` (or set `SAVEFILE_PACKAGED=1`). Savefile then hides its own
   updater, never downloads or replaces its files, says "Updates are handled by your system" in Settings, and writes
   `Exec=savefile --background` into the login item.
-- Dependencies: `libvlc` with the base plugins, `ffmpeg`, and `gpu-screen-recorder` for clipping on Wayland and in
+- Dependencies: `libvlc` with the base plugins and its PulseAudio output (`vlc-plugin-pulse` on Arch, `vlc-plugin-pulseaudio`
+  on Fedora; without it every video plays silently), `ffmpeg`, and `gpu-screen-recorder` for clipping on Wayland and in
   gamescope (Steam Game Mode). Without it, Savefile says which package to install instead of recording a black screen.
 - `pactl` (from `libpulse`/`pipewire-pulse`) lists sound devices in Settings.
 

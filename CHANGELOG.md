@@ -2,6 +2,13 @@
 
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
+## 0.55.1
+- Videos play with sound on Linux distributions that ship VLC's sound output as a separate package (Arch, Fedora and others), even when that package isn't installed. Savefile now plays the sound through PulseAudio or PipeWire itself. Your clips always had sound; only Savefile's player was silent.
+- If a video still can't play sound, a "Videos have no sound" card in the sidebar names the package to install (`vlc-plugin-pulse` on Arch, `vlc-plugin-pulseaudio` on Fedora), shows the command, and can install it for you with one click.
+- On Linux, Savefile checks every saved clip's sound. If a clip has no sound track, or two clips in a row are silent, the clipping card says so and which output it records (your default output). It also warns before recording when there's no sound server or only "Dummy Output".
+- Copy diagnostics now lists the player's sound outputs and your sound server's default output.
+- Windows and macOS work exactly as before.
+
 ## 0.55.0
 - On Linux, "Clip saved", "Session saved" and "Clipping can't run" now appear in your desktop's notification centre under Savefile's name and icon, with buttons: Open plays the clip in Savefile, Trim opens it in the editor, and Show in folder opens Dolphin (or your file manager) with the clip selected. "Notify me when a clip is saved" in Settings › Clipping still switches them off. In Steam Game Mode, where there's usually no notification centre, the message shows in Savefile as before.
 - New for panel widgets and scripts on Linux: `savefile status --json` tells whether Savefile is running, whether clipping is on, how many seconds it keeps, the session and its bookmarks, which recorder is in use and the last clip saved. It answers in well under a second, never opens a window, and prints `{"running":false}` when Savefile isn't running.

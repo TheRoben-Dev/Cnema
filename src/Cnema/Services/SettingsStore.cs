@@ -417,6 +417,13 @@ public sealed class ClipSettings
         return c;
     }
 
+    public ClipSettings WithoutAudio()
+    {
+        var c = (ClipSettings)MemberwiseClone();
+        c.Audio1 = c.Audio2 = null;
+        return c;
+    }
+
     public ClipSettings WithoutCamera()
     {
         var c = (ClipSettings)MemberwiseClone();

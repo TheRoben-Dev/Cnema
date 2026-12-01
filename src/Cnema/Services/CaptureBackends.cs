@@ -116,6 +116,15 @@ public sealed record GsrInfo(string Path, string Version, IReadOnlySet<string> F
         return ParseMonitors(output ?? "");
     }
 
+    /// <summary>Sound devices as gpu-screen-recorder sees them ("default_output|Default output" lines), for the log.</summary>
+    public async Task<IReadOnlyList<string>> ListAudioDevicesAsync()
+    {
+        if (!Has("--list-audio-devices")) return Array.Empty<string>();
+        var output = await RunAsync(Path, "--list-audio-devices");
+        return (output ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(l => l.Contains('|') && !l.StartsWith("gsr", StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
     public static IReadOnlyList<string> ParseMonitors(string output) => output
         .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(l => l.Split('|')).Where(p => p.Length == 2 && Regex.IsMatch(p[1], @"^\d+x\d+$"))
