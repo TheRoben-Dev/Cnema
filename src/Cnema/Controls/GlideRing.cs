@@ -171,11 +171,43 @@ public sealed class GlideRing : Control
         // A quick squeeze on press, so a click has a visible answer.
         var inset = _press * 3;
         var r = _shown.Deflate(inset - 1.5);
+        if (Cnema.Services.ThemeService.IsNightgrid)
+        {
+            RenderDossier(ctx, color);
+            return;
+        }
         using (ctx.PushClip(_clip))
         using (ctx.PushOpacity(_alpha))
         {
             var fill = new SolidColorBrush(color, 0.10);
             ctx.DrawRectangle(fill, new Pen(new SolidColorBrush(color), 3), new RoundedRect(r, 12));
+        }
+    }
+
+    /// <summary>
+    /// Nightgrid: the cursor is a hairline frame in paper (2 px: it is the active one) with "+" marks just outside
+    /// its corners, the dossier's frame-and-crosshairs, and no fill or glow.
+    /// </summary>
+    private void RenderDossier(DrawingContext ctx, Color paper)
+    {
+        var inset = _press * 2;
+        var r = _shown.Deflate(inset);
+        var clip = _clip.Inflate(12);
+        using (ctx.PushClip(clip))
+        using (ctx.PushOpacity(_alpha))
+        {
+            static double S(double v) => Math.Round(v);
+            var frame = new Rect(new Point(S(r.X) + 1, S(r.Y) + 1), new Point(S(r.Right) - 1, S(r.Bottom) - 1));
+            ctx.DrawRectangle(null, new Pen(new SolidColorBrush(paper), 2), frame);
+            var mark = new Pen(new SolidColorBrush(paper, 0.7), 1);
+            const double off = 8, arm = 5;
+            foreach (var (x, y) in new[] { (r.X - off, r.Y - off), (r.Right + off, r.Y - off), (r.X - off, r.Bottom + off), (r.Right + off, r.Bottom + off) })
+            {
+                var cx = Math.Floor(x) + 0.5;
+                var cy = Math.Floor(y) + 0.5;
+                ctx.DrawLine(mark, new Point(cx - arm, cy), new Point(cx + arm, cy));
+                ctx.DrawLine(mark, new Point(cx, cy - arm), new Point(cx, cy + arm));
+            }
         }
     }
 }

@@ -158,7 +158,7 @@ public sealed partial class MainViewModel
         catch (Exception ex) { Log.Warn($"Playtime: {ex.Message}"); }
     }
 
-    private bool IsGameName(string name) =>
+    internal bool IsGameName(string name) =>
         WellKnownGames.Contains(name)
         || _settings.Current.GameTags.Contains(name, StringComparer.OrdinalIgnoreCase)
         || _settings.Current.Clip.Profiles.Any(p => string.Equals(p.Game.Trim(), name, StringComparison.OrdinalIgnoreCase));

@@ -980,7 +980,6 @@
   "Couldn't store the password in the system keychain.": "Kunde inte spara lösenordet i systemets nyckelring.",
   "Couldn't unlock the SSH key. Check the passphrase.": "Kunde inte låsa upp SSH-nyckeln. Kontrollera lösenfrasen.",
   "DEAD AIR": "DÖTT LJUD",
-  "Dark, light, or follow your system.": "Mörkt, ljust eller följ systemet.",
   "Don't suggest this again": "Föreslå inte det här igen",
   "Done: {0} moved into {1}.": "Klart: {0} flyttade till {1}.",
   "Download the sound model": "Hämta ljudmodellen",
@@ -2043,5 +2042,13 @@
   "Your desktop manages this shortcut (it may have asked you to confirm it). Change it in your system's keyboard shortcut settings, under Savefile.": "Skrivbordet sköter det här kortkommandot (det kan ha bett dig bekräfta det). Ändra det i systemets inställningar för kortkommandon, under Savefile.",
   "\"System audio\" records what your speakers play and \"Default microphone\" follows the microphone picked in your sound settings. Sources ending in \".monitor\" record one particular output.": "”Systemljud” spelar in det som hörs i högtalarna och ”Standardmikrofon” följer mikrofonen som är vald i ljudinställningarna. Källor som slutar på ”.monitor” spelar in en viss utgång.",
   "Open": "Öppna",
-  "Can't find {0}": "Hittar inte {0}"
+  "Can't find {0}": "Hittar inte {0}",
+  "Dark, light, follow your system, or Nightgrid: a dossier look of ink, hairlines and one signal red.": "Mörkt, ljust, följ systemet eller Nightgrid: ett dossierutseende i bläck, hårfina linjer och en enda signalröd.",
+  "Nightgrid": "Nightgrid",
+  "SAVEFILE": "SAVEFILE",
+  "Empty": "Tomt",
+  "ON RECORD": "I ARKIVET",
+  "WATCHED": "SEDDA",
+  "FAVOURITES": "FAVORITER",
+  "{0} of videos · {1} free of {2}": "{0} videor · {1} ledigt av {2}"
 }

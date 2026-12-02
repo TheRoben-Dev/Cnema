@@ -1,3 +1,4 @@
+using Cnema.Services;
 using System.Globalization;
 using Cnema.Models;
 
@@ -58,7 +59,40 @@ public sealed class StatsViewModel
             .Select(g => (Name: g.First(), Count: g.Count())).OrderByDescending(g => g.Count).Take(6).ToList();
         var maxGame = Math.Max(1, games.Select(g => g.Count).DefaultIfEmpty(0).Max());
         Games = games.Select(g => new StatBar(g.Name, g.Count, (double)g.Count / maxGame)).ToList();
+
+        // Gauges and the storage strip (Nightgrid shows these).
+        var watched = all.Count(e => e.LastPlayedUtc is not null);
+        var favs = all.Count(e => e.Favorite);
+        WatchedShare = all.Count == 0 ? 0 : (double)watched / all.Count;
+        FavouriteShare = all.Count == 0 ? 0 : (double)favs / all.Count;
+        WatchedText = F("{0} of {1}", watched, all.Count);
+        FavouriteText = F("{0} of {1}", favs, all.Count);
+        try
+        {
+            var drive = new DriveInfo(AppPaths.VolumeOf(clipsFolder));
+            if (drive.IsReady && drive.TotalSize > 0)
+            {
+                var mine = all.Where(e => AppPaths.VolumeOf(e.Path) == AppPaths.VolumeOf(clipsFolder)).Sum(e => e.Size);
+                var used = drive.TotalSize - drive.AvailableFreeSpace;
+                DiskMine = Math.Clamp((double)mine / drive.TotalSize, 0, 1);
+                DiskOther = Math.Clamp((double)(used - mine) / drive.TotalSize, 0, 1 - DiskMine);
+                DiskText = F("{0} of videos · {1} free of {2}", VideoItemViewModel.FormatSize(mine),
+                    VideoItemViewModel.FormatSize(drive.AvailableFreeSpace), VideoItemViewModel.FormatSize(drive.TotalSize));
+                HasDisk = true;
+            }
+        }
+        catch { HasDisk = false; } // a drive that's gone or can't be read: no strip
     }
+
+    public double WatchedShare { get; }
+    public double FavouriteShare { get; }
+    public string WatchedText { get; }
+    public string FavouriteText { get; }
+    /// <summary>Of the clips folder's drive: the part your videos take, the part everything else takes (the rest is free).</summary>
+    public double DiskMine { get; }
+    public double DiskOther { get; }
+    public string DiskText { get; } = "";
+    public bool HasDisk { get; }
 
     private static string Hours(long ms)
     {
