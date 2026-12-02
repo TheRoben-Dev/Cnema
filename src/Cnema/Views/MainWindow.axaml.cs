@@ -19,6 +19,16 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         ApplyTitleBarInsets();
+        // The Nightgrid skin restyles through "Window.ng" selectors (Styles/Nightgrid.axaml).
+        Classes.Set("ng", ThemeService.IsNightgrid);
+        ThemeService.Applied += OnThemeApplied;
+        Closed += (_, _) => { ThemeService.Applied -= OnThemeApplied; _gameWatch?.Stop(); };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty || e.Property == WindowStateProperty) MotionBudgetHidden();
+        };
+        Activated += (_, _) => Cnema.Controls.MotionBudget.Game = false;
+        Opened += (_, _) => WatchMotionBudget();
         // A narrow window keeps the page title readable: the friend page's montage and Wrapped buttons drop their words (the icon and tooltip stay).
         MainPane.SizeChanged += (_, e) =>
         {
@@ -90,6 +100,51 @@ public partial class MainWindow : Window
     }
 
     private MainViewModel? Vm => DataContext as MainViewModel;
+
+    private void OnThemeApplied()
+    {
+        Classes.Set("ng", ThemeService.IsNightgrid);
+        WatchMotionBudget();
+    }
+
+    private Avalonia.Threading.DispatcherTimer? _gameWatch;
+    private bool _checkingGame;
+
+    /// <summary>
+    /// Nightgrid's motion budget: its small motions (live dot, traces, ticks, Mochi) stop while this window is
+    /// hidden or minimised, and while a game is the app in front. Looked at every 5 seconds, only in Nightgrid and
+    /// only while Savefile isn't the app in front.
+    /// </summary>
+    private void WatchMotionBudget()
+    {
+        MotionBudgetHidden();
+        if (!ThemeService.IsNightgrid)
+        {
+            _gameWatch?.Stop();
+            Cnema.Controls.MotionBudget.Game = false;
+            return;
+        }
+        _gameWatch ??= new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(5), Avalonia.Threading.DispatcherPriority.Background,
+            async (_, _) => await CheckGameAsync());
+        _gameWatch.Start();
+    }
+
+    private void MotionBudgetHidden() =>
+        Cnema.Controls.MotionBudget.Hidden = !IsVisible || WindowState == WindowState.Minimized;
+
+    private async Task CheckGameAsync()
+    {
+        if (_checkingGame) return;
+        if (IsActive || Vm is not { } vm) { Cnema.Controls.MotionBudget.Game = false; return; }
+        _checkingGame = true;
+        try
+        {
+            var front = await Task.Run(PlatformShell.FrontmostAppName);
+            Cnema.Controls.MotionBudget.Game = front is not null && vm.IsGameName(front);
+        }
+        catch { Cnema.Controls.MotionBudget.Game = false; }
+        finally { _checkingGame = false; }
+    }
 
     /// <summary>Interface size, reduced motion and the hover glow, from Accessibility and Features.</summary>
     private void ApplyAppearance()

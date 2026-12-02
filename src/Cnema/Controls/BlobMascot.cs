@@ -6,6 +6,8 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 
+using Cnema.Services;
+
 namespace Cnema.Controls;
 
 /// <summary>What Mochi is up to, which changes how it moves and what it holds.</summary>
@@ -88,9 +90,18 @@ public sealed class BlobMascot : Control
 
     private MochiMood ActualMood => Reading ? MochiMood.Reading : Mood;
 
-    private static readonly IBrush Eye = Brushes.White;
-    private static readonly IBrush SantaRed = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D));
-    private static readonly IBrush Gold = new SolidColorBrush(Color.FromRgb(0xFF, 0xC5, 0x3D));
+    private static readonly IBrush White = Brushes.White;
+    private static readonly IBrush SantaRedBrush = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D));
+    private static readonly IBrush GoldBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0xC5, 0x3D));
+    // Nightgrid prints Mochi in one ink: a paper dot matrix with ink eyes; the hat's red is the signal red and
+    // gold turns to paper (neutrals lead).
+    private static readonly IBrush NgInk = new SolidColorBrush(Color.Parse(ThemeService.Ng.Ink0));
+    private static readonly IBrush NgPaper = new SolidColorBrush(Color.Parse(ThemeService.Ng.Paper));
+    private static readonly IBrush NgSignal = new SolidColorBrush(Color.Parse(ThemeService.Ng.Signal));
+    private static IBrush Eye => ThemeService.IsNightgrid ? NgInk : White;
+    private static IBrush Trim => ThemeService.IsNightgrid ? NgPaper : White;
+    private static IBrush SantaRed => ThemeService.IsNightgrid ? NgSignal : SantaRedBrush;
+    private static IBrush Gold => ThemeService.IsNightgrid ? NgPaper : GoldBrush;
     private static readonly IBrush GoldDark = new SolidColorBrush(Color.FromRgb(0xE0, 0x9B, 0x1A));
     private const int N = 30;              // points around the edge
     private const double Gravity = 9.5;    // in heights per second² (a heavy slime: short, weighty hops)
@@ -357,7 +368,10 @@ public sealed class BlobMascot : Control
     /// The window is on screen: not hidden to the tray or minimised. Savefile can sit in the tray for a whole
     /// gaming session, and a blob animating in a hidden window would keep the CPU busy all that time.
     /// </summary>
-    private static bool Shown(TopLevel top) => top is not Window w || (w.IsVisible && w.WindowState != WindowState.Minimized);
+    private static bool Shown(TopLevel top) =>
+        (top is not Window w || (w.IsVisible && w.WindowState != WindowState.Minimized))
+        // Nightgrid's motion budget: nothing runs while a game is in front.
+        && !(ThemeService.IsNightgrid && MotionBudget.Paused);
 
     /// <summary>A push on the edge around one angle, which then runs round the ring as a ripple.</summary>
     private void Ripple(double at, double strength)
@@ -619,7 +633,14 @@ public sealed class BlobMascot : Control
         {
             // A flat shadow that shrinks while it's in the air.
             var air = Math.Clamp(_y / 0.12, 0, 1);
-            ctx.DrawEllipse(shadow, null, new Point(cx, ground), rx * (1.12 - air * 0.35), h * 0.04);
+            if (ThemeService.IsNightgrid)
+            {
+                // A hairline floor instead of a soft shadow: frames replace shadows in the dossier.
+                var y = Math.Floor(ground + h * 0.02) + 0.5;
+                var half = rx * (1.25 - air * 0.2);
+                ctx.DrawLine(new Pen(shadow, 1), new Point(cx - half, y), new Point(cx + half, y));
+            }
+            else ctx.DrawEllipse(shadow, null, new Point(cx, ground), rx * (1.12 - air * 0.35), h * 0.04);
         }
 
         // The edge points: a soft squircle (a round dome on top, flatter where it sits), each moved by its spring.
@@ -854,9 +875,9 @@ public sealed class BlobMascot : Control
             var band = bh * 0.24;
             // A hairline round the white trim, so it still reads on a white page.
             var trim = new Pen(Res("Line", Brushes.LightGray), Math.Max(0.8, band * 0.08));
-            ctx.DrawRectangle(Eye, trim, new Rect(top.X - bw * 0.56, top.Y - band * 0.55, bw * 1.12, band), band / 2, band / 2);
+            ctx.DrawRectangle(Trim, trim, new Rect(top.X - bw * 0.56, top.Y - band * 0.55, bw * 1.12, band), band / 2, band / 2);
             var pom = bh * 0.17;
-            ctx.DrawEllipse(Eye, trim, new Point(top.X + bw * 0.62, top.Y - bh * 0.62), pom, pom);
+            ctx.DrawEllipse(Trim, trim, new Point(top.X + bw * 0.62, top.Y - bh * 0.62), pom, pom);
         }
         else
         {
@@ -883,7 +904,7 @@ public sealed class BlobMascot : Control
                 }
             }
             var pom = hgt * 0.13;
-            ctx.DrawEllipse(Eye, null, new Point(top.X, top.Y - hgt), pom, pom);
+            ctx.DrawEllipse(Trim, null, new Point(top.X, top.Y - hgt), pom, pom);
         }
     }
 

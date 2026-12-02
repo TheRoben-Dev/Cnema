@@ -48,6 +48,37 @@
       <SolidColorBrush x:Key="BrandButton" Color="#8E6BFF" />
       <SolidColorBrush x:Key="BrandButtonHover" Color="#A78BFF" />
 
+      <!-- Corner radii. The views use these instead of numbers so a look can square everything off
+           (Nightgrid: radius 0). ThemeService swaps them. -->
+      <CornerRadius x:Key="R2">2</CornerRadius>
+      <CornerRadius x:Key="R3">3</CornerRadius>
+      <CornerRadius x:Key="R4">4</CornerRadius>
+      <CornerRadius x:Key="R5">5</CornerRadius>
+      <CornerRadius x:Key="R6">6</CornerRadius>
+      <CornerRadius x:Key="R7">7</CornerRadius>
+      <CornerRadius x:Key="R8">8</CornerRadius>
+      <CornerRadius x:Key="R9">9</CornerRadius>
+      <CornerRadius x:Key="R10">10</CornerRadius>
+      <CornerRadius x:Key="R12">12</CornerRadius>
+      <CornerRadius x:Key="R13">13</CornerRadius>
+      <CornerRadius x:Key="R14">14</CornerRadius>
+      <CornerRadius x:Key="R16">16</CornerRadius>
+      <CornerRadius x:Key="R18">18</CornerRadius>
+      <CornerRadius x:Key="R19">19</CornerRadius>
+      <CornerRadius x:Key="R20">20</CornerRadius>
+      <CornerRadius x:Key="R22">22</CornerRadius>
+      <CornerRadius x:Key="R23">23</CornerRadius>
+
+      <!-- Nightgrid pieces; outside Nightgrid they keep out of the way -->
+      <SolidColorBrush x:Key="Signal" Color="#E3263C" />
+      <SolidColorBrush x:Key="LabelInk" Color="#8B91B0" />
+      <SolidColorBrush x:Key="Fav" Color="#FFD166" />
+      <x:Boolean x:Key="NgOn">False</x:Boolean>
+      <x:Boolean x:Key="NgOff">True</x:Boolean>
+      <FontFamily x:Key="MonoFont">Menlo, Consolas, DejaVu Sans Mono, monospace</FontFamily>
+      <FontFamily x:Key="DisplayFont">avares://Cnema/Assets/Fonts#Instrument Serif</FontFamily>
+      <FontFamily x:Key="DataFont">avares://Cnema/Assets/Fonts#JetBrains Mono</FontFamily>
+
       <!-- Fluent overrides so built-in controls pick up the accent -->
       <Color x:Key="SystemAccentColor">#8E6BFF</Color>
       <Color x:Key="SystemAccentColorLight1">#A78BFF</Color>
@@ -128,7 +159,7 @@
                 <Thumb Name="thumb">
                   <Thumb.Template>
                     <ControlTemplate>
-                      <Border Name="pill" Background="{DynamicResource TextDim}" CornerRadius="4" />
+                      <Border Name="pill" Background="{DynamicResource TextDim}" CornerRadius="{DynamicResource R4}" />
                     </ControlTemplate>
                   </Thumb.Template>
                 </Thumb>
@@ -179,5 +210,6 @@
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://Cnema/Styles/Controls.axaml" />
+    <StyleInclude Source="avares://Cnema/Styles/Nightgrid.axaml" />
   </Application.Styles>
 </Application>

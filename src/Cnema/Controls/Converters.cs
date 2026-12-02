@@ -14,6 +14,8 @@ public static class Converters
             _ => "IcFolder",
         }));
 
+    /// <summary>Caps for mono data lines (Nightgrid), in the language's own casing rules.</summary>
+    public static readonly IValueConverter Upper = new FuncValueConverter<string?, string?>(s => s?.ToUpper(System.Globalization.CultureInfo.CurrentCulture));
     public static readonly IValueConverter BoolToOpacity = new FuncValueConverter<bool, double>(v => v ? 1 : 0);
     public static readonly IValueConverter IsZero = new FuncValueConverter<double, bool>(v => v <= 0);
 

@@ -2,6 +2,12 @@
 
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
+## 0.56.0
+- New theme: **Nightgrid**. Pick it in Settings › Appearance next to Light, Dark and Same as system. It's a dossier look rather than a recolour: near-black ink, square corners, thin hairline frames with small corner crosshairs, and one signal red used only for what's live. Titles are set in a serif (Instrument Serif), numbers and labels in a typewriter mono (JetBrains Mono), and sections are numbered like a case file (01 LIBRARY, 02 COLLECTIONS…).
+- Nightgrid extras built from your real library: a barcode of your Savefile version in the sidebar, a live CPU trace on the indexing card, ring gauges for watched and favourite clips and a storage strip in Stats, and hatched empty states. Mochi turns into a dot-matrix print and points at what he's saying with a thin leader line.
+- Nightgrid keeps its animations still while the window is hidden or a game is in front, so it never costs you frames.
+- Light, Dark and Same as system look exactly as before.
+
 ## 0.55.0
 - On Linux, "Clip saved", "Session saved" and "Clipping can't run" now appear in your desktop's notification centre under Savefile's name and icon, with buttons: Open plays the clip in Savefile, Trim opens it in the editor, and Show in folder opens Dolphin (or your file manager) with the clip selected. "Notify me when a clip is saved" in Settings › Clipping still switches them off. In Steam Game Mode, where there's usually no notification centre, the message shows in Savefile as before.
 - New for panel widgets and scripts on Linux: `savefile status --json` tells whether Savefile is running, whether clipping is on, how many seconds it keeps, the session and its bookmarks, which recorder is in use and the last clip saved. It answers in well under a second, never opens a window, and prints `{"running":false}` when Savefile isn't running.

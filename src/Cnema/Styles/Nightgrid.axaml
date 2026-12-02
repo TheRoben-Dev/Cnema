@@ -1,0 +1,586 @@
+<!--
+  Nightgrid: a skin of its own, from the Nightgrid dossier language ("Light, on record.").
+
+  Ink neutrals lead and one signal red is kept for one to three marks a view (live, now, delete). 1 px hairline
+  frames with crosshairs replace glows and shadows; 2 px means active. Radius 0 (ThemeService squares every
+  corner). Type: Instrument Serif for names, titles and big numbers (italic for one-line status sentences),
+  JetBrains Mono for data and caps labels with wide tracking, Inter for body text. Active is inverted: paper with
+  ink on it.
+
+  Everything here sits under Window.ng, which MainWindow sets while Appearance is Nightgrid; the other looks
+  never see these rules. Colours come from ThemeService (Bg0 = ink 0 … Text = paper).
+-->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- ===== Type ===== -->
+  <Style Selector="Window.ng TextBlock.label">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="LetterSpacing" Value="2" />
+    <Setter Property="Foreground" Value="{DynamicResource LabelInk}" />
+  </Style>
+  <Style Selector="Window.ng TextBlock.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+  </Style>
+  <Style Selector="Window.ng SelectableTextBlock.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+  </Style>
+  <Style Selector="Window.ng TextBlock.hint">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+  </Style>
+  <!-- indexed section heads: 02  EVERYTHING ───── -->
+  <Style Selector="Window.ng TextBlock.ngindex">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="LetterSpacing" Value="1.5" />
+    <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+  </Style>
+  <Style Selector="Window.ng TextBlock.ngsection">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="LetterSpacing" Value="2.4" />
+    <Setter Property="Foreground" Value="{DynamicResource LabelInk}" />
+  </Style>
+  <!-- display: page titles, names, big numbers -->
+  <Style Selector="Window.ng TextBlock.display">
+    <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="LetterSpacing" Value="-0.4" />
+  </Style>
+  <Style Selector="Window.ng TextBlock.pagetitle">
+    <Setter Property="FontSize" Value="40" />
+    <Setter Property="Margin" Value="0,-4,0,-6" />
+  </Style>
+  <Style Selector="Window.ng TextBlock.brand">
+    <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="27" />
+    <Setter Property="LetterSpacing" Value="-0.2" />
+  </Style>
+  <Style Selector="Window.ng TextBlock.cliptitle">
+    <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="20" />
+  </Style>
+  <Style Selector="Window.ng StackPanel.gridstack">
+    <Setter Property="Margin" Value="0,12,0,0" />
+  </Style>
+  <Style Selector="Window.ng TextBlock.dlgtitle">
+    <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="28" />
+  </Style>
+  <Style Selector="Window.ng TextBlock.pagehead">
+    <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="22" />
+  </Style>
+  <!-- a one-line status sentence: serif italic (Mochi's lines) -->
+  <Style Selector="Window.ng TextBlock.mascotline">
+    <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+    <Setter Property="FontStyle" Value="Italic" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="21" />
+  </Style>
+  <!-- data: counts, durations, resolutions, key caps -->
+  <Style Selector="Window.ng TextBlock.count">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Window.ng Border.badge TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Window.ng Border.key TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Window.ng Button.keychip">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Window.ng ListBox.nav TextBlock.dim">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="Foreground" Value="{DynamicResource LabelInk}" />
+  </Style>
+  <Style Selector="Window.ng TextBlock.ngdata">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="LetterSpacing" Value="1.6" />
+    <Setter Property="Foreground" Value="{DynamicResource LabelInk}" />
+  </Style>
+
+  <!-- the page head has room for its kicker, title and data line -->
+  <Style Selector="Window.ng Grid#Toolbar">
+    <Setter Property="Height" Value="96" />
+  </Style>
+
+  <!-- ===== Buttons: hairlines; active is inverted (paper, ink on it) ===== -->
+  <Style Selector="Window.ng Button.soft">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Grid#Toolbar Button.soft">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Button.soft:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TextDim}" />
+  </Style>
+  <Style Selector="Window.ng Grid#Toolbar Button.soft:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TextDim}" />
+  </Style>
+  <Style Selector="Window.ng Button.soft.on">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng Button.accent TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+  </Style>
+  <Style Selector="Window.ng Button.accent PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+  </Style>
+  <Style Selector="Window.ng Button.accent:disabled TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+  </Style>
+  <Style Selector="Window.ng Button.accent:disabled PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+  </Style>
+  <Style Selector="Window.ng Button.danger TextBlock">
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+  <Style Selector="Window.ng Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+  </Style>
+  <Style Selector="Window.ng ToggleButton.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+  </Style>
+  <Style Selector="Window.ng Button.ghost.on">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng Button.menurow.on">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng ToggleButton.ghost:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng Button.ghost.on PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng Button.mini">
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Button.mini:pointerover PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+  </Style>
+  <Style Selector="Window.ng Button.play">
+    <Setter Property="Background" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng Button.chip">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="10.5" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Button.chip.on">
+    <Setter Property="Background" Value="{DynamicResource Text}" />
+    <Setter Property="Foreground" Value="{DynamicResource Bg0}" />
+  </Style>
+  <Style Selector="Window.ng Button.chip.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Text}" />
+    <Setter Property="Foreground" Value="{DynamicResource Bg0}" />
+  </Style>
+  <Style Selector="Window.ng Button.chip.on TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Bg0}" />
+  </Style>
+  <Style Selector="Window.ng Border.chipbar">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Button.rail.on /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+  </Style>
+  <Style Selector="Window.ng Button.rail.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+  </Style>
+  <Style Selector="Window.ng Button.tool">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng ToggleButton.tool">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Button.preset">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng ToggleButton.tool:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Text}" />
+    <Setter Property="Foreground" Value="{DynamicResource Bg0}" />
+  </Style>
+  <Style Selector="Window.ng Button.shelfarrow">
+    <Setter Property="Background" Value="{DynamicResource Bg0}" />
+  </Style>
+
+  <!-- ===== Fields ===== -->
+  <Style Selector="Window.ng TextBox.search">
+    <Setter Property="Background" Value="{DynamicResource Bg0}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng ComboBox.chip">
+    <Setter Property="Background" Value="{DynamicResource Bg0}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng TextBox.search:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource Bg0}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng TextBox.search:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource Bg0}" />
+  </Style>
+  <Style Selector="Window.ng ComboBox.chip:pointerover /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+  </Style>
+  <!-- switches: a square track; on is paper with an ink knob -->
+  <Style Selector="Window.ng ToggleSwitch /template/ Border#OuterBorder">
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Window.ng ToggleSwitch /template/ Border#SwitchKnobBounds">
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Window.ng ToggleSwitch /template/ Ellipse#SwitchKnobOn">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Window.ng ToggleSwitch /template/ Ellipse#SwitchKnobOff">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Window.ng ToggleSwitch /template/ Grid#PART_MovingKnobs">
+    <Setter Property="Background" Value="{DynamicResource TextDim}" />
+    <Setter Property="RenderTransform" Value="scale(0.5)" />
+  </Style>
+  <Style Selector="Window.ng ToggleSwitch:checked /template/ Grid#PART_MovingKnobs">
+    <Setter Property="Background" Value="{DynamicResource Bg0}" />
+  </Style>
+  <Style Selector="Window.ng CheckBox /template/ Border#NormalRectangle">
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Window.ng ProgressBar">
+    <Setter Property="Background" Value="{DynamicResource Line}" />
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+
+  <!-- ===== Sidebar ===== -->
+  <Style Selector="Window.ng ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+  </Style>
+  <Style Selector="Window.ng Button.navbutton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+  </Style>
+  <!-- the current section: ink 2 raised row with a 2 px paper rule (2 px = active) -->
+  <Style Selector="Window.ng ListBox.nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+  </Style>
+  <Style Selector="Window.ng ListBox.nav ListBoxItem:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+  </Style>
+  <Style Selector="Window.ng ListBox.nav.searching ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Window.ng ListBox.nav ListBoxItem:selected TextBlock:not(.dim):not(.navicon)">
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng ListBox.nav ListBoxItem:selected PathIcon.navicon">
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng ListBox.nav ListBoxItem:selected TextBlock.navicon">
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng ListBox.nav ListBoxItem:selected TextBlock.dim">
+    <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+  </Style>
+  <Style Selector="Window.ng Border.friendmark">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Border.friendmark TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Window.ng ListBox.nav ListBoxItem:selected Border.friendmark">
+    <Setter Property="Background" Value="{DynamicResource Text}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng ListBox.nav ListBoxItem:selected Border.friendmark TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Bg0}" />
+  </Style>
+  <Style Selector="Window.ng Border.clipbar">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+  </Style>
+  <Style Selector="Window.ng Button.indexcard">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+  </Style>
+  <Style Selector="Window.ng Border.mochicard">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+  </Style>
+  <Style Selector="Window.ng Button.updatebar">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+  </Style>
+  <Style Selector="Window.ng Button.indexcard:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+  </Style>
+  <Style Selector="Window.ng Border.clipbar.on">
+    <Setter Property="BorderBrush" Value="{DynamicResource TextDim}" />
+  </Style>
+  <Style Selector="Window.ng Border.clipbar.err">
+    <Setter Property="BorderBrush" Value="{DynamicResource Signal}" />
+  </Style>
+  <!-- the round dot becomes the live square (LiveDot) -->
+  <Style Selector="Window.ng Border.clipbar Ellipse.clipdot">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
+  <!-- ===== Cards: hairline tiles; the glide ring draws the frame with crosshairs ===== -->
+  <Style Selector="Window.ng Button.card">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Button.card:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+  </Style>
+  <Style Selector="Window.ng Button.card:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+  </Style>
+  <Style Selector="Window.ng Button.card:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+  </Style>
+  <Style Selector="Window.ng Button.card:pressed">
+    <Setter Property="RenderTransform" Value="scale(1)" />
+  </Style>
+  <Style Selector="Window.ng Button.card Border.thumb">
+    <Setter Property="Background" Value="{DynamicResource Bg1}" />
+  </Style>
+  <Style Selector="Window.ng Border.badge">
+    <Setter Property="Background" Value="{DynamicResource Overlay}" />
+    <Setter Property="Padding" Value="5,1" />
+  </Style>
+  <Style Selector="Window.ng Border.badge TextBlock">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="LetterSpacing" Value="0.6" />
+  </Style>
+  <Style Selector="Window.ng Border.badge.hi">
+    <Setter Property="Background" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng Border.badge.hi TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource Bg0}" />
+  </Style>
+  <Style Selector="Window.ng Border.playhint">
+    <Setter Property="Background" Value="#73050506" />
+  </Style>
+  <Style Selector="Window.ng Border.tag">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="5,1" />
+  </Style>
+  <Style Selector="Window.ng Border.said">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="5,1" />
+  </Style>
+  <Style Selector="Window.ng Border.tag TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource DataFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="9.5" />
+    <Setter Property="LetterSpacing" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Border.said TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+  <!-- not watched yet: a small paper square, not a dot -->
+  <Style Selector="Window.ng Ellipse.unwatched">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Window.ng Border.ring">
+    <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng Border.selbox">
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Border.selbox.checked PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Bg0}" />
+  </Style>
+
+  <!-- ===== Panels, dialogs, menus: hairline frames, no shadows ===== -->
+  <Style Selector="Window.ng Border.group">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Border.fxcard">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Border.tile">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Border.cleanrow">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Border.miniplayer">
+    <Setter Property="Background" Value="{DynamicResource Bg0}" />
+    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+  </Style>
+  <Style Selector="Window.ng Border.bulkbar">
+    <Setter Property="Background" Value="{DynamicResource Bg1}" />
+    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+  </Style>
+  <Style Selector="Window.ng Border.speedbadge">
+    <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng FlyoutPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg1}" />
+  </Style>
+  <Style Selector="Window.ng MenuFlyoutPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg1}" />
+  </Style>
+  <Style Selector="Window.ng ContextMenu">
+    <Setter Property="Background" Value="{DynamicResource Bg1}" />
+  </Style>
+  <Style Selector="Window.ng ListBox.tabs ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Text}" />
+    <Setter Property="Foreground" Value="{DynamicResource Bg0}" />
+  </Style>
+  <Style Selector="Window.ng ListBox.swatches ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng Border.bubble">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="Window.ng Border.banner">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Window.ng Border.banner.hot">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Window.ng Border.bannermark">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Border.bannermark PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
+  <Style Selector="Window.ng TextBlock.bannertitle">
+    <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="22" />
+  </Style>
+  <Style Selector="Window.ng TextBlock.emptytitle">
+    <Setter Property="FontSize" Value="34" />
+  </Style>
+  <Style Selector="Window.ng TextBlock.emptytitle.small">
+    <Setter Property="FontSize" Value="28" />
+  </Style>
+  <Style Selector="Window.ng Path.bubbletail">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
+  <!-- Keyboard focus: a crisp 2 px paper frame, square, no tint -->
+  <Style Selector="Window.ng :is(Control)">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="-3" BorderThickness="2" BorderBrush="{DynamicResource FocusRing}" IsHitTestVisible="False" AdornerLayer.IsClipEnabled="False" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Window.ng Button.card">
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+  </Style>
+
+  <!-- Stats: serif numbers, thin bars, medals as line circles -->
+  <Style Selector="Window.ng TextBlock.statvalue">
+    <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="32" />
+  </Style>
+  <Style Selector="Window.ng Border.weekbar">
+    <Setter Property="Width" Value="12" />
+  </Style>
+  <Style Selector="Window.ng Border.gamebar">
+    <Setter Property="Height" Value="2" />
+  </Style>
+  <Style Selector="Window.ng Ellipse.medal">
+    <Setter Property="Fill" Value="Transparent" />
+    <Setter Property="Stroke" Value="{DynamicResource Text}" />
+    <Setter Property="StrokeThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Ellipse.medalface">
+    <Setter Property="Fill" Value="Transparent" />
+    <Setter Property="Stroke" Value="{DynamicResource Line}" />
+    <Setter Property="StrokeThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.ng Path.medalstar">
+    <Setter Property="Fill" Value="{DynamicResource Text}" />
+  </Style>
+
+  <!-- the bits that only exist in one look -->
+  <Style Selector="Window.ng :is(Control).ngoff">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Window:not(.ng) :is(Control).ngon">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+</Styles>

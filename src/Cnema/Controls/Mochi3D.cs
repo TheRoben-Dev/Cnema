@@ -30,7 +30,23 @@ internal sealed class Mochi3D
     }
     private static bool _enabled = true;
 
-    /// <summary>Raised when <see cref="Enabled"/> changes, so a still Mochi redraws.</summary>
+    /// <summary>
+    /// Nightgrid: the shaded body is printed as a dot matrix, a photon field (each cell one round dot, its size
+    /// the light falling there), so Mochi reads like the dossier's sphere struck by a beam.
+    /// </summary>
+    public static bool DotMatrix
+    {
+        get => _dots;
+        set
+        {
+            if (_dots == value) return;
+            _dots = value;
+            Changed?.Invoke();
+        }
+    }
+    private static bool _dots;
+
+    /// <summary>Raised when <see cref="Enabled"/> or <see cref="DotMatrix"/> changes, so a still Mochi redraws.</summary>
     public static event Action? Changed;
 
     /// <summary>What one frame needs. Wobble: the edge springs' offsets (fractions of the radius), evenly round.</summary>
@@ -73,11 +89,12 @@ internal sealed class Mochi3D
         }
         // A still Mochi (Reduced motion, or a small one that isn't moving) is shaded once.
         var key = HashCode.Combine(HashCode.Combine(f.Center, f.Rx, f.Ry, f.Lean, f.Yaw, f.Body, left, top), scale, pw, ph,
-            f.Still ? 0 : Wobble(f.Wobble), f.Drops.Count);
+            f.Still ? 0 : Wobble(f.Wobble), f.Drops.Count, _dots);
         if (key != _key || f.Drops.Count > 0)
         {
             _key = key;
             Shade(f, left, top, 1 / scale, pw, ph);
+            if (_dots) Halftone(pw, ph, f.Rx * 2 * scale);
             using var fb = _bitmap.Lock();
             for (var y = 0; y < ph; y++)
                 System.Runtime.InteropServices.Marshal.Copy(_pixels, y * pw, fb.Address + y * fb.RowBytes, pw);
@@ -329,6 +346,49 @@ internal sealed class Mochi3D
     }
 
     private static (double, double, double) Rgb(Color c) => (c.R / 255.0, c.G / 255.0, c.B / 255.0);
+
+    /// <summary>
+    /// Turns the shaded pixels into a dot matrix: about twenty dots across the body, each the average of its cell,
+    /// with a radius from how much body is there and how lit it is. Dark sides break up into small dots, the lit
+    /// dome is nearly solid, and the outline still follows every wobble.
+    /// </summary>
+    private void Halftone(int pw, int ph, double bodyPx)
+    {
+        var cell = Math.Max(3, (int)Math.Round(bodyPx / 21));
+        for (var y0 = 0; y0 < ph; y0 += cell)
+        for (var x0 = 0; x0 < pw; x0 += cell)
+        {
+            int x1 = Math.Min(pw, x0 + cell), y1 = Math.Min(ph, y0 + cell);
+            double a = 0, r = 0, g = 0, b = 0;
+            for (var y = y0; y < y1; y++)
+            for (var x = x0; x < x1; x++)
+            {
+                var p = _pixels[y * pw + x];
+                a += (p >> 24) & 255; r += (p >> 16) & 255; g += (p >> 8) & 255; b += p & 255;
+                _pixels[y * pw + x] = 0;
+            }
+            if (a < 1) continue;
+            var n = (double)(x1 - x0) * (y1 - y0);
+            var cover = a / n / 255;
+            // Unpremultiplied colour of the cell, and its lightness for the dot size.
+            r /= a; g /= a; b /= a;
+            var light = Math.Max(r, Math.Max(g, b));
+            var rad = cell * 0.5 * Math.Sqrt(Math.Clamp(cover * (0.18 + 0.82 * light * light), 0, 1)) * 1.08;
+            if (rad < 0.45) continue;
+            var cx = x0 + cell / 2.0;
+            var cy = y0 + cell / 2.0;
+            // A flat dot in the body colour at full lightness: the dossier prints in one ink.
+            var top = Math.Max(r, Math.Max(g, b));
+            var (dr, dg, db) = top <= 0 ? (1.0, 1.0, 1.0) : (Math.Min(1, r / top), Math.Min(1, g / top), Math.Min(1, b / top));
+            for (var y = y0; y < y1; y++)
+            for (var x = x0; x < x1; x++)
+            {
+                var d = Math.Sqrt((x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy));
+                var cov = Math.Clamp(rad - d + 0.5, 0, 1); // anti-aliased edge
+                if (cov > 0) _pixels[y * pw + x] = Pack(dr, dg, db, cov);
+            }
+        }
+    }
 
     private static int Pack(double r, double g, double b, double a)
     {

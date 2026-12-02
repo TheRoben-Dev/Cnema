@@ -50,7 +50,25 @@ public static class ThemeService
         new ThemeModeOption("", "Same as system"),
         new ThemeModeOption("dark", "Dark"),
         new ThemeModeOption("light", "Light"),
+        // A designed skin of its own, not a recolour: ink neutrals, one signal red, hairlines, square corners,
+        // indexed mono labels and a serif display face (the Nightgrid dossier language).
+        new ThemeModeOption(NightgridId, "Nightgrid"),
     };
+
+    public const string NightgridId = "nightgrid";
+
+    /// <summary>True while the Nightgrid skin is on screen.</summary>
+    public static bool IsNightgrid { get; private set; }
+
+    /// <summary>Raised after every change of look, so windows can switch their style classes.</summary>
+    public static event Action? Applied;
+
+    /// <summary>The Nightgrid dossier palette: neutrals lead, one signal red for one to three marks a view.</summary>
+    public static class Ng
+    {
+        public const string Ink0 = "#050506", Ink1 = "#0B0B0D", Ink2 = "#131316", Ink3 = "#1C1C20", Rule = "#3A3A40",
+            Paper3 = "#5E5C58", Paper2 = "#9A9893", Paper = "#ECEAE5", Signal = "#E3263C";
+    }
 
     public static ThemeModeOption FindMode(string? id) =>
         Modes.FirstOrDefault(m => string.Equals(m.Id, id ?? "", StringComparison.OrdinalIgnoreCase)) ?? Modes[0];
@@ -118,7 +136,8 @@ public static class ThemeService
         Current = scheme;
         HighContrast = highContrast;
         HookSystemTheme(app);
-        var light = !highContrast && Mode switch
+        var ng = string.Equals(Mode, NightgridId, StringComparison.OrdinalIgnoreCase);
+        var light = !highContrast && !ng && Mode switch
         {
             "light" => true,
             "dark" => false,
@@ -128,7 +147,9 @@ public static class ThemeService
         // Fluent's own controls (text boxes, toggles, scroll bars) follow the same variant.
         var variant = light ? ThemeVariant.Light : ThemeVariant.Dark;
         if (app.RequestedThemeVariant != variant) app.RequestedThemeVariant = variant;
-        var s = Resolve(scheme, light);
+        var s = ng
+            ? new Palette(Ng.Ink0, Ng.Ink1, Ng.Ink2, Ng.Ink3, Ng.Rule, Ng.Paper, Ng.Paper2, Ng.Paper, "#FFFFFF", Ng.Paper, Ng.Ink0, false)
+            : Resolve(scheme, light);
         if (highContrast)
             s = s with
             {
@@ -137,8 +158,9 @@ public static class ThemeService
             };
         // Nothing changed (closing Settings without a preview, saving unrelated settings): leave the brushes be.
         // Swapping them all re-styles every control in the window, a visible hitch with a big library.
-        if (Equals(s, _applied)) return;
+        if (Equals(s, _applied) && ng == IsNightgrid) return;
         _applied = s;
+        IsNightgrid = ng;
         var r = app.Resources;
         static Color C(string hex) => Color.Parse(hex);
         static SolidColorBrush B(string hex, double opacity = 1) => new(Color.Parse(hex), opacity);
@@ -215,6 +237,79 @@ public static class ThemeService
         r["ComboBoxBorderBrushPointerOver"] = B(s.TextDim);
         r["ComboBoxDropDownBackground"] = B(s.Bg2);
         r["ComboBoxDropDownBorderBrush"] = B(s.Line);
+
+        ApplyNightgrid(r, ng, s);
+        Applied?.Invoke();
+    }
+
+    private static readonly string[] NgOnly = { "TextControlBorderBrushFocused", "ToggleSwitchKnobFillOn", "ToggleSwitchKnobFillOnPointerOver" };
+
+    private static readonly int[] Radii = { 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 18, 19, 20, 22, 23 };
+
+    /// <summary>
+    /// The parts of Nightgrid that are more than colours: square corners everywhere, no glows or shadows
+    /// (hairlines replace them), the paper-white "inverted" active state, one signal red, and the type.
+    /// Outside Nightgrid everything goes back to Savefile's own values.
+    /// </summary>
+    private static void ApplyNightgrid(Avalonia.Controls.IResourceDictionary r, bool ng, Palette s)
+    {
+        foreach (var n in Radii) r["R" + n] = new CornerRadius(ng ? 0 : n);
+        r["ControlCornerRadius"] = new CornerRadius(ng ? 0 : 4);
+        r["OverlayCornerRadius"] = new CornerRadius(ng ? 0 : 8);
+        // Fluent's own accent buttons draw their text in AccentButtonForeground (white): follow OnAccent instead,
+        // which is ink on Nightgrid's paper buttons.
+        foreach (var k in new[] { "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed" })
+            r[k] = new SolidColorBrush(Color.Parse(s.OnAccent));
+        r["NgOn"] = ng;
+        Cnema.Controls.Mochi3D.DotMatrix = ng;
+        r["NgOff"] = !ng;
+        r["Signal"] = new SolidColorBrush(Color.Parse(Ng.Signal));
+        r["LabelInk"] = new SolidColorBrush(Color.Parse(ng ? Ng.Paper3 : s.TextDim));
+        // Favourites: flat gold in Savefile's looks; in Nightgrid the neutrals lead, so a favourite is paper.
+        r["Fav"] = new SolidColorBrush(Color.Parse(ng ? Ng.Paper : "#FFD166"));
+        r["MochiEye"] = new SolidColorBrush(Color.Parse(ng ? Ng.Ink0 : "#FFFFFF"));
+        r["Danger"] = new SolidColorBrush(Color.Parse(ng ? Ng.Signal : "#FF3D71"));
+        if (!ng)
+        {
+            // Keys only Nightgrid sets: dropped so Fluent's own values come back.
+            foreach (var k in NgOnly) r.Remove(k);
+            return;
+        }
+        var paper = Color.Parse(Ng.Paper);
+        var none = new BoxShadows(new BoxShadow { Color = Colors.Transparent });
+        r["CardGlow"] = none;
+        r["FocusGlow"] = none;
+        r["DialogShadow"] = none;
+        r["AccentSoft"] = new SolidColorBrush(paper, 0.07);
+        r["FocusTint"] = new SolidColorBrush(paper, 0.05);
+        r["FocusRing"] = new SolidColorBrush(paper);
+        r["TagText"] = new SolidColorBrush(Color.Parse(Ng.Paper2));
+        r["PartFill"] = new SolidColorBrush(paper, 0.06);
+        r["PartLine"] = new SolidColorBrush(paper, 0.5);
+        r["DangerHover"] = new SolidColorBrush(Color.Parse("#F03A4F"));
+        r["Scrim"] = new SolidColorBrush(Color.Parse(Ng.Ink0), 0.84);
+        r["ScrimStrong"] = new SolidColorBrush(Color.Parse(Ng.Ink0), 0.94);
+        r["ScrimLight"] = new SolidColorBrush(Color.Parse(Ng.Ink0), 0.7);
+        r["Overlay"] = new SolidColorBrush(Color.Parse(Ng.Ink0), 0.86);
+        r["ToastBg"] = new SolidColorBrush(Color.Parse(Ng.Ink1), 0.97);
+        r["SystemAccentColorLight1"] = Colors.White;
+        r["SystemAccentColorLight2"] = Colors.White;
+        r["SystemAccentColorLight3"] = Colors.White;
+        r["SystemAccentColorDark1"] = Color.Parse("#CFCCC5");
+        r["SystemAccentColorDark2"] = Color.Parse("#B5B2AB");
+        r["MenuFlyoutPresenterBackground"] = B(Ng.Ink1);
+        r["FlyoutPresenterBackground"] = B(Ng.Ink1);
+        r["MenuFlyoutItemBackgroundPointerOver"] = B(Ng.Ink2);
+        r["TextControlBackground"] = B(Ng.Ink0);
+        r["TextControlBackgroundPointerOver"] = B(Ng.Ink0);
+        r["TextControlBackgroundFocused"] = B(Ng.Ink0);
+        r["TextControlBorderBrushFocused"] = B(Ng.Paper);
+        r["ComboBoxBackground"] = B(Ng.Ink0);
+        r["ComboBoxDropDownBackground"] = B(Ng.Ink1);
+        // Toggles: off is a hairline box, on is paper with an ink knob (inverted active).
+        r["ToggleSwitchKnobFillOn"] = B(Ng.Ink0);
+        r["ToggleSwitchKnobFillOnPointerOver"] = B(Ng.Ink0);
+        static SolidColorBrush B(string hex) => new(Color.Parse(hex));
     }
 
     private static bool _hooked;

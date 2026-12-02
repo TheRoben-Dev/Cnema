@@ -53,7 +53,7 @@
                     <StackPanel Spacing="3">
                       <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Target}" />
                       <TextBlock Classes="dim" Text="{Binding Detail}" FontSize="11" />
-                      <ProgressBar Value="{Binding Progress}" Height="4" MinHeight="4" CornerRadius="2" Margin="0,3,0,1" IsVisible="{Binding IsRunning}" />
+                      <ProgressBar Value="{Binding Progress}" Height="4" MinHeight="4" CornerRadius="{DynamicResource R2}" Margin="0,3,0,1" IsVisible="{Binding IsRunning}" />
                       <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap" Classes.err="{Binding IsFailed}" Classes.dim="{Binding !IsFailed}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="6,0,0,0">
@@ -105,7 +105,7 @@
                 <Path Data="M92 90L92 194L174 142Z" Fill="{DynamicResource Bg1}" Stroke="{DynamicResource Bg1}" StrokeThickness="24" StrokeJoin="Round" />
               </Canvas>
             </Viewbox>
-            <TextBlock Text="savefile" FontSize="20" FontWeight="Bold" LetterSpacing="-0.3" VerticalAlignment="Center" />
+            <TextBlock Classes="brand" Text="savefile" VerticalAlignment="Center" />
           </StackPanel>
 
           <!-- bottom: add folder + warnings -->
@@ -118,7 +118,9 @@
                 <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Spacing="3">
                   <TextBlock Text="{Binding IndexTitle}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" />
                   <TextBlock Classes="dim" Text="{Binding IndexCount}" FontSize="11" />
-                  <ProgressBar Minimum="0" Maximum="1" Value="{Binding IndexProgress}" Height="3" MinHeight="3" MinWidth="0" CornerRadius="2" />
+                  <ProgressBar Minimum="0" Maximum="1" Value="{Binding IndexProgress}" Height="3" MinHeight="3" MinWidth="0" CornerRadius="{DynamicResource R2}" />
+                  <!-- Nightgrid: Savefile's own load while it works, a 1 px trace; red square = now -->
+                  <c:Trace Classes="ngon" Height="16" Margin="0,3,0,0" ToolTip.Tip="{Binding IndexCount}" />
                 </StackPanel>
               </Grid>
               <Button.Flyout>
@@ -170,7 +172,7 @@
                 </StackPanel>
               </Grid>
             </Border>
-            <Border IsVisible="{Binding FfmpegMissing}" Background="{DynamicResource AccentSoft}" CornerRadius="8" Padding="10">
+            <Border IsVisible="{Binding FfmpegMissing}" Background="{DynamicResource AccentSoft}" CornerRadius="{DynamicResource R8}" Padding="10">
               <StackPanel Spacing="4">
                 <c:BlobMascot Width="40" Height="36" HorizontalAlignment="Left" Mood="Puzzled" Hat="{Binding MochiHat}" Still="{Binding ReducedMotion}" MaxFps="24"
                               IsVisible="{Binding ShowMochiHelper}" />
@@ -183,7 +185,7 @@
                 <SelectableTextBlock Classes="mono" FontSize="11" Text="{Binding FfmpegHint}" Foreground="{DynamicResource Accent}" />
               </StackPanel>
             </Border>
-            <Border IsVisible="{Binding HasVlcError}" Background="#26FF6B6B" CornerRadius="8" Padding="10">
+            <Border IsVisible="{Binding HasVlcError}" Background="#26FF6B6B" CornerRadius="{DynamicResource R8}" Padding="10">
               <StackPanel Spacing="4">
                 <c:BlobMascot Width="40" Height="36" HorizontalAlignment="Left" Mood="Puzzled" Hat="{Binding MochiHat}" Still="{Binding ReducedMotion}" MaxFps="24"
                               IsVisible="{Binding ShowMochiHelper}" />
@@ -205,7 +207,14 @@
             <Border Classes="clipbar" Classes.on="{Binding IsClipRecording}" Classes.err="{Binding IsClipError}" IsVisible="{Binding ShowClipping}">
               <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                  <Ellipse Classes="clipdot" Width="8" Height="8" VerticalAlignment="Center" Margin="2,0,8,0" />
+                  <Panel VerticalAlignment="Center" Margin="2,0,8,0">
+                    <Ellipse Classes="clipdot" Width="8" Height="8" />
+                    <!-- Nightgrid: a square; the live dot (signal red, step blink) while it records -->
+                    <Panel Classes="ngon" Width="8" Height="8">
+                      <Rectangle Width="6" Height="6" Fill="{DynamicResource LabelInk}" IsVisible="{Binding !IsClipRecording}" />
+                      <c:LiveDot IsVisible="{Binding IsClipRecording}" />
+                    </Panel>
+                  </Panel>
                   <TextBlock Grid.Column="1" Text="{Binding ClipTitle}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                   <ToggleSwitch x:Name="ClipToggle" Grid.Column="2" IsChecked="{Binding IsClipEnabled, Mode=OneWay}" Command="{Binding ToggleClippingCommand}"
                                 OnContent="" OffContent="" MinWidth="0" Margin="0,-6,-6,-6" svc:Tr.Tip="Turn background clipping on or off" />
@@ -261,6 +270,8 @@
                 </Button>
               </StackPanel>
             </Border>
+            <!-- Nightgrid: the record of this copy (build and computer) as a barcode -->
+            <c:Barcode Classes="ngon" Data="{Binding DossierCode}" Height="30" Margin="2,2,2,0" />
             <Grid ColumnDefinitions="*,Auto">
               <Button x:Name="AddFolderButton" Classes="soft" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                       Command="{Binding AddFolderCommand}">
@@ -278,7 +289,7 @@
 
           <ScrollViewer VerticalScrollBarVisibility="Hidden">
             <StackPanel>
-              <TextBlock Classes="label" svc:Tr.Text="LIBRARY" Margin="10,0,0,8" />
+              <c:SectionHead Compact="True" Index="01" svc:Tr.Text="LIBRARY" Margin="10,0,0,8" />
           <ListBox x:Name="FolderList" Classes="nav" ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:FolderViewModel">
@@ -318,12 +329,12 @@
               </Button>
               <StackPanel IsVisible="{Binding ShowCollections}">
                 <Grid ColumnDefinitions="*,Auto" Margin="10,22,0,4">
-                  <TextBlock Classes="label" svc:Tr.Text="COLLECTIONS" VerticalAlignment="Center" />
+                  <c:SectionHead Compact="True" Index="02" svc:Tr.Text="COLLECTIONS" VerticalAlignment="Center" />
                   <Button Grid.Column="1" Classes="ghost" Padding="4" svc:Tr.Tip="New collection" Command="{Binding NewCollectionCommand}">
                     <PathIcon Data="{StaticResource IcAdd}" Width="12" Height="12" Foreground="{DynamicResource TextDim}" />
                   </Button>
                 </Grid>
-                <TextBox x:Name="CollectionNameBox" Margin="4,2,4,6" CornerRadius="8" FontSize="12" svc:Tr.Watermark="Collection name, then Enter"
+                <TextBox x:Name="CollectionNameBox" Margin="4,2,4,6" CornerRadius="{DynamicResource R8}" FontSize="12" svc:Tr.Watermark="Collection name, then Enter"
                          Text="{Binding CollectionName}" IsVisible="{Binding IsNamingCollection}" KeyDown="OnCollectionNameKeyDown" />
                 <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Margin="10,0,8,4"
                            IsVisible="{Binding !HasCollections}" svc:Tr.Text="Group videos from any folders. Right-click a video to add it." />
@@ -347,7 +358,7 @@
                 </ListBox>
               </StackPanel>
               <StackPanel IsVisible="{Binding ShowTools}" Margin="0,22,0,0">
-                <TextBlock Classes="label" svc:Tr.Text="TOOLS" Margin="10,0,0,8" />
+                <c:SectionHead Compact="True" Index="03" svc:Tr.Text="TOOLS" Margin="10,0,0,8" />
                 <Button x:Name="CleanupButton" Classes="navbutton" IsVisible="{Binding ShowCleanUp}" Command="{Binding OpenCleanupCommand}"
                         svc:Tr.Tip="Find duplicates and broken, empty or very short files">
                   <StackPanel Orientation="Horizontal" Spacing="10">
@@ -409,8 +420,8 @@
                   </StackPanel>
                 </Button>
               </StackPanel>
-              <TextBlock Classes="label" svc:Tr.Text="FRIENDS" Margin="10,22,0,8" IsVisible="{Binding HasFriends}" />
-              <TextBox Margin="4,2,4,6" CornerRadius="8" FontSize="12" svc:Tr.Watermark="New name, then Enter"
+              <c:SectionHead Compact="True" Index="04" svc:Tr.Text="FRIENDS" Margin="10,22,0,8" IsVisible="{Binding HasFriends}" />
+              <TextBox Margin="4,2,4,6" CornerRadius="{DynamicResource R8}" FontSize="12" svc:Tr.Watermark="New name, then Enter"
                        x:Name="FriendRenameBox" Text="{Binding RenameText}" IsVisible="{Binding IsRenamingFriend}" KeyDown="OnRenameNameKeyDown" />
               <ListBox x:Name="FriendList" Classes="nav" ItemsSource="{Binding Friends}" SelectedItem="{Binding SelectedFriend}" IsVisible="{Binding HasFriends}">
                 <ListBox.ItemTemplate>
@@ -422,7 +433,7 @@
                           <MenuItem svc:Tr.Header="Untag from all videos" Click="OnRemoveNameClick" />
                         </ContextMenu>
                       </Grid.ContextMenu>
-                      <Border Grid.Column="0" Width="18" Height="18" CornerRadius="9" Margin="-1,0,9,0" VerticalAlignment="Center"
+                      <Border Classes="friendmark" Grid.Column="0" Width="18" Height="18" CornerRadius="{DynamicResource R9}" Margin="-1,0,9,0" VerticalAlignment="Center"
                               Background="{DynamicResource AccentSoft}">
                         <TextBlock Text="{Binding Initial}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource Accent}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -433,8 +444,8 @@
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-              <TextBlock Classes="label" svc:Tr.Text="TAGS" Margin="10,22,0,8" IsVisible="{Binding HasTags}" />
-              <TextBox Margin="4,2,4,6" CornerRadius="8" FontSize="12" svc:Tr.Watermark="New name, then Enter"
+              <c:SectionHead Compact="True" Index="05" svc:Tr.Text="TAGS" Margin="10,22,0,8" IsVisible="{Binding HasTags}" />
+              <TextBox Margin="4,2,4,6" CornerRadius="{DynamicResource R8}" FontSize="12" svc:Tr.Watermark="New name, then Enter"
                        x:Name="TagRenameBox" Text="{Binding RenameText}" IsVisible="{Binding IsRenamingTag}" KeyDown="OnRenameNameKeyDown" />
               <ListBox x:Name="TagList" Classes="nav" ItemsSource="{Binding Tags}" SelectedItem="{Binding SelectedTag}" IsVisible="{Binding HasTags}">
                 <ListBox.ItemTemplate>
@@ -464,11 +475,13 @@
       <DockPanel Grid.Column="1" x:Name="MainPane">
         <!-- Toolbar -->
         <Grid x:Name="Toolbar" DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" Margin="28,0,28,0"
-              Height="72" Background="Transparent">
+              Background="Transparent">
           <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2" Margin="0,0,14,0" ClipToBounds="True" Background="Transparent"
                       ToolTip.Tip="{Binding HeaderTitle}">
-            <TextBlock Text="{Binding HeaderTitle}" FontSize="26" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
-            <TextBlock Classes="dim" Text="{Binding HeaderCount}" FontSize="12" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="ngdata ngon" Text="{Binding DossierKicker}" Margin="0,0,0,1" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="display pagetitle" Text="{Binding HeaderTitle}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="dim ngoff" Text="{Binding HeaderCount}" FontSize="12" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="ngdata ngon" Text="{Binding HeaderCount, Converter={x:Static c:Converters.Upper}}" TextTrimming="CharacterEllipsis" />
           </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Classes="soft" VerticalAlignment="Center" Margin="0,0,10,0" Padding="12,8"
@@ -581,82 +594,87 @@
         <Panel>
           <!-- Grid of cards (virtualized) -->
           <ScrollViewer x:Name="GridScroller" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel>
+            <StackPanel Classes="gridstack">
             <!-- On this day: a clip from this date in an earlier year (Settings, Features, On this day) -->
             <!-- December to mid-January: the year's look back is ready (Settings, Features, Year in clips) -->
-            <Border IsVisible="{Binding ShowRecapBanner}" Margin="26,0,26,16" Padding="16,14" CornerRadius="14"
-                    Background="{DynamicResource AccentSoft}">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource Accent}" VerticalAlignment="Center">
-                  <PathIcon Data="{StaticResource IcSparkle}" Width="18" Height="18" Foreground="{DynamicResource OnAccent}" />
-                </Border>
-                <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center" Spacing="2">
-                  <TextBlock Text="{Binding RecapBannerTitle}" FontSize="15" FontWeight="SemiBold" />
-                  <TextBlock Classes="dim" Text="{Binding RecapBannerText}" FontSize="12" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <Button Classes="accent" Command="{Binding OpenRecapFromBannerCommand}" svc:Tr.Content="Look back" />
-                  <Button Classes="ghost" svc:Tr.Tip="Hide until next year" Command="{Binding CloseRecapBannerCommand}">
-                    <PathIcon Data="{StaticResource IcClose}" Width="12" Height="12" />
-                  </Button>
-                </StackPanel>
-              </Grid>
-            </Border>
+            <c:DossierFrame Frame="True" Chamfer="True">
+              <Border Classes="banner hot" IsVisible="{Binding ShowRecapBanner}" Margin="26,0,26,16" Padding="16,14" CornerRadius="{DynamicResource R14}"
+                     >
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <Border Classes="bannermark" Width="40" Height="40" CornerRadius="{DynamicResource R20}" VerticalAlignment="Center">
+                    <PathIcon Data="{StaticResource IcSparkle}" Width="18" Height="18" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Classes="bannertitle" Text="{Binding RecapBannerTitle}" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Classes="dim" Text="{Binding RecapBannerText}" FontSize="12" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="accent" Command="{Binding OpenRecapFromBannerCommand}" svc:Tr.Content="Look back" />
+                    <Button Classes="ghost" svc:Tr.Tip="Hide until next year" Command="{Binding CloseRecapBannerCommand}">
+                      <PathIcon Data="{StaticResource IcClose}" Width="12" Height="12" />
+                    </Button>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </c:DossierFrame>
 
             <!-- More than three folders (or several in one-folder mode): offer to merge them into one -->
-            <Border IsVisible="{Binding ShowMergeSuggestion}" Margin="26,0,26,16" Padding="16,14" CornerRadius="14"
-                    Background="{DynamicResource Bg2}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
-              <Grid ColumnDefinitions="Auto,*,Auto">
-                <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource AccentSoft}" VerticalAlignment="Center">
-                  <PathIcon Data="{StaticResource IcFolder}" Width="18" Height="18" Foreground="{DynamicResource Highlight}" />
-                </Border>
-                <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center" Spacing="2">
-                  <TextBlock svc:Tr.Text="Bring your videos into one folder?" FontSize="15" FontWeight="SemiBold" />
-                  <TextBlock Classes="dim" Text="{Binding MergeSuggestionText}" FontSize="12" TextWrapping="Wrap" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <Button Classes="accent" Command="{Binding OpenMergeCommand}" svc:Tr.Content="See what moves" />
-                  <Button Classes="ghost" svc:Tr.Tip="Don't suggest this again" Command="{Binding CloseMergeSuggestionCommand}">
-                    <PathIcon Data="{StaticResource IcClose}" Width="12" Height="12" />
-                  </Button>
-                </StackPanel>
-              </Grid>
-            </Border>
+            <c:DossierFrame>
+              <Border Classes="banner" IsVisible="{Binding ShowMergeSuggestion}" Margin="26,0,26,16" Padding="16,14" CornerRadius="{DynamicResource R14}"
+                      BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <Border Width="40" Height="40" CornerRadius="{DynamicResource R20}" Background="{DynamicResource AccentSoft}" VerticalAlignment="Center">
+                    <PathIcon Data="{StaticResource IcFolder}" Width="18" Height="18" Foreground="{DynamicResource Highlight}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock svc:Tr.Text="Bring your videos into one folder?" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Classes="dim" Text="{Binding MergeSuggestionText}" FontSize="12" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="accent" Command="{Binding OpenMergeCommand}" svc:Tr.Content="See what moves" />
+                    <Button Classes="ghost" svc:Tr.Tip="Don't suggest this again" Command="{Binding CloseMergeSuggestionCommand}">
+                      <PathIcon Data="{StaticResource IcClose}" Width="12" Height="12" />
+                    </Button>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </c:DossierFrame>
 
-            <Border Classes="memory" IsVisible="{Binding ShowMemory}" Margin="26,0,26,16" Padding="12" CornerRadius="14"
-                    Background="{DynamicResource Bg2}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
-              <Grid ColumnDefinitions="Auto,*,Auto" DataContext="{Binding MemoryItem}" x:DataType="vm:VideoItemViewModel">
-                <Border Width="168" Height="94" CornerRadius="9" ClipToBounds="True" Background="{DynamicResource Bg3}">
-                  <Panel>
-                    <PathIcon Data="{StaticResource IcFilm}" Width="26" Height="26" Foreground="{DynamicResource Line}" />
-                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
-                  </Panel>
-                </Border>
-                <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center" Spacing="4">
-                  <TextBlock Text="{Binding #Root.((vm:MainViewModel)DataContext).MemoryTitle}" FontSize="11" FontWeight="Bold"
-                             LetterSpacing="1.2" Foreground="{DynamicResource Accent}" />
-                  <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Classes="dim" Text="{Binding MemoryLine}" FontSize="12" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <Button Classes="accent" Command="{Binding #Root.((vm:MainViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
-                    <StackPanel Orientation="Horizontal" Spacing="7">
-                      <PathIcon Data="{StaticResource IcPlay}" Width="13" Height="13" />
-                      <TextBlock svc:Tr.Text="Watch again" />
-                    </StackPanel>
-                  </Button>
-                  <Button Classes="ghost" svc:Tr.Tip="Not today" Command="{Binding #Root.((vm:MainViewModel)DataContext).DismissMemoryCommand}">
-                    <PathIcon Data="{StaticResource IcClose}" Width="12" Height="12" />
-                  </Button>
-                </StackPanel>
-              </Grid>
-            </Border>
+            <c:DossierFrame>
+              <Border Classes="memory banner" IsVisible="{Binding ShowMemory}" Margin="26,0,26,16" Padding="12" CornerRadius="{DynamicResource R14}"
+                      BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                <Grid ColumnDefinitions="Auto,*,Auto" DataContext="{Binding MemoryItem}" x:DataType="vm:VideoItemViewModel">
+                  <Border Width="168" Height="94" CornerRadius="{DynamicResource R9}" ClipToBounds="True" Background="{DynamicResource Bg3}">
+                    <Panel>
+                      <PathIcon Data="{StaticResource IcFilm}" Width="26" Height="26" Foreground="{DynamicResource Line}" />
+                      <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                    </Panel>
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center" Spacing="4">
+                    <TextBlock Text="{Binding #Root.((vm:MainViewModel)DataContext).MemoryTitle}" FontSize="11" FontWeight="Bold"
+                               LetterSpacing="1.2" Foreground="{DynamicResource Accent}" />
+                    <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="dim" Text="{Binding MemoryLine}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="accent" Command="{Binding #Root.((vm:MainViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
+                      <StackPanel Orientation="Horizontal" Spacing="7">
+                        <PathIcon Data="{StaticResource IcPlay}" Width="13" Height="13" />
+                        <TextBlock svc:Tr.Text="Watch again" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="ghost" svc:Tr.Tip="Not today" Command="{Binding #Root.((vm:MainViewModel)DataContext).DismissMemoryCommand}">
+                      <PathIcon Data="{StaticResource IcClose}" Width="12" Height="12" />
+                    </Button>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </c:DossierFrame>
 
             <!-- Worth a rewatch: older favourites and clips with friends (Settings, Features, Worth a rewatch) -->
             <StackPanel IsVisible="{Binding ShowFeatured}" Margin="0,0,0,10" Spacing="8">
               <StackPanel Orientation="Horizontal" Spacing="10" Margin="28,0,28,0" IsVisible="{Binding !ShowMascot}">
-                <TextBlock Classes="slashes" Text="//" VerticalAlignment="Center" />
-                <TextBlock Classes="section" svc:Tr.Text="WORTH A REWATCH" VerticalAlignment="Center" />
+                <c:SectionHead Index="06" svc:Tr.Text="WORTH A REWATCH" VerticalAlignment="Center" />
                 <TextBlock Classes="dim" svc:Tr.Text="Old favourites and nights with friends. A new pick every day." FontSize="12" VerticalAlignment="Center" />
               </StackPanel>
               <!-- The blob presents the shelf, with a line about your clips (Settings, Features, The blob) -->
@@ -672,12 +690,15 @@
                              Picture="{Binding WrappedPicture}" Progress="{Binding WrappedProgress}" Tinsel="{Binding MochiTinsel}" />
                 </Button>
                 <!-- speech bubble, its tail pointing at the blob -->
-                <Panel Grid.Column="2" Margin="4,0,0,8" VerticalAlignment="Center">
-                  <Path Data="M 0,14 L 9,8 L 9,20 Z" Fill="{DynamicResource AccentSoft}" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                  <Border Classes="bubble" Margin="8,0,0,0" Padding="12,7" CornerRadius="12" Background="{DynamicResource AccentSoft}" MaxWidth="560">
+                <Grid Grid.Column="2" Margin="4,0,0,8" VerticalAlignment="Center" ColumnDefinitions="Auto,*">
+                  <Path Classes="bubbletail" Data="M 0,14 L 9,8 L 9,20 Z" Fill="{DynamicResource AccentSoft}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                  <!-- Nightgrid: Mochi points at what Mochi says with a leader line -->
+                  <c:Leader Classes="ngon" Width="54" Height="26" VerticalAlignment="Center" Margin="-2,0,10,0" />
+                  <Border Grid.Column="1" Classes="bubble" Margin="-1,0,0,0" Padding="12,7" CornerRadius="{DynamicResource R12}" MaxWidth="560" HorizontalAlignment="Left">
                     <StackPanel Spacing="1">
-                      <TextBlock svc:Tr.Text="Worth a rewatch" FontSize="11" FontWeight="Bold" LetterSpacing="0.6" Foreground="{DynamicResource Highlight}" />
-                      <TextBlock Classes="mascotline" Text="{Binding MascotLine}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                      <TextBlock Classes="ngoff" svc:Tr.Text="Worth a rewatch" FontSize="11" FontWeight="Bold" LetterSpacing="0.6" Foreground="{DynamicResource Highlight}" />
+                      <TextBlock Classes="label ngon" svc:Tr.Text="WORTH A REWATCH" Margin="0,0,0,2" />
+                      <TextBlock Classes="mascotline" Text="{Binding MascotLine}" TextWrapping="Wrap"
                                  Opacity="{Binding MascotLineShown, Converter={x:Static c:Converters.BoolToOpacity}}" />
                       <!-- a favourite Mochi is reminding you of: play it from here -->
                       <Button Classes="soft" Padding="10,3" Margin="0,5,0,0" HorizontalAlignment="Left" FontSize="12" IsVisible="{Binding ShowNudge}"
@@ -689,7 +710,7 @@
                       </Button>
                     </StackPanel>
                   </Border>
-                </Panel>
+                </Grid>
               </Grid>
               <!-- Friend picks: the shelf for you, or the best of your clips with one friend (Settings, Memories) -->
               <ItemsControl ItemsSource="{Binding ShelfChips.Chips}" Margin="28,0,28,0" IsVisible="{Binding ShowShelfFriends}">
@@ -715,13 +736,13 @@
                               Command="{Binding #Root.((vm:MainViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}">
                         <StackPanel Spacing="8">
                           <Panel>
-                            <Border Classes="glow" CornerRadius="9" Background="{DynamicResource Bg2}" BoxShadow="{DynamicResource CardGlow}" IsHitTestVisible="False" />
-                            <Border Classes="thumb" CornerRadius="9" ClipToBounds="True" Background="{DynamicResource Bg2}" Height="124">
+                            <Border Classes="glow" CornerRadius="{DynamicResource R9}" Background="{DynamicResource Bg2}" BoxShadow="{DynamicResource CardGlow}" IsHitTestVisible="False" />
+                            <Border Classes="thumb" CornerRadius="{DynamicResource R9}" ClipToBounds="True" Background="{DynamicResource Bg2}" Height="124">
                               <Panel>
                                 <PathIcon Data="{StaticResource IcFilm}" Width="28" Height="28" Foreground="{DynamicResource Line}" />
                                 <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
                                 <Border Classes="playhint" Background="#66000000">
-                                  <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource Brand}">
+                                  <Border Width="40" Height="40" CornerRadius="{DynamicResource R20}" Background="{DynamicResource Brand}">
                                     <PathIcon Data="{StaticResource IcPlay}" Width="17" Height="17" Foreground="{DynamicResource OnAccent}" Margin="3,0,0,0" />
                                   </Border>
                                 </Border>
@@ -729,7 +750,7 @@
                                   <TextBlock Text="{Binding DurationText}" />
                                 </Border>
                                 <Border Classes="badge fav" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="7" Padding="5" IsVisible="{Binding IsFavorite}">
-                                  <PathIcon Data="{StaticResource IcStar}" Width="11" Height="11" Foreground="#FFD166" />
+                                  <PathIcon Data="{StaticResource IcStar}" Width="11" Height="11" Foreground="{DynamicResource Fav}" />
                                 </Border>
                               </Panel>
                             </Border>
@@ -751,10 +772,7 @@
                 <PathIcon Data="{StaticResource IcChevronRight}" Width="18" Height="18" />
               </Button>
               </Panel>
-              <StackPanel Orientation="Horizontal" Spacing="8" Margin="28,6,28,2">
-                <TextBlock Classes="slashes" Text="//" />
-                <TextBlock Classes="section" svc:Tr.Text="EVERYTHING" />
-              </StackPanel>
+              <c:SectionHead Index="07" svc:Tr.Text="EVERYTHING" Margin="28,6,28,2" />
             </StackPanel>
 
             <ItemsRepeater x:Name="VideoGrid" ItemsSource="{Binding Videos}" Margin="20,0,20,24">
@@ -786,8 +804,8 @@
                       <!-- always 16:9 of the card's width, so every card is the same height -->
                       <c:AspectPanel>
                       <!-- soft glow in the scheme's accent behind the thumbnail; it fades with Opacity, which animates smoothly -->
-                      <Border Classes="glow" CornerRadius="9" Background="{DynamicResource Bg2}" BoxShadow="{DynamicResource CardGlow}" IsHitTestVisible="False" />
-                      <Border Classes="thumb" CornerRadius="9" ClipToBounds="True" Background="{DynamicResource Bg2}"
+                      <Border Classes="glow" CornerRadius="{DynamicResource R9}" Background="{DynamicResource Bg2}" BoxShadow="{DynamicResource CardGlow}" IsHitTestVisible="False" />
+                      <Border Classes="thumb" CornerRadius="{DynamicResource R9}" ClipToBounds="True" Background="{DynamicResource Bg2}"
                               PointerEntered="OnThumbPointerEntered" PointerMoved="OnThumbPointerMoved" PointerExited="OnThumbPointerExited">
                         <Panel>
                           <PathIcon Data="{StaticResource IcFilm}" Width="34" Height="34" Foreground="{DynamicResource Line}" />
@@ -797,11 +815,11 @@
                                        Maximum="1" Value="{Binding ScrubPosition}" IsVisible="{Binding HasScrub}"
                                        Background="#55000000" />
                           <Border Classes="playhint" Background="#66000000" IsVisible="{Binding !HasScrub}">
-                            <Border Width="46" Height="46" CornerRadius="23" Background="{DynamicResource Brand}">
+                            <Border Width="46" Height="46" CornerRadius="{DynamicResource R23}" Background="{DynamicResource Brand}">
                               <PathIcon Data="{StaticResource IcPlay}" Width="20" Height="20" Foreground="{DynamicResource OnAccent}" Margin="3,0,0,0" />
                             </Border>
                           </Border>
-                          <Border Classes="ring" Classes.selected="{Binding IsSelected}" CornerRadius="9" BorderThickness="2" BorderBrush="{DynamicResource Brand}" />
+                          <Border Classes="ring" Classes.selected="{Binding IsSelected}" CornerRadius="{DynamicResource R9}" BorderThickness="2" BorderBrush="{DynamicResource Brand}" />
                           <Border Classes="selbox" Classes.checked="{Binding IsSelected}" IsVisible="{Binding ShowSelectBox}"
                                   HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8">
                             <PathIcon Data="{StaticResource IcCheck}" Width="13" Height="13" IsVisible="{Binding IsSelected}" />
@@ -823,7 +841,7 @@
                               <PathIcon Data="{StaticResource IcSparkle}" Width="12" Height="12" Foreground="White" />
                             </Border>
                             <Border Classes="badge fav" Padding="5" IsVisible="{Binding IsFavorite}">
-                              <PathIcon Data="{StaticResource IcStar}" Width="12" Height="12" Foreground="#FFD166" />
+                              <PathIcon Data="{StaticResource IcStar}" Width="12" Height="12" Foreground="{DynamicResource Fav}" />
                             </Border>
                           </StackPanel>
                           <StackPanel Classes="actions" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" IsVisible="{Binding !ShowSelectBox}">
@@ -835,7 +853,7 @@
                                     Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleFavoriteCommand}" CommandParameter="{Binding}">
                               <Panel>
                                 <PathIcon Data="{StaticResource IcStarOutline}" Width="13" Height="13" IsVisible="{Binding !IsFavorite}" />
-                                <PathIcon Data="{StaticResource IcStar}" Width="13" Height="13" Foreground="#FFD166" IsVisible="{Binding IsFavorite}" />
+                                <PathIcon Data="{StaticResource IcStar}" Width="13" Height="13" Foreground="{DynamicResource Fav}" IsVisible="{Binding IsFavorite}" />
                               </Panel>
                             </Button>
                           </StackPanel>
@@ -850,8 +868,8 @@
                       </c:AspectPanel>
                       <StackPanel Spacing="3" Margin="2,0,2,4">
                         <Grid ColumnDefinitions="Auto,*">
-                          <Ellipse Width="7" Height="7" Fill="{DynamicResource Accent}" Margin="0,0,7,0" VerticalAlignment="Center"
-                                   IsVisible="{Binding ShowUnwatched}" svc:Tr.Tip="Not watched yet" />
+                          <Border Width="7" Height="7" CornerRadius="{DynamicResource R4}" Background="{DynamicResource Accent}" Margin="0,0,7,0" VerticalAlignment="Center"
+                                  IsVisible="{Binding ShowUnwatched}" svc:Tr.Tip="Not watched yet" />
                           <TextBlock Grid.Column="1" Text="{Binding Title}" ToolTip.Tip="{Binding Entry.Path}" ToolTip.ShowDelay="900" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         </Grid>
                         <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding SubtitleTip}">
@@ -898,12 +916,26 @@
           </ScrollViewer>
 
           <!-- Empty: no folders yet -->
+          <!-- Nightgrid: empty space is hatched, with a ghost word behind it -->
+          <Panel IsVisible="{Binding HasNoFolders}">
+            <Panel Classes="ngon" Margin="28,8,28,28">
+              <c:Hatch Framed="True" Opacity="0.55" />
+              <c:GhostWord svc:Tr.Text="Empty" Margin="40" />
+            </Panel>
+          </Panel>
+          <Panel IsVisible="{Binding HasNoResults}">
+            <Panel Classes="ngon" Margin="28,8,28,28">
+              <c:Hatch Framed="True" Opacity="0.55" />
+            </Panel>
+          </Panel>
           <StackPanel IsVisible="{Binding HasNoFolders}" HorizontalAlignment="Center" VerticalAlignment="Center"
                       Spacing="14" MaxWidth="380" Margin="0,0,0,60">
-            <Border Width="72" Height="72" CornerRadius="20" Background="{DynamicResource Bg2}" HorizontalAlignment="Center">
-              <PathIcon Data="{StaticResource IcLibrary}" Width="32" Height="32" Foreground="{DynamicResource Highlight}" />
-            </Border>
-            <TextBlock svc:Tr.Text="Your saves start here" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" />
+            <c:DossierFrame>
+              <Border Width="72" Height="72" CornerRadius="{DynamicResource R20}" Background="{DynamicResource Bg2}" HorizontalAlignment="Center">
+                <PathIcon Data="{StaticResource IcLibrary}" Width="32" Height="32" Foreground="{DynamicResource Highlight}" />
+              </Border>
+            </c:DossierFrame>
+            <TextBlock Classes="display emptytitle" svc:Tr.Text="Your saves start here" HorizontalAlignment="Center" />
             <TextBlock Classes="dim" TextAlignment="Center" TextWrapping="Wrap" FontSize="13"
                        svc:Tr.Text="Add the folders where your clips live. Savefile finds every video in them, subfolders too, and keeps an eye out for new ones." />
             <Button Classes="accent" HorizontalAlignment="Center" Command="{Binding AddFolderCommand}" Margin="0,6,0,0">
@@ -922,7 +954,7 @@
               <c:BlobMascot Width="96" Height="44" Mood="Peek" Hat="{Binding MochiHat}" FollowPointer="{Binding MochiFollows}"
                             Still="{Binding ReducedMotion}" MaxFps="30" />
             </Border>
-            <TextBlock Text="{Binding NoResultsTitle}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+            <TextBlock Classes="display emptytitle small" Text="{Binding NoResultsTitle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
             <TextBlock Classes="dim" Text="{Binding NoResultsText}" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
             <Button Classes="soft" svc:Tr.Content="Clear filters" HorizontalAlignment="Center" Margin="0,8,0,0"
                     IsVisible="{Binding HasFilters}" Command="{Binding ClearFiltersCommand}" />
@@ -941,7 +973,7 @@
                 <Button.Flyout>
                   <Flyout Placement="Top">
                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="2">
-                      <TextBox Text="{Binding BulkTag}" svc:Tr.Watermark="Tag" Width="160" CornerRadius="8" KeyDown="OnBulkTagKeyDown" />
+                      <TextBox Text="{Binding BulkTag}" svc:Tr.Watermark="Tag" Width="160" CornerRadius="{DynamicResource R8}" KeyDown="OnBulkTagKeyDown" />
                       <Button Classes="accent" svc:Tr.Content="Add" Command="{Binding BulkAddTagCommand}" Click="OnBulkFlyoutDone" />
                     </StackPanel>
                   </Flyout>
@@ -994,120 +1026,122 @@
     <Panel x:Name="MiniArea" IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).IsMiniPlayerOpen}">
       <Border x:Name="MiniScrim" Background="{DynamicResource ScrimLight}" />
       <!-- Sized in code to the video's shape (MainWindow.QuickPlayer.cs), so there are no black bars -->
-      <Border x:Name="MiniPlayer" Classes="miniplayer" Margin="48,56,48,40" HorizontalAlignment="Center" VerticalAlignment="Center"
-              DataContext="{Binding Player}" x:DataType="vm:PlayerViewModel">
-        <DockPanel>
-          <StackPanel x:Name="MiniBar" DockPanel.Dock="Bottom" Margin="14,2,14,12" Spacing="2">
-            <c:TrimTimeline Duration="{Binding Duration}" Position="{Binding Position}"
-                            InPoint="{Binding InPoint}" OutPoint="{Binding OutPoint}"
-                            SeekCommand="{Binding SeekCommand}" Accent="{DynamicResource Accent}" RangeBrush="{DynamicResource Highlight}"
-                            Segments="{Binding SegmentRanges}" Markers="{Binding Markers}" />
-            <Grid ColumnDefinitions="Auto,*,Auto">
-              <StackPanel Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
-                <Button Classes="ghost" Focusable="False" Command="{Binding SkipBackCommand}" svc:Tr.Tip="Back 5 s (Shift+←)" Padding="6">
-                  <PathIcon Data="{StaticResource IcRewind}" Width="15" Height="15" />
-                </Button>
-                <Button Classes="ghost" Focusable="False" Command="{Binding TogglePlayCommand}" svc:Tr.Tip="Play / pause (Space)" Padding="6">
-                  <Panel>
-                    <PathIcon Data="{StaticResource IcPlay}" Width="18" Height="18" IsVisible="{Binding !IsPlaying}" />
-                    <PathIcon Data="{StaticResource IcPause}" Width="18" Height="18" IsVisible="{Binding IsPlaying}" />
-                  </Panel>
-                </Button>
-                <Button Classes="ghost" Focusable="False" Command="{Binding SkipForwardCommand}" svc:Tr.Tip="Forward 5 s (Shift+→)" Padding="6">
-                  <PathIcon Data="{StaticResource IcForward}" Width="15" Height="15" />
-                </Button>
-                <Button Classes="ghost" Focusable="False" Command="{Binding ToggleMuteCommand}" svc:Tr.Tip="Mute (M)" Padding="6">
-                  <Panel>
-                    <PathIcon Data="{StaticResource IcVolume}" Width="15" Height="15" IsVisible="{Binding !IsMuted}" />
-                    <PathIcon Data="{StaticResource IcMute}" Width="15" Height="15" IsVisible="{Binding IsMuted}" />
-                  </Panel>
-                </Button>
-              </StackPanel>
-              <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Spacing="1">
-                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                  <TextBlock Classes="dim mono" Text="{Binding PositionText}" FontSize="11" />
-                  <TextBlock Classes="dim mono" Text="/" FontSize="11" />
-                  <TextBlock Classes="dim mono" Text="{Binding DurationText}" FontSize="11" />
-                  <TextBlock Classes="dim" Text="{Binding RateText}" FontSize="11" Margin="4,0,0,0" IsVisible="{Binding IsRateChanged}" />
-                  <TextBlock Classes="dim" Text="·" FontSize="11" Margin="4,0,0,0" />
-                  <TextBlock Classes="dim" Text="{Binding Current.PlayerLine}" FontSize="11" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-              </StackPanel>
-              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                <Button Classes="ghost" Classes.on="{Binding ShowSpoken}" Focusable="False" Padding="6" Margin="0,0,4,0"
-                        IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).ShowSpeech}"
-                        svc:Tr.Tip="Captions: show what's said (V)" Command="{Binding ToggleSpokenCommand}">
-                  <PathIcon Data="{StaticResource IcCaptions}" Width="16" Height="16" />
-                </Button>
-                <Button Classes="ghost" Classes.on="{Binding #Root.((vm:MainViewModel)DataContext).PlayAll}" Focusable="False" Padding="6" Margin="0,0,4,0"
-                        IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).ShowPlayAll}"
-                        svc:Tr.Tip="Play all: go on to the next video when this one ends"
-                        Click="OnTogglePlayAll">
-                  <PathIcon Data="{StaticResource IcLoop}" Width="16" Height="16" />
-                </Button>
-                <!-- The same previous / next video buttons as in the editor (← / →) -->
-                <Button Classes="ghost" Focusable="False" Padding="6" svc:Tr.Tip="Previous video (←)"
-                        Command="{Binding #Root.((vm:MainViewModel)DataContext).PreviousClipCommand}">
-                  <PathIcon Data="{StaticResource IcChevronLeft}" Width="18" Height="18" />
-                </Button>
-                <Button Classes="ghost" Focusable="False" Padding="6" Margin="0,0,8,0" svc:Tr.Tip="Next video (→)"
-                        Command="{Binding #Root.((vm:MainViewModel)DataContext).NextClipCommand}">
-                  <PathIcon Data="{StaticResource IcChevronRight}" Width="18" Height="18" />
-                </Button>
-                <!-- Favourite: the star fills, and a glow bursts out of it when it's turned on -->
-                <Button Classes="ghost" Focusable="False" Padding="6" svc:Tr.Tip="Favourite (F)" Click="OnQuickFavorite">
-                  <Panel Width="16" Height="16">
-                    <Ellipse x:Name="QuickFavRing" Width="16" Height="16" Opacity="0" IsHitTestVisible="False"
-                             Stroke="#FFD166" StrokeThickness="2" RenderTransform="scale(1)" />
-                    <Panel x:Name="QuickFavStar" RenderTransform="scale(1)">
-                      <PathIcon Data="{StaticResource IcStarOutline}" Width="16" Height="16" IsVisible="{Binding !IsFavorite}" />
-                      <Border IsVisible="{Binding IsFavorite}" CornerRadius="8" BoxShadow="0 0 10 1 #66FFD166">
-                        <c:GoldStar x:Name="QuickGoldStar" Width="16" Height="16"
-                                    Still="{Binding #Root.((vm:MainViewModel)DataContext).ReducedMotion}" />
-                      </Border>
+      <c:DossierFrame>
+        <Border x:Name="MiniPlayer" Classes="miniplayer" Margin="48,56,48,40" HorizontalAlignment="Center" VerticalAlignment="Center"
+                DataContext="{Binding Player}" x:DataType="vm:PlayerViewModel">
+          <DockPanel>
+            <StackPanel x:Name="MiniBar" DockPanel.Dock="Bottom" Margin="14,2,14,12" Spacing="2">
+              <c:TrimTimeline Duration="{Binding Duration}" Position="{Binding Position}"
+                              InPoint="{Binding InPoint}" OutPoint="{Binding OutPoint}"
+                              SeekCommand="{Binding SeekCommand}" Accent="{DynamicResource Accent}" RangeBrush="{DynamicResource Highlight}"
+                              Segments="{Binding SegmentRanges}" Markers="{Binding Markers}" />
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
+                  <Button Classes="ghost" Focusable="False" Command="{Binding SkipBackCommand}" svc:Tr.Tip="Back 5 s (Shift+←)" Padding="6">
+                    <PathIcon Data="{StaticResource IcRewind}" Width="15" Height="15" />
+                  </Button>
+                  <Button Classes="ghost" Focusable="False" Command="{Binding TogglePlayCommand}" svc:Tr.Tip="Play / pause (Space)" Padding="6">
+                    <Panel>
+                      <PathIcon Data="{StaticResource IcPlay}" Width="18" Height="18" IsVisible="{Binding !IsPlaying}" />
+                      <PathIcon Data="{StaticResource IcPause}" Width="18" Height="18" IsVisible="{Binding IsPlaying}" />
                     </Panel>
-                  </Panel>
-                </Button>
-                <!-- Name, tags and friends of this video, and Delete (to the bin), without leaving the player -->
-                <Button Classes="ghost" Focusable="False" Padding="6" svc:Tr.Tip="Name, tags and friends (I)"
-                        Command="{Binding #Root.((vm:MainViewModel)DataContext).EditPlayingCommand}">
-                  <PathIcon Data="{StaticResource IcLabel}" Width="16" Height="16" />
-                </Button>
-                <Button Classes="ghost" Focusable="False" Padding="6" Margin="0,0,8,0" svc:Tr.Tip="Delete (Del): to the bin for 24 hours, then the next video plays"
-                        Command="{Binding #Root.((vm:MainViewModel)DataContext).DeletePlayingCommand}">
-                  <PathIcon Data="{StaticResource IcDelete}" Width="16" Height="16" />
-                </Button>
-                <Button Classes="accent" Focusable="False" VerticalAlignment="Center"
-                        svc:Tr.Tip="Open in the editor: trim, export and share"
-                        Command="{Binding #Root.((vm:MainViewModel)DataContext).ExpandMiniPlayerCommand}">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Data="{StaticResource IcEdit}" Width="13" Height="13" Foreground="{DynamicResource OnAccent}" />
-                    <TextBlock svc:Tr.Text="Edit" />
+                  </Button>
+                  <Button Classes="ghost" Focusable="False" Command="{Binding SkipForwardCommand}" svc:Tr.Tip="Forward 5 s (Shift+→)" Padding="6">
+                    <PathIcon Data="{StaticResource IcForward}" Width="15" Height="15" />
+                  </Button>
+                  <Button Classes="ghost" Focusable="False" Command="{Binding ToggleMuteCommand}" svc:Tr.Tip="Mute (M)" Padding="6">
+                    <Panel>
+                      <PathIcon Data="{StaticResource IcVolume}" Width="15" Height="15" IsVisible="{Binding !IsMuted}" />
+                      <PathIcon Data="{StaticResource IcMute}" Width="15" Height="15" IsVisible="{Binding IsMuted}" />
+                    </Panel>
+                  </Button>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Spacing="1">
+                  <TextBlock Classes="cliptitle" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Classes="dim mono" Text="{Binding PositionText}" FontSize="11" />
+                    <TextBlock Classes="dim mono" Text="/" FontSize="11" />
+                    <TextBlock Classes="dim mono" Text="{Binding DurationText}" FontSize="11" />
+                    <TextBlock Classes="dim" Text="{Binding RateText}" FontSize="11" Margin="4,0,0,0" IsVisible="{Binding IsRateChanged}" />
+                    <TextBlock Classes="dim" Text="·" FontSize="11" Margin="4,0,0,0" />
+                    <TextBlock Classes="dim" Text="{Binding Current.PlayerLine}" FontSize="11" TextTrimming="CharacterEllipsis" />
                   </StackPanel>
-                </Button>
-              </StackPanel>
-            </Grid>
-          </StackPanel>
-          <Panel Background="Black">
-            <c:VideoSurface x:Name="MiniSurface" Frames="{Binding Frames}"
-                          SourceWidth="{Binding VideoWidth}" SourceHeight="{Binding VideoHeight}" />
-            <Border Classes="spoken" IsVisible="{Binding SpokenLine, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="48,0,48,22">
-              <TextBlock Text="{Binding SpokenLine}" FontSize="17" />
-            </Border>
-            <Border x:Name="MiniHit" Background="Transparent" svc:Tr.Tip="Click to play or pause, double-click to edit" ToolTip.ShowDelay="1200" />
-            <Border IsVisible="{Binding Toast, Converter={x:Static ObjectConverters.IsNotNull}}" IsHitTestVisible="False"
-                    HorizontalAlignment="Center" VerticalAlignment="Top" Margin="48,16,48,0"
-                    Background="{DynamicResource ToastBg}" CornerRadius="10" Padding="14,8" BorderBrush="{DynamicResource Line}" BorderThickness="1">
-              <TextBlock Text="{Binding Toast}" FontSize="13" TextWrapping="Wrap" />
-            </Border>
-            <Button Classes="mini" Focusable="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" svc:Tr.Tip="Close (Esc)"
-                    Command="{Binding #Root.((vm:MainViewModel)DataContext).CloseMiniPlayerCommand}">
-              <PathIcon Data="{StaticResource IcClose}" Width="12" Height="12" />
-            </Button>
-          </Panel>
-        </DockPanel>
-      </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                  <Button Classes="ghost" Classes.on="{Binding ShowSpoken}" Focusable="False" Padding="6" Margin="0,0,4,0"
+                          IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).ShowSpeech}"
+                          svc:Tr.Tip="Captions: show what's said (V)" Command="{Binding ToggleSpokenCommand}">
+                    <PathIcon Data="{StaticResource IcCaptions}" Width="16" Height="16" />
+                  </Button>
+                  <Button Classes="ghost" Classes.on="{Binding #Root.((vm:MainViewModel)DataContext).PlayAll}" Focusable="False" Padding="6" Margin="0,0,4,0"
+                          IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).ShowPlayAll}"
+                          svc:Tr.Tip="Play all: go on to the next video when this one ends"
+                          Click="OnTogglePlayAll">
+                    <PathIcon Data="{StaticResource IcLoop}" Width="16" Height="16" />
+                  </Button>
+                  <!-- The same previous / next video buttons as in the editor (← / →) -->
+                  <Button Classes="ghost" Focusable="False" Padding="6" svc:Tr.Tip="Previous video (←)"
+                          Command="{Binding #Root.((vm:MainViewModel)DataContext).PreviousClipCommand}">
+                    <PathIcon Data="{StaticResource IcChevronLeft}" Width="18" Height="18" />
+                  </Button>
+                  <Button Classes="ghost" Focusable="False" Padding="6" Margin="0,0,8,0" svc:Tr.Tip="Next video (→)"
+                          Command="{Binding #Root.((vm:MainViewModel)DataContext).NextClipCommand}">
+                    <PathIcon Data="{StaticResource IcChevronRight}" Width="18" Height="18" />
+                  </Button>
+                  <!-- Favourite: the star fills, and a glow bursts out of it when it's turned on -->
+                  <Button Classes="ghost" Focusable="False" Padding="6" svc:Tr.Tip="Favourite (F)" Click="OnQuickFavorite">
+                    <Panel Width="16" Height="16">
+                      <Ellipse x:Name="QuickFavRing" Width="16" Height="16" Opacity="0" IsHitTestVisible="False"
+                               Stroke="#FFD166" StrokeThickness="2" RenderTransform="scale(1)" />
+                      <Panel x:Name="QuickFavStar" RenderTransform="scale(1)">
+                        <PathIcon Data="{StaticResource IcStarOutline}" Width="16" Height="16" IsVisible="{Binding !IsFavorite}" />
+                        <Border IsVisible="{Binding IsFavorite}" CornerRadius="{DynamicResource R8}" BoxShadow="0 0 10 1 #66FFD166">
+                          <c:GoldStar x:Name="QuickGoldStar" Width="16" Height="16"
+                                      Still="{Binding #Root.((vm:MainViewModel)DataContext).ReducedMotion}" />
+                        </Border>
+                      </Panel>
+                    </Panel>
+                  </Button>
+                  <!-- Name, tags and friends of this video, and Delete (to the bin), without leaving the player -->
+                  <Button Classes="ghost" Focusable="False" Padding="6" svc:Tr.Tip="Name, tags and friends (I)"
+                          Command="{Binding #Root.((vm:MainViewModel)DataContext).EditPlayingCommand}">
+                    <PathIcon Data="{StaticResource IcLabel}" Width="16" Height="16" />
+                  </Button>
+                  <Button Classes="ghost" Focusable="False" Padding="6" Margin="0,0,8,0" svc:Tr.Tip="Delete (Del): to the bin for 24 hours, then the next video plays"
+                          Command="{Binding #Root.((vm:MainViewModel)DataContext).DeletePlayingCommand}">
+                    <PathIcon Data="{StaticResource IcDelete}" Width="16" Height="16" />
+                  </Button>
+                  <Button Classes="accent" Focusable="False" VerticalAlignment="Center"
+                          svc:Tr.Tip="Open in the editor: trim, export and share"
+                          Command="{Binding #Root.((vm:MainViewModel)DataContext).ExpandMiniPlayerCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <PathIcon Data="{StaticResource IcEdit}" Width="13" Height="13" Foreground="{DynamicResource OnAccent}" />
+                      <TextBlock svc:Tr.Text="Edit" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+            <Panel Background="Black">
+              <c:VideoSurface x:Name="MiniSurface" Frames="{Binding Frames}"
+                            SourceWidth="{Binding VideoWidth}" SourceHeight="{Binding VideoHeight}" />
+              <Border Classes="spoken" IsVisible="{Binding SpokenLine, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="48,0,48,22">
+                <TextBlock Text="{Binding SpokenLine}" FontSize="17" />
+              </Border>
+              <Border x:Name="MiniHit" Background="Transparent" svc:Tr.Tip="Click to play or pause, double-click to edit" ToolTip.ShowDelay="1200" />
+              <Border IsVisible="{Binding Toast, Converter={x:Static ObjectConverters.IsNotNull}}" IsHitTestVisible="False"
+                      HorizontalAlignment="Center" VerticalAlignment="Top" Margin="48,16,48,0"
+                      Background="{DynamicResource ToastBg}" CornerRadius="{DynamicResource R10}" Padding="14,8" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                <TextBlock Text="{Binding Toast}" FontSize="13" TextWrapping="Wrap" />
+              </Border>
+              <Button Classes="mini" Focusable="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" svc:Tr.Tip="Close (Esc)"
+                      Command="{Binding #Root.((vm:MainViewModel)DataContext).CloseMiniPlayerCommand}">
+                <PathIcon Data="{StaticResource IcClose}" Width="12" Height="12" />
+              </Button>
+            </Panel>
+          </DockPanel>
+        </Border>
+      </c:DossierFrame>
     </Panel>
 
     <!-- ======================= WRAPPED THEATRE ======================= -->
@@ -1120,7 +1154,7 @@
       <Border x:Name="TheatreHit" Background="Transparent" />
       <Border IsVisible="{Binding Toast, Converter={x:Static ObjectConverters.IsNotNull}}" IsHitTestVisible="False"
               HorizontalAlignment="Center" VerticalAlignment="Top" Margin="48,22,48,0"
-              Background="{DynamicResource ToastBg}" CornerRadius="10" Padding="14,8" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+              Background="{DynamicResource ToastBg}" CornerRadius="{DynamicResource R10}" Padding="14,8" BorderBrush="{DynamicResource Line}" BorderThickness="1">
         <TextBlock Text="{Binding Toast}" FontSize="13" TextWrapping="Wrap" />
       </Border>
       <Panel x:Name="TheatreChrome">
@@ -1131,7 +1165,7 @@
                 Command="{Binding #Root.((vm:MainViewModel)DataContext).CloseTheatreCommand}">
           <PathIcon Data="{StaticResource IcClose}" Width="12" Height="12" />
         </Button>
-        <Border VerticalAlignment="Bottom" Margin="24,0,24,22" Padding="14,8,14,10" CornerRadius="14" Background="#C8141414" MaxWidth="1100">
+        <Border VerticalAlignment="Bottom" Margin="24,0,24,22" Padding="14,8,14,10" CornerRadius="{DynamicResource R14}" Background="#C8141414" MaxWidth="1100">
           <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
             <Button Classes="ghost" Focusable="False" Padding="6" Command="{Binding TogglePlayCommand}" svc:Tr.Tip="Play / pause (Space)" VerticalAlignment="Center">
               <Panel>
@@ -1167,115 +1201,117 @@
 
     <!-- ======================= EDIT DETAILS ======================= -->
     <Border x:Name="EditScrim" Background="{DynamicResource Scrim}" IsVisible="{Binding IsEditing}">
-      <Border Width="460" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource Bg1}"
-              BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="16" Padding="22"
-              BoxShadow="{DynamicResource DialogShadow}" DataContext="{Binding Editor}" x:DataType="vm:EditViewModel" x:Name="EditCard">
-        <StackPanel Spacing="14">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock svc:Tr.Text="Edit details" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
-            <ToggleButton Grid.Column="1" Classes="ghost" IsChecked="{Binding Favorite}" svc:Tr.Tip="Favourite">
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <PathIcon Data="{StaticResource IcStar}" Width="14" Height="14" />
-                <TextBlock svc:Tr.Text="Favourite" FontSize="12" FontWeight="SemiBold" />
-              </StackPanel>
-            </ToggleButton>
-          </Grid>
-
-          <StackPanel Spacing="6">
-            <TextBlock Classes="label" Text="{Binding NameLabel}" />
-            <Grid ColumnDefinitions="*,Auto,Auto">
-              <TextBox x:Name="EditName" Text="{Binding Name}" CornerRadius="8" />
-              <TextBlock Grid.Column="1" Classes="dim mono" Text="{Binding Extension}" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding ShowExtension}" />
-              <Button Grid.Column="2" Classes="ghost" Padding="7" Margin="4,0,0,0" IsVisible="{Binding CanSuggest}" svc:Tr.Tip="Suggest a name from the game, who was there and the date"
-                      Command="{Binding SuggestNameCommand}">
-                <PathIcon Data="{StaticResource IcSparkle}" Width="14" Height="14" />
-              </Button>
+      <c:DossierFrame>
+        <Border Width="460" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource Bg1}"
+                BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{DynamicResource R16}" Padding="22"
+                BoxShadow="{DynamicResource DialogShadow}" DataContext="{Binding Editor}" x:DataType="vm:EditViewModel" x:Name="EditCard">
+          <StackPanel Spacing="14">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="dlgtitle" svc:Tr.Text="Edit details"  VerticalAlignment="Center" />
+              <ToggleButton Grid.Column="1" Classes="ghost" IsChecked="{Binding Favorite}" svc:Tr.Tip="Favourite">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <PathIcon Data="{StaticResource IcStar}" Width="14" Height="14" />
+                  <TextBlock svc:Tr.Text="Favourite" FontSize="12" FontWeight="SemiBold" />
+                </StackPanel>
+              </ToggleButton>
             </Grid>
-            <TextBlock Classes="dim" FontSize="11" Text="{Binding NameHint}" TextWrapping="Wrap" />
-          </StackPanel>
-
-          <StackPanel Spacing="6" IsVisible="{Binding CanMove}">
-            <TextBlock Classes="label" svc:Tr.Text="LIBRARY FOLDER" />
-            <ComboBox ItemsSource="{Binding Folders}" SelectedItem="{Binding Folder}" HorizontalAlignment="Stretch" CornerRadius="8">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:FolderViewModel">
-                  <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-            <TextBlock Classes="dim" FontSize="11" svc:Tr.Text="Picking another folder moves the file there." />
-          </StackPanel>
-
-          <StackPanel Spacing="8">
-            <TextBlock Classes="label" svc:Tr.Text="TAGS" />
-            <ItemsControl ItemsSource="{Binding Tags}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <Border Classes="tag big">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                      <TextBlock Text="{Binding}" VerticalAlignment="Center" />
-                      <Button Classes="ghost" Padding="2" Click="OnRemoveTagClick" svc:Tr.Tip="Remove tag">
-                        <PathIcon Data="{StaticResource IcClose}" Width="9" Height="9" />
-                      </Button>
-                    </StackPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBox x:Name="EditTagInput" Text="{Binding TagInput}" svc:Tr.Watermark="Add a tag and press Enter" CornerRadius="8" />
-            <ItemsControl ItemsSource="{Binding Suggestions}" IsVisible="{Binding HasSuggestions}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <Button Classes="suggest" Click="OnSuggestedTagClick">
-                    <TextBlock Text="{Binding StringFormat='+ {0}'}" />
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-
-          <StackPanel Spacing="6" IsVisible="{Binding ShowNote}">
-            <TextBlock Classes="label" svc:Tr.Text="NOTE" />
-            <TextBox x:Name="EditNote" Text="{Binding Note}" svc:Tr.Watermark="What happened in this clip? Search finds it." CornerRadius="8"
-                     TextWrapping="Wrap" MaxLength="300" MaxHeight="80" />
-          </StackPanel>
-
-          <StackPanel Spacing="6" IsVisible="{Binding ShowPeople}">
-            <TextBlock Classes="label" svc:Tr.Text="WHO WAS THERE" />
-            <TextBox x:Name="EditPeople" Text="{Binding People}" svc:Tr.Watermark="Friends in this clip, like Alex, Sam" CornerRadius="8" MaxLength="300" />
-            <ItemsControl ItemsSource="{Binding PeopleSuggestions}" IsVisible="{Binding HasPeopleSuggestions}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <Button Classes="suggest" Command="{Binding #Root.((vm:MainViewModel)DataContext).Editor.AddPersonCommand}" CommandParameter="{Binding}">
-                    <TextBlock Text="{Binding StringFormat='+ {0}'}" />
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-
-          <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" FontSize="12" TextWrapping="Wrap"
-                     IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
-
-          <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0">
-            <Button Classes="ghost" svc:Tr.Content="Delete…" FontSize="12" Foreground="{DynamicResource Danger}"
-                    Command="{Binding #Root.((vm:MainViewModel)DataContext).RequestDeleteCommand}" CommandParameter="{Binding Item}" />
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-              <Button Classes="soft" svc:Tr.Content="Cancel" Command="{Binding #Root.((vm:MainViewModel)DataContext).CancelEditCommand}" />
-              <Button Classes="accent" svc:Tr.Content="Save" Command="{Binding #Root.((vm:MainViewModel)DataContext).SaveEditCommand}" />
+  
+            <StackPanel Spacing="6">
+              <TextBlock Classes="label" Text="{Binding NameLabel}" />
+              <Grid ColumnDefinitions="*,Auto,Auto">
+                <TextBox x:Name="EditName" Text="{Binding Name}" CornerRadius="{DynamicResource R8}" />
+                <TextBlock Grid.Column="1" Classes="dim mono" Text="{Binding Extension}" VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding ShowExtension}" />
+                <Button Grid.Column="2" Classes="ghost" Padding="7" Margin="4,0,0,0" IsVisible="{Binding CanSuggest}" svc:Tr.Tip="Suggest a name from the game, who was there and the date"
+                        Command="{Binding SuggestNameCommand}">
+                  <PathIcon Data="{StaticResource IcSparkle}" Width="14" Height="14" />
+                </Button>
+              </Grid>
+              <TextBlock Classes="dim" FontSize="11" Text="{Binding NameHint}" TextWrapping="Wrap" />
             </StackPanel>
-          </Grid>
-        </StackPanel>
-      </Border>
+  
+            <StackPanel Spacing="6" IsVisible="{Binding CanMove}">
+              <TextBlock Classes="label" svc:Tr.Text="LIBRARY FOLDER" />
+              <ComboBox ItemsSource="{Binding Folders}" SelectedItem="{Binding Folder}" HorizontalAlignment="Stretch" CornerRadius="{DynamicResource R8}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FolderViewModel">
+                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Classes="dim" FontSize="11" svc:Tr.Text="Picking another folder moves the file there." />
+            </StackPanel>
+  
+            <StackPanel Spacing="8">
+              <TextBlock Classes="label" svc:Tr.Text="TAGS" />
+              <ItemsControl ItemsSource="{Binding Tags}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border Classes="tag big">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                        <Button Classes="ghost" Padding="2" Click="OnRemoveTagClick" svc:Tr.Tip="Remove tag">
+                          <PathIcon Data="{StaticResource IcClose}" Width="9" Height="9" />
+                        </Button>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBox x:Name="EditTagInput" Text="{Binding TagInput}" svc:Tr.Watermark="Add a tag and press Enter" CornerRadius="{DynamicResource R8}" />
+              <ItemsControl ItemsSource="{Binding Suggestions}" IsVisible="{Binding HasSuggestions}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Button Classes="suggest" Click="OnSuggestedTagClick">
+                      <TextBlock Text="{Binding StringFormat='+ {0}'}" />
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+  
+            <StackPanel Spacing="6" IsVisible="{Binding ShowNote}">
+              <TextBlock Classes="label" svc:Tr.Text="NOTE" />
+              <TextBox x:Name="EditNote" Text="{Binding Note}" svc:Tr.Watermark="What happened in this clip? Search finds it." CornerRadius="{DynamicResource R8}"
+                       TextWrapping="Wrap" MaxLength="300" MaxHeight="80" />
+            </StackPanel>
+  
+            <StackPanel Spacing="6" IsVisible="{Binding ShowPeople}">
+              <TextBlock Classes="label" svc:Tr.Text="WHO WAS THERE" />
+              <TextBox x:Name="EditPeople" Text="{Binding People}" svc:Tr.Watermark="Friends in this clip, like Alex, Sam" CornerRadius="{DynamicResource R8}" MaxLength="300" />
+              <ItemsControl ItemsSource="{Binding PeopleSuggestions}" IsVisible="{Binding HasPeopleSuggestions}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Button Classes="suggest" Command="{Binding #Root.((vm:MainViewModel)DataContext).Editor.AddPersonCommand}" CommandParameter="{Binding}">
+                      <TextBlock Text="{Binding StringFormat='+ {0}'}" />
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+  
+            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" FontSize="12" TextWrapping="Wrap"
+                       IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+  
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0">
+              <Button Classes="ghost" svc:Tr.Content="Delete…" FontSize="12" Foreground="{DynamicResource Danger}"
+                      Command="{Binding #Root.((vm:MainViewModel)DataContext).RequestDeleteCommand}" CommandParameter="{Binding Item}" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button Classes="soft" svc:Tr.Content="Cancel" Command="{Binding #Root.((vm:MainViewModel)DataContext).CancelEditCommand}" />
+                <Button Classes="accent" svc:Tr.Content="Save" Command="{Binding #Root.((vm:MainViewModel)DataContext).SaveEditCommand}" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </c:DossierFrame>
     </Border>
 
     <!-- ======================= DELETE CONFIRMATION ======================= -->
@@ -1285,20 +1321,22 @@
     </Border>
 
     <Border x:Name="DeleteScrim" Background="{DynamicResource Scrim}" IsVisible="{Binding IsConfirmingDelete}">
-      <Border Width="420" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource Bg1}"
-              BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="16" Padding="22" BoxShadow="{DynamicResource DialogShadow}">
-        <StackPanel Spacing="12">
-          <TextBlock Text="{Binding DeleteTitle}" FontSize="17" FontWeight="Bold" />
-          <TextBlock Text="{Binding DeletePrompt}" TextWrapping="Wrap" FontSize="13" />
-          <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Text="{Binding DeleteHint}" />
-          <TextBlock Text="{Binding DeleteError}" Foreground="{DynamicResource Danger}" FontSize="12" TextWrapping="Wrap"
-                     IsVisible="{Binding DeleteError, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
-            <Button x:Name="DeleteCancel" Classes="soft" svc:Tr.Content="Cancel" Command="{Binding CancelDeleteCommand}" />
-            <Button Classes="danger" svc:Tr.Content="Move to trash" Command="{Binding ConfirmDeleteCommand}" />
+      <c:DossierFrame>
+        <Border Width="420" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource Bg1}"
+                BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{DynamicResource R16}" Padding="22" BoxShadow="{DynamicResource DialogShadow}">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="dlgtitle" Text="{Binding DeleteTitle}"  />
+            <TextBlock Text="{Binding DeletePrompt}" TextWrapping="Wrap" FontSize="13" />
+            <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Text="{Binding DeleteHint}" />
+            <TextBlock Text="{Binding DeleteError}" Foreground="{DynamicResource Danger}" FontSize="12" TextWrapping="Wrap"
+                       IsVisible="{Binding DeleteError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
+              <Button x:Name="DeleteCancel" Classes="soft" svc:Tr.Content="Cancel" Command="{Binding CancelDeleteCommand}" />
+              <Button Classes="danger" svc:Tr.Content="Move to trash" Command="{Binding ConfirmDeleteCommand}" />
+            </StackPanel>
           </StackPanel>
-        </StackPanel>
-      </Border>
+        </Border>
+      </c:DossierFrame>
     </Border>
 
     <!-- ======================= WHAT'S NEW ======================= -->
@@ -1378,7 +1416,7 @@
     </Border>
 
     <!-- ======================= TOAST ======================= -->
-    <Border Classes="toast" Classes.lifted="{Binding IsSelecting}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="16,10" CornerRadius="10"
+    <Border Classes="toast" Classes.lifted="{Binding IsSelecting}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="16,10" CornerRadius="{DynamicResource R10}"
             Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Accent}" BorderThickness="1"
             BoxShadow="0 8 30 0 #80000000" IsHitTestVisible="False"
             IsVisible="{Binding Toast, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -1442,7 +1480,7 @@
               </StackPanel>
             </Button>
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="10,0,0,0">
-              <Border Background="{DynamicResource Bg2}" CornerRadius="8" Padding="3" VerticalAlignment="Center" Margin="0,0,2,0">
+              <Border Background="{DynamicResource Bg2}" CornerRadius="{DynamicResource R8}" Padding="3" VerticalAlignment="Center" Margin="0,0,2,0">
                 <StackPanel Orientation="Horizontal">
                   <RadioButton Classes="seg" GroupName="mode" svc:Tr.Content="Lossless" IsChecked="{Binding !PreciseExport}"
                                svc:Tr.Tip="Stream copy: instant, no quality loss. Start snaps to the nearest earlier keyframe." />
@@ -1465,7 +1503,7 @@
                 </StackPanel>
               </Button>
               <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsExporting}">
-                <ProgressBar Width="150" Height="6" MinHeight="6" Value="{Binding ExportProgress}" VerticalAlignment="Center" CornerRadius="3" />
+                <ProgressBar Width="150" Height="6" MinHeight="6" Value="{Binding ExportProgress}" VerticalAlignment="Center" CornerRadius="{DynamicResource R3}" />
                 <TextBlock Classes="mono" FontSize="12" Text="{Binding ExportProgress, StringFormat='{}{0:0}%'}" VerticalAlignment="Center" />
                 <Button Classes="ghost" Command="{Binding CancelExportCommand}" svc:Tr.Tip="Cancel export">
                   <PathIcon Data="{StaticResource IcClose}" Width="14" Height="14" />
@@ -1498,7 +1536,7 @@
         </Border>
         <Border IsVisible="{Binding Toast, Converter={x:Static ObjectConverters.IsNotNull}}"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,18,0,0"
-                Background="{DynamicResource ToastBg}" CornerRadius="10" Padding="14,8" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                Background="{DynamicResource ToastBg}" CornerRadius="{DynamicResource R10}" Padding="14,8" BorderBrush="{DynamicResource Line}" BorderThickness="1">
           <TextBlock Text="{Binding Toast}" FontSize="13" />
         </Border>
       </Panel>
@@ -1737,17 +1775,19 @@
 
     <!-- ======================= ARE YOU SURE? (above everything, the editor too) ======================= -->
     <Border x:Name="ConfirmScrim" Background="{DynamicResource Scrim}" IsVisible="{Binding IsConfirming}" ZIndex="30">
-      <Border Width="420" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource Bg1}"
-              BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="16" Padding="22" BoxShadow="{DynamicResource DialogShadow}">
-        <StackPanel Spacing="12">
-          <TextBlock Text="{Binding ConfirmTitle}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding ConfirmMessage}" TextWrapping="Wrap" FontSize="13" />
-          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
-            <Button x:Name="ConfirmCancel" Classes="soft" svc:Tr.Content="Cancel" Command="{Binding ConfirmNoAnswerCommand}" />
-            <Button Classes="danger" Content="{Binding ConfirmYes}" Command="{Binding ConfirmYesAnswerCommand}" />
+      <c:DossierFrame>
+        <Border Width="420" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource Bg1}"
+                BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{DynamicResource R16}" Padding="22" BoxShadow="{DynamicResource DialogShadow}">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="dlgtitle" Text="{Binding ConfirmTitle}"  TextWrapping="Wrap" />
+            <TextBlock Text="{Binding ConfirmMessage}" TextWrapping="Wrap" FontSize="13" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
+              <Button x:Name="ConfirmCancel" Classes="soft" svc:Tr.Content="Cancel" Command="{Binding ConfirmNoAnswerCommand}" />
+              <Button Classes="danger" Content="{Binding ConfirmYes}" Command="{Binding ConfirmYesAnswerCommand}" />
+            </StackPanel>
           </StackPanel>
-        </StackPanel>
-      </Border>
+        </Border>
+      </c:DossierFrame>
     </Border>
   </Panel>
   </DockPanel>
