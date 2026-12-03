@@ -2,10 +2,13 @@
 
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
+## 0.56.1
+- The new theme is now called **Dossier**, its real name. If you picked it in 0.56.0, Savefile keeps it on for you.
+
 ## 0.56.0
-- New theme: **Nightgrid**. Pick it in Settings › Appearance next to Light, Dark and Same as system. It's a dossier look rather than a recolour: near-black ink, square corners, thin hairline frames with small corner crosshairs, and one signal red used only for what's live. Titles are set in a serif (Instrument Serif), numbers and labels in a typewriter mono (JetBrains Mono), and sections are numbered like a case file (01 LIBRARY, 02 COLLECTIONS…).
-- Nightgrid extras built from your real library: a barcode of your Savefile version in the sidebar, a live CPU trace on the indexing card, ring gauges for watched and favourite clips and a storage strip in Stats, and hatched empty states. Mochi turns into a dot-matrix print and points at what he's saying with a thin leader line.
-- Nightgrid keeps its animations still while the window is hidden or a game is in front, so it never costs you frames.
+- New theme: **Dossier**. Pick it in Settings › Appearance next to Light, Dark and Same as system. It's a dossier look rather than a recolour: near-black ink, square corners, thin hairline frames with small corner crosshairs, and one signal red used only for what's live. Titles are set in a serif (Instrument Serif), numbers and labels in a typewriter mono (JetBrains Mono), and sections are numbered like a case file (01 LIBRARY, 02 COLLECTIONS…).
+- Dossier extras built from your real library: a barcode of your Savefile version in the sidebar, a live CPU trace on the indexing card, ring gauges for watched and favourite clips and a storage strip in Stats, and hatched empty states. Mochi turns into a dot-matrix print and points at what he's saying with a thin leader line.
+- Dossier keeps its animations still while the window is hidden or a game is in front, so it never costs you frames.
 - Light, Dark and Same as system look exactly as before.
 
 ## 0.55.0

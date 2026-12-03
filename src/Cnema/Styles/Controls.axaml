@@ -1078,7 +1078,7 @@
     <Setter Property="LetterSpacing" Value="1.4" />
   </Style>
 
-  <!-- Classes the Nightgrid skin restyles (Styles/Nightgrid.axaml); these are Savefile's own looks for them -->
+  <!-- Classes the Dossier skin restyles (Styles/Dossier.axaml); these are Savefile's own looks for them -->
   <Style Selector="TextBlock.pagetitle">
     <Setter Property="FontSize" Value="26" />
     <Setter Property="FontWeight" Value="Bold" />

@@ -41,7 +41,8 @@ public sealed class AppSettings
     /// <summary>Id of the colour scheme, see ThemeService.</summary>
     public string ColorScheme { get; set; } = ThemeService.DefaultId;
     /// <summary>Dark or light: "" follows the system, otherwise "dark" or "light".</summary>
-    public string ThemeMode { get; set; } = "";
+    public string ThemeMode { get => _themeMode; set => _themeMode = string.Equals(value, "nightgrid", StringComparison.OrdinalIgnoreCase) ? "dossier" : value ?? ""; } // v0.56.0 saved Dossier as "nightgrid"
+    string _themeMode = "";
     /// <summary>UI language code ("en", "sv"), or "" to follow the system language.</summary>
     public string Language { get; set; } = "";
     /// <summary>Download and install a newer version at launch, without asking.</summary>

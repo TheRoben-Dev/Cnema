@@ -49,7 +49,7 @@
       <SolidColorBrush x:Key="BrandButtonHover" Color="#A78BFF" />
 
       <!-- Corner radii. The views use these instead of numbers so a look can square everything off
-           (Nightgrid: radius 0). ThemeService swaps them. -->
+           (Dossier: radius 0). ThemeService swaps them. -->
       <CornerRadius x:Key="R2">2</CornerRadius>
       <CornerRadius x:Key="R3">3</CornerRadius>
       <CornerRadius x:Key="R4">4</CornerRadius>
@@ -69,7 +69,7 @@
       <CornerRadius x:Key="R22">22</CornerRadius>
       <CornerRadius x:Key="R23">23</CornerRadius>
 
-      <!-- Nightgrid pieces; outside Nightgrid they keep out of the way -->
+      <!-- Dossier pieces; outside Dossier they keep out of the way -->
       <SolidColorBrush x:Key="Signal" Color="#E3263C" />
       <SolidColorBrush x:Key="LabelInk" Color="#8B91B0" />
       <SolidColorBrush x:Key="Fav" Color="#FFD166" />
@@ -210,6 +210,6 @@
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://Cnema/Styles/Controls.axaml" />
-    <StyleInclude Source="avares://Cnema/Styles/Nightgrid.axaml" />
+    <StyleInclude Source="avares://Cnema/Styles/DossierTheme.axaml" />
   </Application.Styles>
 </Application>

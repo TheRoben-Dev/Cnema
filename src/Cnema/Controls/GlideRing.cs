@@ -171,7 +171,7 @@ public sealed class GlideRing : Control
         // A quick squeeze on press, so a click has a visible answer.
         var inset = _press * 3;
         var r = _shown.Deflate(inset - 1.5);
-        if (Cnema.Services.ThemeService.IsNightgrid)
+        if (Cnema.Services.ThemeService.IsDossier)
         {
             RenderDossier(ctx, color);
             return;
@@ -185,7 +185,7 @@ public sealed class GlideRing : Control
     }
 
     /// <summary>
-    /// Nightgrid: the cursor is a hairline frame in paper (2 px: it is the active one) with "+" marks just outside
+    /// Dossier: the cursor is a hairline frame in paper (2 px: it is the active one) with "+" marks just outside
     /// its corners, the dossier's frame-and-crosshairs, and no fill or glow.
     /// </summary>
     private void RenderDossier(DrawingContext ctx, Color paper)

@@ -19,8 +19,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         ApplyTitleBarInsets();
-        // The Nightgrid skin restyles through "Window.ng" selectors (Styles/Nightgrid.axaml).
-        Classes.Set("ng", ThemeService.IsNightgrid);
+        // The Dossier skin restyles through "Window.ng" selectors (Styles/DossierTheme.axaml).
+        Classes.Set("ng", ThemeService.IsDossier);
         ThemeService.Applied += OnThemeApplied;
         Closed += (_, _) => { ThemeService.Applied -= OnThemeApplied; _gameWatch?.Stop(); };
         PropertyChanged += (_, e) =>
@@ -103,7 +103,7 @@ public partial class MainWindow : Window
 
     private void OnThemeApplied()
     {
-        Classes.Set("ng", ThemeService.IsNightgrid);
+        Classes.Set("ng", ThemeService.IsDossier);
         WatchMotionBudget();
     }
 
@@ -111,14 +111,14 @@ public partial class MainWindow : Window
     private bool _checkingGame;
 
     /// <summary>
-    /// Nightgrid's motion budget: its small motions (live dot, traces, ticks, Mochi) stop while this window is
-    /// hidden or minimised, and while a game is the app in front. Looked at every 5 seconds, only in Nightgrid and
+    /// Dossier's motion budget: its small motions (live dot, traces, ticks, Mochi) stop while this window is
+    /// hidden or minimised, and while a game is the app in front. Looked at every 5 seconds, only in Dossier and
     /// only while Savefile isn't the app in front.
     /// </summary>
     private void WatchMotionBudget()
     {
         MotionBudgetHidden();
-        if (!ThemeService.IsNightgrid)
+        if (!ThemeService.IsDossier)
         {
             _gameWatch?.Stop();
             Cnema.Controls.MotionBudget.Game = false;

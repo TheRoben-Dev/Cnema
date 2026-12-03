@@ -2,7 +2,7 @@ using Cnema.Services;
 
 namespace Cnema.ViewModels;
 
-/// <summary>The few bits of real data the Nightgrid skin prints: dossier codes, kickers and barcodes.</summary>
+/// <summary>The few bits of real data the Dossier skin prints: dossier codes, kickers and barcodes.</summary>
 public partial class MainViewModel
 {
     private static readonly string Host = MakeHost();

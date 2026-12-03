@@ -31,7 +31,7 @@ internal sealed class Mochi3D
     private static bool _enabled = true;
 
     /// <summary>
-    /// Nightgrid: the shaded body is printed as a dot matrix, a photon field (each cell one round dot, its size
+    /// Dossier: the shaded body is printed as a dot matrix, a photon field (each cell one round dot, its size
     /// the light falling there), so Mochi reads like the dossier's sphere struck by a beam.
     /// </summary>
     public static bool DotMatrix

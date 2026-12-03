@@ -77,7 +77,7 @@
                   <Grid Classes="row" ColumnDefinitions="*,Auto">
                     <StackPanel Spacing="2">
                       <TextBlock svc:Tr.Text="Appearance" />
-                      <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="Dark, light, follow your system, or Nightgrid: a dossier look of ink, hairlines and one signal red." />
+                      <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="Dark, light, follow your system, or Dossier: ink, hairlines and one signal red." />
                     </StackPanel>
                     <ComboBox Grid.Column="1" MinWidth="190" CornerRadius="{DynamicResource R8}" ItemsSource="{Binding ThemeModes}" SelectedItem="{Binding ThemeMode}" />
                   </Grid>
