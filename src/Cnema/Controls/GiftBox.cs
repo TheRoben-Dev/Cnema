@@ -36,9 +36,9 @@ public sealed class GiftBox : Control
     private double _openedAt = -10;
     private DispatcherTimer? _timer;
     private static readonly IBrush WhiteRibbon = new SolidColorBrush(Color.FromArgb(240, 255, 255, 255));
-    // Nightgrid prints the present in one ink too: a paper box with an ink ribbon and grey beads.
+    // Dossier prints the present in one ink too: a paper box with an ink ribbon and grey beads.
     private static readonly IBrush InkRibbon = new SolidColorBrush(Color.Parse(Cnema.Services.ThemeService.Ng.Ink0), 0.92);
-    private static IBrush Ribbon => Cnema.Services.ThemeService.IsNightgrid ? InkRibbon : WhiteRibbon;
+    private static IBrush Ribbon => Cnema.Services.ThemeService.IsDossier ? InkRibbon : WhiteRibbon;
     private static readonly IBrush ShineBrush = new SolidColorBrush(Color.FromArgb(120, 255, 255, 255));
     private static readonly IBrush Shade = new SolidColorBrush(Color.FromArgb(70, 0, 0, 0));
     private static readonly IBrush Light = new SolidColorBrush(Color.FromArgb(46, 255, 255, 255));
@@ -245,7 +245,7 @@ public sealed class GiftBox : Control
             var f = i / (double)(n - 1);
             var p = at(0.17 + f * 0.66, y + Math.Sin(f * Math.PI) * 0.09);
             var r = s * (i == lit ? 0.034 : 0.027);
-            ctx.DrawEllipse(Cnema.Services.ThemeService.IsNightgrid ? (i == lit ? InkRibbon : NgBead) : Beads[i % Beads.Length], null, p, r, r);
+            ctx.DrawEllipse(Cnema.Services.ThemeService.IsDossier ? (i == lit ? InkRibbon : NgBead) : Beads[i % Beads.Length], null, p, r, r);
         }
     }
 

@@ -60,7 +60,7 @@ public sealed class StatsViewModel
         var maxGame = Math.Max(1, games.Select(g => g.Count).DefaultIfEmpty(0).Max());
         Games = games.Select(g => new StatBar(g.Name, g.Count, (double)g.Count / maxGame)).ToList();
 
-        // Gauges and the storage strip (Nightgrid shows these).
+        // Gauges and the storage strip (Dossier shows these).
         var watched = all.Count(e => e.LastPlayedUtc is not null);
         var favs = all.Count(e => e.Favorite);
         WatchedShare = all.Count == 0 ? 0 : (double)watched / all.Count;

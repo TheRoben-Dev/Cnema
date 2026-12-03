@@ -1,5 +1,5 @@
 <!--
-  Nightgrid: a skin of its own, from the Nightgrid dossier language ("Light, on record.").
+  Dossier: a skin of its own, from the dossier design language ("Light, on record.").
 
   Ink neutrals lead and one signal red is kept for one to three marks a view (live, now, delete). 1 px hairline
   frames with crosshairs replace glows and shadows; 2 px means active. Radius 0 (ThemeService squares every
@@ -7,7 +7,7 @@
   JetBrains Mono for data and caps labels with wide tracking, Inter for body text. Active is inverted: paper with
   ink on it.
 
-  Everything here sits under Window.ng, which MainWindow sets while Appearance is Nightgrid; the other looks
+  Everything here sits under Window.ng, which MainWindow sets while Appearance is Dossier; the other looks
   never see these rules. Colours come from ThemeService (Bg0 = ink 0 … Text = paper).
 -->
 <Styles xmlns="https://github.com/avaloniaui"

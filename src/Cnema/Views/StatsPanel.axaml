@@ -38,7 +38,7 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
   
-              <!-- Nightgrid: line-circle gauges and the drive as one strip (free space hatched) -->
+              <!-- Dossier: line-circle gauges and the drive as one strip (free space hatched) -->
   
               <StackPanel Classes="ngon" Spacing="10">
   

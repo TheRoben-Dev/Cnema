@@ -93,15 +93,15 @@ public sealed class BlobMascot : Control
     private static readonly IBrush White = Brushes.White;
     private static readonly IBrush SantaRedBrush = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D));
     private static readonly IBrush GoldBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0xC5, 0x3D));
-    // Nightgrid prints Mochi in one ink: a paper dot matrix with ink eyes; the hat's red is the signal red and
+    // Dossier prints Mochi in one ink: a paper dot matrix with ink eyes; the hat's red is the signal red and
     // gold turns to paper (neutrals lead).
     private static readonly IBrush NgInk = new SolidColorBrush(Color.Parse(ThemeService.Ng.Ink0));
     private static readonly IBrush NgPaper = new SolidColorBrush(Color.Parse(ThemeService.Ng.Paper));
     private static readonly IBrush NgSignal = new SolidColorBrush(Color.Parse(ThemeService.Ng.Signal));
-    private static IBrush Eye => ThemeService.IsNightgrid ? NgInk : White;
-    private static IBrush Trim => ThemeService.IsNightgrid ? NgPaper : White;
-    private static IBrush SantaRed => ThemeService.IsNightgrid ? NgSignal : SantaRedBrush;
-    private static IBrush Gold => ThemeService.IsNightgrid ? NgPaper : GoldBrush;
+    private static IBrush Eye => ThemeService.IsDossier ? NgInk : White;
+    private static IBrush Trim => ThemeService.IsDossier ? NgPaper : White;
+    private static IBrush SantaRed => ThemeService.IsDossier ? NgSignal : SantaRedBrush;
+    private static IBrush Gold => ThemeService.IsDossier ? NgPaper : GoldBrush;
     private static readonly IBrush GoldDark = new SolidColorBrush(Color.FromRgb(0xE0, 0x9B, 0x1A));
     private const int N = 30;              // points around the edge
     private const double Gravity = 9.5;    // in heights per second² (a heavy slime: short, weighty hops)
@@ -370,8 +370,8 @@ public sealed class BlobMascot : Control
     /// </summary>
     private static bool Shown(TopLevel top) =>
         (top is not Window w || (w.IsVisible && w.WindowState != WindowState.Minimized))
-        // Nightgrid's motion budget: nothing runs while a game is in front.
-        && !(ThemeService.IsNightgrid && MotionBudget.Paused);
+        // Dossier's motion budget: nothing runs while a game is in front.
+        && !(ThemeService.IsDossier && MotionBudget.Paused);
 
     /// <summary>A push on the edge around one angle, which then runs round the ring as a ripple.</summary>
     private void Ripple(double at, double strength)
@@ -633,7 +633,7 @@ public sealed class BlobMascot : Control
         {
             // A flat shadow that shrinks while it's in the air.
             var air = Math.Clamp(_y / 0.12, 0, 1);
-            if (ThemeService.IsNightgrid)
+            if (ThemeService.IsDossier)
             {
                 // A hairline floor instead of a soft shadow: frames replace shadows in the dossier.
                 var y = Math.Floor(ground + h * 0.02) + 0.5;

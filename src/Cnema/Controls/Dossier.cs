@@ -11,8 +11,8 @@ using Cnema.Services;
 
 namespace Cnema.Controls;
 
-// The Nightgrid dossier pieces (Settings › General › Look › Nightgrid). Each one draws nothing extra, or the
-// plain Savefile version, outside Nightgrid, so the views can carry them in every look.
+// The Dossier theme pieces (Settings › General › Look › Dossier). Each one draws nothing extra, or the
+// plain Savefile version, outside Dossier, so the views can carry them in every look.
 //
 //   Hairline frame + crosshairs  DossierFrame round any control
 //   Indexed sections             SectionHead ("02  EVERYTHING ────")
@@ -28,7 +28,7 @@ namespace Cnema.Controls;
 // hidden or a game is in front (MotionBudget).
 
 /// <summary>
-/// When Nightgrid's small motions may run: never while the window is hidden or minimised, and never while a game
+/// When Dossier's small motions may run: never while the window is hidden or minimised, and never while a game
 /// is the app in front ("game mode"). MainWindow keeps it up to date.
 /// </summary>
 public static class MotionBudget
@@ -76,7 +76,7 @@ internal static class Ink
 /// The hairline frame and crosshair marks round its child: <c>Frame</c> draws a 1 px frame (optionally with one
 /// chamfered corner) with "+" marks just outside its outer corners; <c>Marks</c> alone suits a child that has its
 /// own border. Drawn round the child's own bounds, so the child keeps its margins and alignment, and nothing is
-/// drawn while the child is hidden. Nightgrid only: there they replace glows and shadows.
+/// drawn while the child is hidden. Dossier only: there they replace glows and shadows.
 /// </summary>
 public sealed class DossierFrame : Decorator
 {
@@ -111,7 +111,7 @@ public sealed class DossierFrame : Decorator
 
     public override void Render(DrawingContext ctx)
     {
-        if (!ThemeService.IsNightgrid || Child is not { IsVisible: true } child) return;
+        if (!ThemeService.IsDossier || Child is not { IsVisible: true } child) return;
         var r = child.Bounds;
         if (r.Width < 4 || r.Height < 4) return;
         if (Frame)
@@ -150,7 +150,7 @@ public sealed class DossierFrame : Decorator
 }
 
 /// <summary>
-/// A section label. Savefile's looks: <c>// EVERYTHING</c> (or the small sidebar label with Compact). Nightgrid:
+/// A section label. Savefile's looks: <c>// EVERYTHING</c> (or the small sidebar label with Compact). Dossier:
 /// an indexed section, two-digit number, mono caps label and a rule out to the edge: <c>02  EVERYTHING ─────</c>.
 /// </summary>
 public sealed class SectionHead : Grid
@@ -160,7 +160,7 @@ public sealed class SectionHead : Grid
     public static readonly StyledProperty<bool> CompactProperty = AvaloniaProperty.Register<SectionHead, bool>(nameof(Compact));
 
     public string? Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }
-    /// <summary>"01", "02"… (Nightgrid).</summary>
+    /// <summary>"01", "02"… (Dossier).</summary>
     public string? Index { get => GetValue(IndexProperty); set => SetValue(IndexProperty, value); }
     /// <summary>The small sidebar label (LIBRARY, TOOLS…) instead of the // header.</summary>
     public bool Compact { get => GetValue(CompactProperty); set => SetValue(CompactProperty, value); }
@@ -207,7 +207,7 @@ public sealed class SectionHead : Grid
 
     private void Refresh()
     {
-        var ng = ThemeService.IsNightgrid;
+        var ng = ThemeService.IsDossier;
         _label.Text = Text;
         _index.Text = Index;
         _label.Classes.Set("label", Compact && !ng);
@@ -221,7 +221,7 @@ public sealed class SectionHead : Grid
 
 /// <summary>
 /// A leader line: from a small square at the start, along, an elbow, then straight to a ring node at the end.
-/// Mochi points at what Mochi is saying with one in Nightgrid.
+/// Mochi points at what Mochi is saying with one in Dossier.
 /// </summary>
 public sealed class Leader : Control
 {

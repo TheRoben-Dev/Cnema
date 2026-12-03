@@ -64,7 +64,7 @@ its own licence. None of them are modified.
 - .NET runtime (MIT), Avalonia (MIT), LibVLCSharp (LGPL-2.1-or-later), CommunityToolkit.Mvvm (MIT),
   Inter typeface (SIL Open Font License 1.1).
 
-## Fonts (Nightgrid theme)
+## Fonts (Dossier theme)
 
 - **Instrument Serif** — Copyright 2022 The Instrument Serif Project Authors. SIL Open Font License 1.1, see `src/Cnema/Assets/Fonts/OFL-InstrumentSerif.txt`.
 - **JetBrains Mono** — Copyright 2020 The JetBrains Mono Project Authors. SIL Open Font License 1.1, see `src/Cnema/Assets/Fonts/OFL-JetBrainsMono.txt`.

@@ -51,19 +51,19 @@ public static class ThemeService
         new ThemeModeOption("dark", "Dark"),
         new ThemeModeOption("light", "Light"),
         // A designed skin of its own, not a recolour: ink neutrals, one signal red, hairlines, square corners,
-        // indexed mono labels and a serif display face (the Nightgrid dossier language).
-        new ThemeModeOption(NightgridId, "Nightgrid"),
+        // indexed mono labels and a serif display face (the dossier design language).
+        new ThemeModeOption(DossierId, "Dossier"),
     };
 
-    public const string NightgridId = "nightgrid";
+    public const string DossierId = "dossier";
 
-    /// <summary>True while the Nightgrid skin is on screen.</summary>
-    public static bool IsNightgrid { get; private set; }
+    /// <summary>True while the Dossier skin is on screen.</summary>
+    public static bool IsDossier { get; private set; }
 
     /// <summary>Raised after every change of look, so windows can switch their style classes.</summary>
     public static event Action? Applied;
 
-    /// <summary>The Nightgrid dossier palette: neutrals lead, one signal red for one to three marks a view.</summary>
+    /// <summary>The Dossier palette: neutrals lead, one signal red for one to three marks a view.</summary>
     public static class Ng
     {
         public const string Ink0 = "#050506", Ink1 = "#0B0B0D", Ink2 = "#131316", Ink3 = "#1C1C20", Rule = "#3A3A40",
@@ -71,10 +71,15 @@ public static class ThemeService
     }
 
     public static ThemeModeOption FindMode(string? id) =>
-        Modes.FirstOrDefault(m => string.Equals(m.Id, id ?? "", StringComparison.OrdinalIgnoreCase)) ?? Modes[0];
+        Modes.FirstOrDefault(m => string.Equals(m.Id, MigrateMode(id), StringComparison.OrdinalIgnoreCase)) ?? Modes[0];
 
-    /// <summary>The Appearance setting: "", "dark" or "light". Apply reads it.</summary>
-    public static string Mode { get; set; } = "";
+    /// <summary>Old Appearance ids that were renamed: v0.56.0 saved the Dossier theme as "nightgrid".</summary>
+    public static string MigrateMode(string? id) =>
+        string.Equals(id, "nightgrid", StringComparison.OrdinalIgnoreCase) ? DossierId : id ?? "";
+
+    /// <summary>The Appearance setting: "", "dark", "light" or "dossier". Apply reads it.</summary>
+    public static string Mode { get => _mode; set => _mode = MigrateMode(value); }
+    static string _mode = "";
 
     /// <summary>True when the light version is on screen.</summary>
     public static bool IsLight { get; private set; }
@@ -136,7 +141,7 @@ public static class ThemeService
         Current = scheme;
         HighContrast = highContrast;
         HookSystemTheme(app);
-        var ng = string.Equals(Mode, NightgridId, StringComparison.OrdinalIgnoreCase);
+        var ng = string.Equals(Mode, DossierId, StringComparison.OrdinalIgnoreCase);
         var light = !highContrast && !ng && Mode switch
         {
             "light" => true,
@@ -158,9 +163,9 @@ public static class ThemeService
             };
         // Nothing changed (closing Settings without a preview, saving unrelated settings): leave the brushes be.
         // Swapping them all re-styles every control in the window, a visible hitch with a big library.
-        if (Equals(s, _applied) && ng == IsNightgrid) return;
+        if (Equals(s, _applied) && ng == IsDossier) return;
         _applied = s;
-        IsNightgrid = ng;
+        IsDossier = ng;
         var r = app.Resources;
         static Color C(string hex) => Color.Parse(hex);
         static SolidColorBrush B(string hex, double opacity = 1) => new(Color.Parse(hex), opacity);
@@ -238,7 +243,7 @@ public static class ThemeService
         r["ComboBoxDropDownBackground"] = B(s.Bg2);
         r["ComboBoxDropDownBorderBrush"] = B(s.Line);
 
-        ApplyNightgrid(r, ng, s);
+        ApplyDossier(r, ng, s);
         Applied?.Invoke();
     }
 
@@ -247,17 +252,17 @@ public static class ThemeService
     private static readonly int[] Radii = { 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 18, 19, 20, 22, 23 };
 
     /// <summary>
-    /// The parts of Nightgrid that are more than colours: square corners everywhere, no glows or shadows
+    /// The parts of Dossier that are more than colours: square corners everywhere, no glows or shadows
     /// (hairlines replace them), the paper-white "inverted" active state, one signal red, and the type.
-    /// Outside Nightgrid everything goes back to Savefile's own values.
+    /// Outside Dossier everything goes back to Savefile's own values.
     /// </summary>
-    private static void ApplyNightgrid(Avalonia.Controls.IResourceDictionary r, bool ng, Palette s)
+    private static void ApplyDossier(Avalonia.Controls.IResourceDictionary r, bool ng, Palette s)
     {
         foreach (var n in Radii) r["R" + n] = new CornerRadius(ng ? 0 : n);
         r["ControlCornerRadius"] = new CornerRadius(ng ? 0 : 4);
         r["OverlayCornerRadius"] = new CornerRadius(ng ? 0 : 8);
         // Fluent's own accent buttons draw their text in AccentButtonForeground (white): follow OnAccent instead,
-        // which is ink on Nightgrid's paper buttons.
+        // which is ink on Dossier's paper buttons.
         foreach (var k in new[] { "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed" })
             r[k] = new SolidColorBrush(Color.Parse(s.OnAccent));
         r["NgOn"] = ng;
@@ -265,13 +270,13 @@ public static class ThemeService
         r["NgOff"] = !ng;
         r["Signal"] = new SolidColorBrush(Color.Parse(Ng.Signal));
         r["LabelInk"] = new SolidColorBrush(Color.Parse(ng ? Ng.Paper3 : s.TextDim));
-        // Favourites: flat gold in Savefile's looks; in Nightgrid the neutrals lead, so a favourite is paper.
+        // Favourites: flat gold in Savefile's looks; in Dossier the neutrals lead, so a favourite is paper.
         r["Fav"] = new SolidColorBrush(Color.Parse(ng ? Ng.Paper : "#FFD166"));
         r["MochiEye"] = new SolidColorBrush(Color.Parse(ng ? Ng.Ink0 : "#FFFFFF"));
         r["Danger"] = new SolidColorBrush(Color.Parse(ng ? Ng.Signal : "#FF3D71"));
         if (!ng)
         {
-            // Keys only Nightgrid sets: dropped so Fluent's own values come back.
+            // Keys only Dossier sets: dropped so Fluent's own values come back.
             foreach (var k in NgOnly) r.Remove(k);
             return;
         }
