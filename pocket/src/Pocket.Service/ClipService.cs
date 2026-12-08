@@ -1,0 +1,612 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Pocket.Core;
+
+namespace Pocket.Service;
+
+/// <summary>
+/// The clipping service: keeps the recorder running as a replay buffer, listens for the binds and
+/// saves a clip or a screenshot when asked. It does nothing else. No indexing, no thumbnails, no
+/// network: while a game runs, the only work on this machine besides the recorder's GPU encode is
+/// a thread asleep on each controller.
+/// </summary>
+public sealed class ClipService : IDisposable
+{
+    private const int SIGINT = 2, SIGUSR1 = 10;
+    private const int MaxQuickRestarts = 4;
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern int kill(int pid, int sig);
+
+    private readonly SettingsStore _settings;
+    private readonly AppPaths _paths;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Queue<string> _log = new();
+    private readonly ComboTracker _padCombos = new();
+    private readonly ComboTracker _keyCombos = new();
+    private EvdevListener? _input;
+    private Process? _process;
+    private RecorderInfo? _info;
+    private int _generation;
+    private int _restarts;
+    private DateTime _startedAt;
+    private string _signature = "";
+    private TaskCompletionSource<string?>? _replayWait;
+    private DateTime _lastSave;
+    private bool _gameInFront = true;
+
+    public string State { get; private set; } = "off";
+    public string Error { get; private set; } = "";
+    public string Detail { get; private set; } = "";
+    public string LastFile { get; private set; } = "";
+    public int ClipsSaved { get; private set; }
+
+    private string ReplayDir => Path.Combine(_paths.Cache, "replay");
+    private string PidFile => Path.Combine(_paths.Runtime, "recorder.pid");
+
+    public ClipService(SettingsStore settings)
+    {
+        _settings = settings;
+        _paths = settings.Paths;
+    }
+
+    private PocketSettings Cfg => _settings.Current;
+
+    // ---------------------------------------------------------------- lifecycle
+
+    public async Task StartAsync()
+    {
+        ApplyBinds();
+        _input = new EvdevListener(OnButton);
+        await ApplyAsync();
+    }
+
+    /// <summary>Settings changed (or the game in front did): start, stop or restart the recorder to match.</summary>
+    public async Task ApplyAsync()
+    {
+        ApplyBinds();
+        await _gate.WaitAsync();
+        try
+        {
+            var want = Cfg.Clipping && (!Cfg.OnlyInGames || _gameInFront);
+            var signature = want ? Recorder.Signature(Cfg) : "";
+            if (signature == _signature && (State is "recording" or "starting" || !want))
+            {
+                return;
+            }
+            _signature = signature;
+            StopCore();
+            _restarts = 0;
+            if (want)
+            {
+                await StartCoreAsync();
+            }
+            else
+            {
+                Set("off", Cfg.Clipping ? "Waiting for a game to start." : "");
+            }
+        }
+        catch (Exception e)
+        {
+            AppLog.Error("starting the recorder failed: " + e);
+            _signature = "";
+            Set("error", "Clipping couldn't start: " + e.Message);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Every few seconds: pick up settings another process saved, and follow the game in front.</summary>
+    public async Task TickAsync()
+    {
+        var changed = _settings.Reload();
+        if (Cfg.OnlyInGames)
+        {
+            var app = GamescopeFocus.FocusedAppNow();
+            var inFront = app is null || app is not (0 or 769);  // unknown counts as "a game": never miss a clip over a guess
+            if (inFront != _gameInFront)
+            {
+                _gameInFront = inFront;
+                changed = true;
+            }
+        }
+        else
+        {
+            _gameInFront = true;
+        }
+        // A recorder that gave up (the screen went away over a suspend, say) gets another go now and then.
+        if (State == "error" && Cfg.Clipping && DateTime.UtcNow - _startedAt > TimeSpan.FromSeconds(45) && !IsPermanent(Detail.ToLowerInvariant()))
+        {
+            _signature = "";
+            changed = true;
+        }
+        if (changed)
+        {
+            await ApplyAsync();
+        }
+    }
+
+    private void ApplyBinds()
+    {
+        _padCombos.Set("clip", Binds.ParsePad(Cfg.ClipPad), exactModifiers: false);
+        _padCombos.Set("shot", Binds.ParsePad(Cfg.ShotPad), exactModifiers: false);
+        _keyCombos.Set("clip", Binds.ParseKeys(Cfg.ClipKeys), exactModifiers: true);
+        _keyCombos.Set("shot", Binds.ParseKeys(Cfg.ShotKeys), exactModifiers: true);
+    }
+
+    private void OnButton(bool pad, int code, bool pressed)
+    {
+        IReadOnlyList<string> fired;
+        var tracker = pad ? _padCombos : _keyCombos;
+        lock (tracker)
+        {
+            fired = tracker.Feed(code, pressed);
+        }
+        foreach (var name in fired)
+        {
+            // The gallery's own bind page listens through the same service: it asks us to hold off.
+            var paused = Path.Combine(_paths.Runtime, "binds-paused");
+            if (File.Exists(paused) && DateTime.UtcNow - File.GetLastWriteTimeUtc(paused) < TimeSpan.FromMinutes(2))
+            {
+                continue;
+            }
+            AppLog.Info($"bind: {name} ({(pad ? "controller" : "keyboard")})");
+            _ = name == "clip" ? Task.Run(() => SaveClipAsync()) : Task.Run(() => ScreenshotAsync());
+        }
+    }
+
+    private async Task StartCoreAsync()
+    {
+        Set("starting", "");
+        _info = await Recorder.FindAsync(_paths);
+        if (_info == null)
+        {
+            Set("missing", "The recorder (gpu-screen-recorder) wasn't found. Run Savefile Pocket's installer again.");
+            return;
+        }
+        if (!_info.Granted)
+        {
+            Set("setup", "Clipping needs a one-time permission to read the screen. Open Savefile Pocket in Desktop Mode and choose Settings, Clipping, Finish setup.");
+            return;
+        }
+        KillStale();
+        try
+        {
+            if (Directory.Exists(ReplayDir))
+            {
+                Directory.Delete(ReplayDir, true);
+            }
+        }
+        catch (IOException)
+        {
+        }
+        Directory.CreateDirectory(ReplayDir);
+        Directory.CreateDirectory(_paths.Runtime);
+        var screen = Recorder.ScreenSize();
+        var args = Recorder.ReplayArguments(Cfg, _info, ReplayDir, screen);
+        var psi = new ProcessStartInfo(_info.Path) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var a in args)
+        {
+            psi.ArgumentList.Add(a);
+        }
+        AppLog.Info($"recorder starting ({_info.Source}, {_info.Version}), screen {screen.Width}x{screen.Height}, about {Recorder.BufferMegabytes(Cfg, screen)} MB of buffer: {Recorder.Program} {string.Join(' ', args)}");
+        var generation = ++_generation;
+        var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
+        lock (_log)
+        {
+            _log.Clear();
+        }
+        p.ErrorDataReceived += (_, e) => OnStdErr(generation, e.Data);
+        p.OutputDataReceived += (_, e) => OnStdOut(e.Data);
+        p.Exited += (_, _) => OnExited(generation);
+        try
+        {
+            p.Start();
+            p.BeginErrorReadLine();
+            p.BeginOutputReadLine();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException)
+        {
+            Set("error", "The recorder couldn't be started: " + e.Message);
+            return;
+        }
+        _process = p;
+        _startedAt = DateTime.UtcNow;
+        try
+        {
+            File.WriteAllText(PidFile, p.Id.ToString());
+        }
+        catch (IOException)
+        {
+        }
+        // Older recorders print no fps lines: still running after a few seconds counts as recording.
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(5000);
+            if (generation == _generation && State == "starting" && _process is { HasExited: false })
+            {
+                Set("recording", "");
+            }
+        });
+    }
+
+    private void OnStdErr(int generation, string? line)
+    {
+        if (line == null)
+        {
+            return;
+        }
+        if (line.Contains("update fps:", StringComparison.Ordinal))
+        {
+            if (State == "starting" && generation == _generation)
+            {
+                Set("recording", "");
+            }
+            return;
+        }
+        lock (_log)
+        {
+            _log.Enqueue(line);
+            while (_log.Count > 20)
+            {
+                _log.Dequeue();
+            }
+        }
+    }
+
+    /// <summary>The recorder prints the path of each file it finished saving on stdout.</summary>
+    private void OnStdOut(string? line)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return;
+        }
+        line = line.Trim();
+        if (line.StartsWith("gsr error", StringComparison.OrdinalIgnoreCase))
+        {
+            AppLog.Warn("recorder: " + line);
+            _replayWait?.TrySetResult(null);
+        }
+        else if (Path.IsPathRooted(line))
+        {
+            _replayWait?.TrySetResult(line);
+        }
+    }
+
+    private void OnExited(int generation)
+    {
+        if (generation != _generation)
+        {
+            return;  // stopped on purpose
+        }
+        string detail;
+        lock (_log)
+        {
+            detail = string.Join(" | ", _log.Select(l => l.Trim()).Where(l => l.Length > 0));
+        }
+        var ranFor = DateTime.UtcNow - _startedAt;
+        AppLog.Warn($"recorder exited after {ranFor.TotalSeconds:0} s: {detail}");
+        var dead = _process;
+        _process = null;
+        dead?.Dispose();
+        _replayWait?.TrySetResult(null);
+        if (ranFor > TimeSpan.FromMinutes(2))
+        {
+            _restarts = 0;
+        }
+        var d = detail.ToLowerInvariant();
+        if (Cfg.Clipping && _restarts < MaxQuickRestarts && !IsPermanent(d))
+        {
+            _restarts++;
+            var delay = TimeSpan.FromSeconds(ranFor < TimeSpan.FromSeconds(30) ? 2 * _restarts : 2);
+            Set("starting", "");
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(delay);
+                await _gate.WaitAsync();
+                try
+                {
+                    if (generation == _generation && Cfg.Clipping)
+                    {
+                        await StartCoreAsync();
+                    }
+                }
+                catch (Exception e)
+                {
+                    Set("error", "Clipping stopped unexpectedly: " + e.Message);
+                }
+                finally
+                {
+                    _gate.Release();
+                }
+            });
+            return;
+        }
+        State = "error";
+        Error = FriendlyError(d);
+        Detail = detail;
+    }
+
+    /// <summary>Failures another try won't fix.</summary>
+    private static bool IsPermanent(string d) =>
+        d.Contains("unknown option") || d.Contains("usage:") || d.Contains("invalid") && d.Contains("option") || d.Contains("don't run gpu-screen-recorder as the root");
+
+    public static string FriendlyError(string d)
+    {
+        if (d.Contains("no space left"))
+        {
+            return "The drive is full. Free up some space and clipping starts again.";
+        }
+        if (d.Contains("gsr-kms-server") || d.Contains("kms") || d.Contains("pkexec") || d.Contains("polkit"))
+        {
+            return "The recorder isn't allowed to read the screen. Open Savefile Pocket in Desktop Mode and choose Settings, Clipping, Finish setup.";
+        }
+        if (d.Contains("encoder") || d.Contains("vaapi") || d.Contains("nvenc") || d.Contains("codec") || d.Contains("doesn't support"))
+        {
+            return "The graphics chip's video encoder wouldn't start with these settings. Try H.264 under Settings, Clipping.";
+        }
+        if (d.Contains("audio") || d.Contains("pulse"))
+        {
+            return "A sound device couldn't be opened. Try turning the microphone off under Settings, Clipping.";
+        }
+        return "The recorder keeps stopping. Savefile Pocket tries again every minute; the details are under Settings, About, Service log.";
+    }
+
+    private void StopCore()
+    {
+        _generation++;
+        var p = _process;
+        _process = null;
+        if (p == null)
+        {
+            return;
+        }
+        try
+        {
+            // SIGINT ends the replay buffer without saving anything.
+            if (!p.HasExited && (kill(p.Id, SIGINT) != 0 || !p.WaitForExit(4000)))
+            {
+                p.Kill(entireProcessTree: true);
+            }
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+        }
+        p.Dispose();
+        TryDelete(PidFile);
+    }
+
+    /// <summary>A recorder left behind by a crash would keep recording with nobody to stop it.</summary>
+    private void KillStale()
+    {
+        try
+        {
+            if (File.Exists(PidFile) && int.TryParse(File.ReadAllText(PidFile).Trim(), out var pid))
+            {
+                using var old = Process.GetProcessById(pid);
+                if (old.ProcessName.StartsWith("gpu-screen-rec", StringComparison.Ordinal))
+                {
+                    old.Kill(entireProcessTree: true);
+                }
+            }
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+        {
+        }
+        TryDelete(PidFile);
+    }
+
+    // ---------------------------------------------------------------- saving
+
+    /// <summary>The game in front, as a folder name ("Other" when it isn't known).</summary>
+    private string GameNow() => ClipLibrary.SafeName(GameNames.Current(_paths.Home) ?? ClipLibrary.Other);
+
+    public async Task<string?> SaveClipAsync()
+    {
+        if (State != "recording" || _process is not { } p)
+        {
+            AppLog.Info($"clip asked for, but the recorder is {State}");
+            Sound(false);
+            return null;
+        }
+        if (DateTime.UtcNow - _lastSave < TimeSpan.FromSeconds(2))
+        {
+            return null;  // a held combo or a double press
+        }
+        _lastSave = DateTime.UtcNow;
+        await _gate.WaitAsync();
+        try
+        {
+            var wait = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _replayWait = wait;
+            if (kill(p.Id, SIGUSR1) != 0)
+            {
+                Sound(false);
+                return null;
+            }
+            var done = await Task.WhenAny(wait.Task, Task.Delay(TimeSpan.FromSeconds(30)));
+            _replayWait = null;
+            var replay = done == wait.Task ? wait.Task.Result : null;
+            if (replay == null || !File.Exists(replay))
+            {
+                AppLog.Warn("saving the clip failed: the recorder saved no replay");
+                Sound(false);
+                return null;
+            }
+            var game = GameNow();
+            var dir = Path.Combine(_settings.ClipsDir, game);
+            Directory.CreateDirectory(dir);
+            var output = ClipLibrary.FreePath(dir, $"{(game == ClipLibrary.Other ? "Clip" : game)} {DateTime.Now:yyyy-MM-dd HH-mm-ss}", ".mp4");
+            Move(replay, output);
+            LastFile = output;
+            ClipsSaved++;
+            AppLog.Info($"clip saved: {output}");
+            Sound(true);
+            return output;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Warn("saving the clip failed: " + e.Message);
+            Error = "The clip couldn't be saved: " + e.Message;
+            Sound(false);
+            return null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<string?> ScreenshotAsync()
+    {
+        var info = _info ?? await Recorder.FindAsync(_paths);
+        if (info is not { Granted: true })
+        {
+            Sound(false);
+            return null;
+        }
+        try
+        {
+            var game = GameNow();
+            var dir = Path.Combine(_settings.ShotsDir, game);
+            Directory.CreateDirectory(dir);
+            var output = ClipLibrary.FreePath(dir, $"{(game == ClipLibrary.Other ? "Screenshot" : game)} {DateTime.Now:yyyy-MM-dd HH-mm-ss}", ".jpg");
+            var tmp = Path.Combine(dir, "." + Path.GetFileName(output));
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var args = Recorder.ScreenshotArguments(tmp);
+            if (info.Has("-q"))
+            {
+                args.InsertRange(args.Count - 2, ["-q", "very_high"]);
+            }
+            var r = await MediaTools.RunAsync(info.Path, args, cts.Token);
+            if (r.ExitCode != 0 || !File.Exists(tmp) || new FileInfo(tmp).Length == 0)
+            {
+                TryDelete(tmp);
+                AppLog.Warn("screenshot failed: " + MediaTools.LastLine(r.StdErr));
+                Sound(false);
+                return null;
+            }
+            File.Move(tmp, output);
+            LastFile = output;
+            AppLog.Info($"screenshot saved: {output}");
+            Sound(true, shot: true);
+            return output;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException or System.ComponentModel.Win32Exception)
+        {
+            AppLog.Warn("screenshot failed: " + e.Message);
+            Sound(false);
+            return null;
+        }
+    }
+
+    /// <summary>Rename when on the same drive, copy when the clips folder is on another (an SD card).</summary>
+    private static void Move(string from, string to)
+    {
+        try
+        {
+            File.Move(from, to);
+        }
+        catch (IOException)
+        {
+            var part = to + ".part";
+            File.Copy(from, part, overwrite: true);
+            File.Move(part, to);
+            TryDelete(from);
+        }
+    }
+
+    /// <summary>
+    /// The save jingle (or a low double note when it failed): there are no notifications in Game
+    /// Mode, so this is how you know. Played by PipeWire's or PulseAudio's own player.
+    /// </summary>
+    private void Sound(bool ok, bool shot = false)
+    {
+        if (!Cfg.SaveSound)
+        {
+            return;
+        }
+        var name = ok ? (shot ? "shot" : "save-" + Cfg.SaveSoundStyle) : "fail";
+        var dir = MediaTools.ToolsDir is { } t ? Path.Combine(Path.GetDirectoryName(t)!, "sounds") : null;
+        var file = dir == null ? null : Path.Combine(dir, name + ".wav");
+        if (file == null || !File.Exists(file))
+        {
+            file = dir == null ? null : Path.Combine(dir, "save-crystal.wav");
+        }
+        if (file == null || !File.Exists(file))
+        {
+            return;
+        }
+        foreach (var player in new[] { "pw-play", "paplay", "aplay" })
+        {
+            if (MediaTools.Find(player) is { } exe)
+            {
+                try
+                {
+                    using var p = Process.Start(new ProcessStartInfo(exe) { ArgumentList = { file }, UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true });
+                    return;
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- state
+
+    private void Set(string state, string error)
+    {
+        State = state;
+        Error = error;
+        if (state != "error")
+        {
+            Detail = "";
+        }
+    }
+
+    public ServiceStatus Status(string result = "") => new()
+    {
+        State = State,
+        Error = Error,
+        Detail = Detail,
+        Version = Pocket.Core.Updates.AppUpdater.DisplayVersion(Pocket.Core.Updates.AppUpdater.CurrentAppVersion(), Pocket.Core.Updates.AppUpdater.CurrentAppTestBuild()),
+        Recorder = _info == null ? "" : $"{_info.Version} ({_info.Source})",
+        LastFile = LastFile,
+        Result = result,
+        Pads = _input?.Pads ?? 0,
+        Keyboards = _input?.Keyboards ?? 0,
+        KeyboardsBlocked = _input?.KeyboardsBlocked ?? false,
+        ClipsSaved = ClipsSaved,
+        Pid = Environment.ProcessId,
+    };
+
+    private static void TryDelete(string file)
+    {
+        try
+        {
+            File.Delete(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        _input?.Dispose();
+        StopCore();
+        try
+        {
+            if (Directory.Exists(ReplayDir))
+            {
+                Directory.Delete(ReplayDir, true);
+            }
+        }
+        catch (IOException)
+        {
+        }
+    }
+}

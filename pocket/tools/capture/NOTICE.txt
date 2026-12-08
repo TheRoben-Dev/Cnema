@@ -1,0 +1,15 @@
+Savefile Pocket ships these separate programs and starts them as child processes:
+
+gpu-screen-recorder and gsr-kms-server
+  Copyright (C) dec05eba. GNU General Public License version 3 only.
+  Source: https://git.dec05eba.com/gpu-screen-recorder (the release named in capture-versions.env),
+  built unmodified by tools/capture/build.sh in the Savefile Pocket source tree.
+
+ffmpeg
+  Copyright (C) the FFmpeg developers. Built with --enable-gpl --enable-version3, so this binary is
+  under the GNU General Public License version 3 or later. It includes x264 (GPL-2.0-or-later).
+  Source: https://github.com/FFmpeg/FFmpeg (the tag named in capture-versions.env) and
+  https://code.videolan.org/videolan/x264, built unmodified by tools/capture/build.sh.
+
+You may replace any of them with your own build. The full licence text is in the file COPYING.GPLv3
+shipped next to this notice.
