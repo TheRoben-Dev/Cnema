@@ -226,7 +226,7 @@ jobs:
           test -s "$HOME/.steam/steam/userdata/12345/config/shortcuts.vdf"
           grep -qa "Savefile Pocket" "$HOME/.steam/steam/userdata/12345/config/shortcuts.vdf"
           "$app/savefile-pocket" setup --check || true
-          "$app/savefile-pocket" status
+          "$app/savefile-pocket" status || true   # not running here: no systemd user session on the runner
           # Installing again over itself (what an update does) keeps working.
           "$HOME/dl/SavefilePocket/install.sh" --no-setup
           "$app/uninstall.sh"
