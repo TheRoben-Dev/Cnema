@@ -53,7 +53,7 @@ jobs:
       - name: Only OS libraries
         run: |
           readelf -d build/libmpv/linux/libmpv.so.2 | grep NEEDED
-          if readelf -d build/libmpv/linux/libmpv.so.2 | grep NEEDED | grep -vE '\[(libc|libm|libz|libfontconfig|libva|libva-drm|libdrm|libasound|libpulse|libEGL|ld-linux-x86-64)\.so'; then exit 1; fi
+          if readelf -d build/libmpv/linux/libmpv.so.2 | grep NEEDED | grep -vE '\[(libc|libdl|libpthread|librt|libm|libz|libfontconfig|libva|libva-drm|libdrm|libasound|libpulse|libEGL|ld-linux-x86-64)\.so'; then exit 1; fi
           objdump -T build/libmpv/linux/libmpv.so.2 | grep -oP 'GLIBC_[0-9.]+' | sort -Vu | tail -1
       - uses: actions/upload-artifact@v4
         with:
@@ -84,6 +84,9 @@ jobs:
         run: tools/capture/build.sh build/capture
       - name: Capture tools run
         run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libva2 libva-drm2 libdrm2 libpulse0 libcap2 libwayland-client0 libwayland-egl1 \
+            libx11-6 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 clang zlib1g-dev
           ls -la build/capture
           build/capture/ffmpeg -hide_banner -version | head -1
           build/capture/gpu-screen-recorder --version
@@ -93,7 +96,6 @@ jobs:
           done
       - name: The service (native, ahead of time)
         run: |
-          sudo apt-get install -y -q --no-install-recommends clang zlib1g-dev
           dotnet publish src/Pocket.Service -c Release -r linux-x64 -p:DebugType=none -o build/service
           rm -f build/service/*.dbg
           ls -la build/service
