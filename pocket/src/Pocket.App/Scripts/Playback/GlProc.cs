@@ -93,7 +93,6 @@ public static unsafe class Gl
     public static bool Loaded { get; private set; }
 
     private const uint ScissorTest = 0x0C11;
-    private static delegate* unmanaged<void> _flush;  // glFinish
     private static delegate* unmanaged<uint, void> _useProgram;
     private static delegate* unmanaged<uint, void> _activeTexture;
     private static delegate* unmanaged<uint, uint, void> _bindTexture;
@@ -135,12 +134,6 @@ public static unsafe class Gl
         }
         finally
         {
-            // Finish, not just flush: without it the page sometimes drew the texture before mpv's
-            // picture was in it (seen on Mesa: black video, a whole run at a time).
-            if (_flush != null)
-            {
-                _flush();
-            }
             _activeTexture(0x84C0);
             _bindTexture(Texture2D, (uint)texture);
             _activeTexture((uint)unit);
@@ -178,7 +171,6 @@ public static unsafe class Gl
         _isEnabled = (delegate* unmanaged<uint, byte>)GlProc.Resolve("glIsEnabled");
         _enable = (delegate* unmanaged<uint, void>)GlProc.Resolve("glEnable");
         _disable = (delegate* unmanaged<uint, void>)GlProc.Resolve("glDisable");
-        _flush = (delegate* unmanaged<void>)GlProc.Resolve("glFinish");
         _useProgram = (delegate* unmanaged<uint, void>)GlProc.Resolve("glUseProgram");
         _activeTexture = (delegate* unmanaged<uint, void>)GlProc.Resolve("glActiveTexture");
         _bindTexture = (delegate* unmanaged<uint, uint, void>)GlProc.Resolve("glBindTexture");

@@ -10,88 +10,90 @@ namespace Pocket.Core;
 /// </summary>
 public sealed record PocketSettings
 {
+    // Plain setters on purpose: the JSON source generator fills init-only properties that a file leaves out
+    // with zero/null, not with the defaults below, so a settings file from an older version would lose them.
     // ---- clipping (the background service) ----
     /// <summary>Keep the last seconds of play ready to save. Off = the service idles and records nothing.</summary>
-    public bool Clipping { get; init; } = true;
+    public bool Clipping { get; set; } = true;
     /// <summary>How much a save keeps, in seconds.</summary>
-    public int ClipSeconds { get; init; } = 30;
-    public int Fps { get; init; } = 60;
+    public int ClipSeconds { get; set; } = 30;
+    public int Fps { get; set; } = 60;
     /// <summary>"medium", "high" or "ultra": the recorder's bitrate for the screen's size.</summary>
-    public string Quality { get; init; } = "high";
+    public string Quality { get; set; } = "high";
     /// <summary>0 = the screen's own size, else the height to scale down to (720, 1080).</summary>
-    public int Height { get; init; }
+    public int Height { get; set; }
     /// <summary>"h264" plays everywhere (Discord, phones); "hevc" and "av1" are smaller.</summary>
-    public string Codec { get; init; } = "h264";
-    public bool GameSound { get; init; } = true;
-    public bool Microphone { get; init; }
+    public string Codec { get; set; } = "h264";
+    public bool GameSound { get; set; } = true;
+    public bool Microphone { get; set; }
     /// <summary>Game sound and microphone as two tracks instead of one mix.</summary>
-    public bool SeparateTracks { get; init; }
+    public bool SeparateTracks { get; set; }
     /// <summary>The little jingle when a clip or screenshot is saved (it isn't recorded into the next clip's start: it plays after the save).</summary>
-    public bool SaveSound { get; init; } = true;
-    public string SaveSoundStyle { get; init; } = "crystal";
+    public bool SaveSound { get; set; } = true;
+    public string SaveSoundStyle { get; set; } = "crystal";
     /// <summary>Only record while a game has the screen in Game Mode (saves a little battery on the home screen).</summary>
-    public bool OnlyInGames { get; init; }
+    public bool OnlyInGames { get; set; }
 
     // ---- binds (read by the service while a game runs) ----
     /// <summary>Controller buttons held together, e.g. ["select", "r3"]. Empty = no controller bind.</summary>
-    public List<string> ClipPad { get; init; } = ["select", "r3"];
+    public List<string> ClipPad { get; set; } = ["select", "r3"];
     /// <summary>Keyboard combo, e.g. "ctrl+shift+f9" (or a single key such as "f13"). Empty = none.</summary>
-    public string ClipKeys { get; init; } = "ctrl+shift+f9";
-    public List<string> ShotPad { get; init; } = ["select", "l3"];
-    public string ShotKeys { get; init; } = "ctrl+shift+f8";
+    public string ClipKeys { get; set; } = "ctrl+shift+f9";
+    public List<string> ShotPad { get; set; } = ["select", "l3"];
+    public string ShotKeys { get; set; } = "ctrl+shift+f8";
 
     // ---- folders ----
     /// <summary>Empty = ~/Videos/Savefile.</summary>
-    public string ClipsDir { get; init; } = "";
+    public string ClipsDir { get; set; } = "";
     /// <summary>Empty = ~/Pictures/Savefile.</summary>
-    public string ShotsDir { get; init; } = "";
+    public string ShotsDir { get; set; } = "";
     /// <summary>Where "Export everything" copies to (an SD card, a USB drive, a mounted share).</summary>
-    public string ExportDir { get; init; } = "";
+    public string ExportDir { get; set; } = "";
     /// <summary>Copy new clips to <see cref="ExportDir"/> whenever the gallery opens.</summary>
-    public bool ExportOnOpen { get; init; }
+    public bool ExportOnOpen { get; set; }
 
     // ---- backup to your own server (SFTP), only while the gallery is open ----
-    public bool Backup { get; init; }
-    public string BackupHost { get; init; } = "";
-    public int BackupPort { get; init; } = 22;
-    public string BackupUser { get; init; } = "";
-    public string BackupFolder { get; init; } = "Savefile";
+    public bool Backup { get; set; }
+    public string BackupHost { get; set; } = "";
+    public int BackupPort { get; set; } = 22;
+    public string BackupUser { get; set; } = "";
+    public string BackupFolder { get; set; } = "Savefile";
     /// <summary>The server's key fingerprint, remembered the first time (trust on first use).</summary>
-    public string BackupHostKey { get; init; } = "";
+    public string BackupHostKey { get; set; } = "";
 
     // ---- the gallery ----
     /// <summary>"system", "dark" or "light".</summary>
-    public string Theme { get; init; } = "dark";
+    public string Theme { get; set; } = "dark";
     /// <summary>"auto", "en" or "sv".</summary>
-    public string Language { get; init; } = "auto";
-    public bool ReduceMotion { get; init; }
-    public bool Mochi { get; init; } = true;
+    public string Language { get; set; } = "auto";
+    public bool ReduceMotion { get; set; }
+    public bool Mochi { get; set; } = true;
     /// <summary>Mochi's speech bubbles.</summary>
-    public bool MochiTalks { get; init; } = true;
+    public bool MochiTalks { get; set; } = true;
     /// <summary>Cards play a silent preview when you rest on them.</summary>
-    public bool Previews { get; init; } = true;
-    public bool Background { get; init; } = true;
+    public bool Previews { get; set; } = true;
+    public bool Background { get; set; } = true;
     /// <summary>Menu sounds, 0-100.</summary>
-    public int SoundVolume { get; init; } = 40;
-    public bool Haptics { get; init; } = true;
+    public int SoundVolume { get; set; } = 40;
+    public bool Haptics { get; set; } = true;
     /// <summary>"auto", "xbox", "playstation", "nintendo", "deck" or "keyboard".</summary>
-    public string GlyphStyle { get; init; } = "auto";
+    public string GlyphStyle { get; set; } = "auto";
     /// <summary>"newest", "oldest", "longest" or "game".</summary>
-    public string Sort { get; init; } = "newest";
-    public string Hwdec { get; init; } = "auto";
+    public string Sort { get; set; } = "newest";
+    public string Hwdec { get; set; } = "auto";
     /// <summary>Deleted clips wait this many hours in the bin before they're gone for good.</summary>
-    public int BinHours { get; init; } = 24;
+    public int BinHours { get; set; } = 24;
 
     // ---- updates ----
-    public bool CheckForUpdates { get; init; } = true;
+    public bool CheckForUpdates { get; set; } = true;
     /// <summary>Install updates as they're found (at start-up, before the gallery shows).</summary>
-    public bool AutoUpdate { get; init; } = true;
-    public bool TestChannel { get; init; }
-    public string LastSeenVersion { get; init; } = "";
-    public bool Welcomed { get; init; }
+    public bool AutoUpdate { get; set; } = true;
+    public bool TestChannel { get; set; }
+    public string LastSeenVersion { get; set; } = "";
+    public bool Welcomed { get; set; }
     /// <summary>Mochi lines said recently, so the same one doesn't come back at once.</summary>
-    public List<string> MochiSaid { get; init; } = [];
-    public string LastOpened { get; init; } = "";
+    public List<string> MochiSaid { get; set; } = [];
+    public string LastOpened { get; set; } = "";
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true)]

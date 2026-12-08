@@ -145,7 +145,8 @@ public partial class SmokeTest : Node
             Input.FlushBufferedEvents();
         }, wait: 2.0, tab: "Settings");
         Step("bin", () => App.Push(new BinScreen()), wait: 1.2, top: typeof(BinScreen));
-        Step("bin-restore", () => Tap(JoyButton.A), wait: 1.5);
+        Step("bin-item", () => Tap(JoyButton.A), wait: 1.0, top: typeof(ChoicePage));
+        Step("bin-restore", () => Tap(JoyButton.A), wait: 1.5, top: typeof(BinScreen));
         Step("bin-closed", () =>
         {
             BackTo<SettingsScreen>();

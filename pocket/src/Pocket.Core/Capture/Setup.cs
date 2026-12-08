@@ -65,6 +65,21 @@ public static class Setup
         var (reload, _) = Run("systemctl", "--user", "daemon-reload");
         if (reload != 0)
         {
+            // No session bus here (an SSH shell, a container): enable it by hand, the way systemctl would.
+            try
+            {
+                var wants = Path.Combine(Path.GetDirectoryName(unit)!, "default.target.wants");
+                Directory.CreateDirectory(wants);
+                var link = Path.Combine(wants, UnitName);
+                if (!File.Exists(link) && new FileInfo(link).LinkTarget == null)
+                {
+                    File.CreateSymbolicLink(link, unit);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return "systemd's user session isn't reachable from here, and the service couldn't be enabled: " + e.Message;
+            }
             return "systemd's user session isn't reachable from here, so the service wasn't started. It starts at the next login.";
         }
         var (code, output) = Run("systemctl", "--user", "enable", "--now", UnitName);
@@ -85,6 +100,7 @@ public static class Setup
         Run("systemctl", "--user", "disable", "--now", UnitName);
         try
         {
+            File.Delete(Path.Combine(Path.GetDirectoryName(UnitPath(paths))!, "default.target.wants", UnitName));
             File.Delete(UnitPath(paths));
         }
         catch (IOException)

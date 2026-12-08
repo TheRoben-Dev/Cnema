@@ -54,8 +54,13 @@ public partial class ClipPlayer : Node
 
     public override void _Ready()
     {
-        _software = OS.GetCmdlineUserArgs().Contains("--video-sw") || OS.GetEnvironment("SAVEFILE_POCKET_VIDEO_SW") == "1"
-                    || DisplayServer.GetName() == "headless";
+        // No GPU (Mesa drawing on the CPU: a virtual machine, a test screen): mpv's own software
+        // renderer. Sharing a texture with the page's renderer came out black every few runs there.
+        var adapter = RenderingServer.GetVideoAdapterName();
+        var cpu = adapter.Contains("llvmpipe", StringComparison.OrdinalIgnoreCase) || adapter.Contains("softpipe", StringComparison.OrdinalIgnoreCase);
+        var forced = OS.GetEnvironment("SAVEFILE_POCKET_VIDEO_SW");
+        _software = OS.GetCmdlineUserArgs().Contains("--video-sw") || forced == "1"
+                    || DisplayServer.GetName() == "headless" || cpu && forced != "0";
     }
 
     /// <summary>True when libmpv can be loaded; otherwise a reason for the user.</summary>

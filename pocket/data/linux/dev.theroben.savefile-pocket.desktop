@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Savefile Pocket
+GenericName=Game Clips
+Comment=Clips and screenshots of your games, with a controller
+Comment[sv]=Klipp och skärmbilder från dina spel, med handkontroll
+Exec=savefile-pocket
+TryExec=savefile-pocket
+Icon=dev.theroben.savefile-pocket
+Terminal=false
+StartupNotify=true
+StartupWMClass=Savefile Pocket
+SingleMainWindow=true
+Categories=AudioVideo;Video;Game;
+Keywords=clips;clip;replay;screenshot;recording;gaming;steam deck;handheld;

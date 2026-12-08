@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.theroben.savefile-pocket</id>
+  <name>Savefile Pocket</name>
+  <summary>Game clips and screenshots for handhelds</summary>
+  <summary xml:lang="sv">Spelklipp och skärmbilder för handhållna</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="dev.theroben">
+    <name>TheRoben</name>
+  </developer>
+  <description>
+    <p>Savefile Pocket quietly remembers the last moments of your game. Press your clip button and they are saved. Browse, watch and trim your clips with a controller, without leaving Game Mode.</p>
+    <ul>
+      <li>Background clipping with game sound and microphone</li>
+      <li>Screenshots</li>
+      <li>Controller combos and keyboard shortcuts, so back buttons work too</li>
+      <li>A gallery made for a controller: watch, trim, favourite, delete</li>
+      <li>Export to a folder or back up to your own server</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">dev.theroben.savefile-pocket.desktop</launchable>
+  <url type="homepage">https://github.com/TheRoben-Dev/Cnema</url>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>gamepad</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-12-08"/>
+  </releases>
+</component>

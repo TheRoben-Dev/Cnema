@@ -11,11 +11,11 @@ public enum ClipKind
 /// <summary>One clip or screenshot on disk, with what the gallery knows about it.</summary>
 public sealed record ClipItem(string Path, ClipKind Kind, string Game, DateTime Created, long Size)
 {
-    public double Duration { get; init; }
-    public bool Favourite { get; init; }
-    public string Title { get; init; } = "";
+    public double Duration { get; set; }
+    public bool Favourite { get; set; }
+    public string Title { get; set; } = "";
     /// <summary>Not opened in the gallery yet.</summary>
-    public bool IsNew { get; init; }
+    public bool IsNew { get; set; }
     public string FileName => System.IO.Path.GetFileName(Path);
     /// <summary>The title, or the game and the time when it has none.</summary>
     public string Display => Title.Length > 0 ? Title : Game;

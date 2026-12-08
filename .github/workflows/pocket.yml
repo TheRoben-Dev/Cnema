@@ -1,0 +1,275 @@
+name: Savefile Pocket
+
+# Savefile Pocket (pocket/) is a separate app for Linux handhelds. This workflow builds and tests
+# it on its own and publishes each green run as a test build (a pre-release tagged
+# pocket-v<version>-test.<run>). It never touches the main app's builds or releases: those use
+# tags that start with "v" and are marked latest; these never are.
+on:
+  push:
+    branches: [claude/project-thread-bopljq]
+    paths:
+      - pocket/**
+      - .github/workflows/pocket.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pocket-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2
+  # MSBuild reads VersionSuffix from the environment: the app knows it is test build <run>, and
+  # its updater moves it to newer test builds.
+  VersionSuffix: test.${{ github.run_number }}
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+defaults:
+  run:
+    working-directory: pocket
+
+jobs:
+  libmpv:
+    # Built in the Steam Runtime (sniper) SDK, so the library runs on SteamOS, Bazzite and others.
+    name: libmpv (Steam Runtime)
+    runs-on: ubuntu-24.04
+    container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: pocket/build/libmpv/linux
+          key: pocket-libmpv-linux-${{ hashFiles('pocket/tools/libmpv/**') }}
+      - name: Build tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: tools/libmpv/ci-deps.sh linux
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: tools/libmpv/build.sh build/libmpv/linux linux
+      - name: Only OS libraries
+        run: |
+          readelf -d build/libmpv/linux/libmpv.so.2 | grep NEEDED
+          ! readelf -d build/libmpv/linux/libmpv.so.2 | grep NEEDED | grep -vE '\[(libc|libm|libz|libfontconfig|libva|libva-drm|libdrm|libasound|libpulse|libEGL|ld-linux-x86-64)\.so'
+          objdump -T build/libmpv/linux/libmpv.so.2 | grep -oP 'GLIBC_[0-9.]+' | sort -Vu | tail -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libmpv-linux
+          path: pocket/build/libmpv/linux
+
+  native:
+    # The recorder, its helper, ffmpeg and the clipping service itself: native programs, built on
+    # the oldest Ubuntu runner so they need no newer glibc than 2.35 (SteamOS 3.5 has 2.37).
+    name: Recorder, ffmpeg and the service (native)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Cache capture tools
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: pocket/build/capture
+          key: pocket-capture-${{ hashFiles('pocket/tools/capture/**') }}
+      - name: Build tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: tools/capture/ci-deps.sh
+      - name: Build gpu-screen-recorder and ffmpeg
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: tools/capture/build.sh build/capture
+      - name: Capture tools run
+        run: |
+          ls -la build/capture
+          build/capture/ffmpeg -hide_banner -version | head -1
+          build/capture/gpu-screen-recorder --version
+          for f in ffmpeg gpu-screen-recorder gsr-kms-server; do
+            echo "$f: $(objdump -T build/capture/$f | grep -oP 'GLIBC_[0-9.]+' | sort -Vu | tail -1)"
+            readelf -d build/capture/$f | grep NEEDED
+          done
+      - name: The service (native, ahead of time)
+        run: |
+          sudo apt-get install -y -q --no-install-recommends clang zlib1g-dev
+          dotnet publish src/Pocket.Service -c Release -r linux-x64 -p:DebugType=none -o build/service
+          rm -f build/service/*.dbg
+          ls -la build/service
+          build/service/savefile-pocket version
+          echo "glibc: $(objdump -T build/service/savefile-pocket | grep -oP 'GLIBC_[0-9.]+' | sort -Vu | tail -1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native
+          path: |
+            pocket/build/capture
+            pocket/build/service
+
+  app:
+    name: Gallery (tests, UI smoke test, export, package, install test)
+    needs: [libmpv, native]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: libmpv-linux
+          path: pocket/build/libmpv/linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: native
+          path: pocket/build
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Scripts and workflow are valid
+        run: |
+          python3 -c "import sys, yaml; yaml.safe_load(open(sys.argv[1]))" ../.github/workflows/pocket.yml
+          for f in tools/smoke/*.sh tools/release/*.sh tools/libmpv/*.sh tools/capture/*.sh; do bash -n "$f"; done
+          chmod +x build/capture/ffmpeg build/capture/gpu-screen-recorder build/capture/gsr-kms-server build/service/savefile-pocket
+
+      - name: Cache Godot editor and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-dl
+          key: godot-mono-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot .NET ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-dl && cd ~/godot-dl
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL --retry 3 -o editor.zip "$base/Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64.zip"
+          curl -fsSL --retry 3 -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_mono_export_templates.tpz"
+          curl -fsSL --retry 3 -o SHA512-SUMS.txt "$base/SHA512-SUMS.txt"
+          grep -E " (Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64.zip|Godot_v${GODOT_VERSION}-stable_mono_export_templates.tpz)$" SHA512-SUMS.txt \
+            | sed -e "s/Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64.zip/editor.zip/" -e "s/Godot_v${GODOT_VERSION}-stable_mono_export_templates.tpz/templates.tpz/" \
+            | sha512sum -c -
+
+      - name: Install Godot, Mesa and what the bundled programs use from the OS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri libglu1-mesa libegl1 libgles2 \
+            libva2 libva-drm2 libdrm2 libpulse0 libasound2t64 libfontconfig1 ffmpeg appstream desktop-file-utils
+          cd ~/godot-dl
+          unzip -q -o editor.zip -d editor
+          echo "GODOT=$(ls ~/godot-dl/editor/*/Godot_v*_mono_linux.x86_64)" >> "$GITHUB_ENV"
+          dest=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable.mono
+          mkdir -p "$dest"
+          unzip -q -o -j templates.tpz 'templates/linux_*x86_64*' 'templates/version.txt' -d "$dest"
+
+      - name: Build (warnings are errors) and unit tests
+        run: |
+          dotnet build Pocket.sln -c Release
+          dotnet test Pocket.sln -c Release --no-build
+          dotnet build src/Pocket.App -c Debug   # what the editor runs from source
+
+      - name: Clipping service smoke test (stand-in recorder)
+        run: tools/smoke/run-service-smoke.sh build/service/savefile-pocket build/capture
+
+      - name: Import project
+        working-directory: pocket/src/Pocket.App
+        run: timeout 300 "$GODOT" --headless --import
+
+      - name: UI smoke test (editor)
+        run: |
+          export SAVEFILE_POCKET_LIBMPV="$GITHUB_WORKSPACE/pocket/build/libmpv/linux/libmpv.so.2"
+          export SAVEFILE_POCKET_TOOLS="$GITHUB_WORKSPACE/pocket/build/capture"
+          SMOKE_LIBMPV=build/libmpv/linux/libmpv.so.2 tools/smoke/run-ui-smoke.sh "$GODOT" "${{ runner.temp }}/shots-editor"
+
+      - name: Export and put the app folder together
+        working-directory: pocket/src/Pocket.App
+        run: |
+          mkdir -p ../../build/godot
+          timeout 600 "$GODOT" --headless --export-release Linux ../../build/godot/SavefilePocket.x86_64 2>&1 | tee export.log
+          test -x ../../build/godot/SavefilePocket.x86_64
+          ! grep -E "^ERROR" export.log
+          ../../tools/libmpv/bundle.sh ../../build/libmpv/linux ../../build/godot/lib
+          mkdir -p ../../build/godot/tools
+          cp -a ../../build/capture/. ../../build/godot/tools/
+          cp ../../build/service/savefile-pocket ../../build/godot/
+          ls -la ../../build/godot ../../build/godot/lib ../../build/godot/tools
+
+      - name: UI smoke test (the exported build, its own libmpv and tools)
+        run: SMOKE_DRIVER=opengl3 SMOKE_LIBMPV=lib/libmpv.so.2 tools/smoke/run-ui-smoke.sh build/godot/SavefilePocket.x86_64 "${{ runner.temp }}/shots-export"
+
+      - name: Desktop entry and AppStream metadata
+        run: |
+          desktop-file-validate data/linux/dev.theroben.savefile-pocket.desktop
+          appstreamcli validate --no-net data/linux/dev.theroben.savefile-pocket.metainfo.xml || appstreamcli validate --no-net --explain data/linux/dev.theroben.savefile-pocket.metainfo.xml
+
+      - name: Package
+        run: |
+          version=$(build/godot/savefile-pocket version)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          tools/release/package.sh build/godot "$version" build/release
+
+      - name: Install test (a fresh home, with a made-up Steam)
+        run: |
+          set -x
+          export HOME="${{ runner.temp }}/home" XDG_RUNTIME_DIR="${{ runner.temp }}/run"
+          export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache"
+          mkdir -p "$HOME/.steam/steam/userdata/12345/config" "$XDG_RUNTIME_DIR" "$HOME/dl"; chmod 700 "$XDG_RUNTIME_DIR"
+          tar -C "$HOME/dl" -xzf build/release/SavefilePocket-linux-x86_64.tar.gz
+          (cd build/release && sha256sum -c SHA256SUMS)
+          "$HOME/dl/SavefilePocket/install.sh" --no-setup
+          app="$HOME/Applications/SavefilePocket"
+          test "$("$app/savefile-pocket" version)" = "$VERSION"
+          test -f "$XDG_DATA_HOME/applications/dev.theroben.savefile-pocket.desktop"
+          test -f "$XDG_CONFIG_HOME/systemd/user/savefile-pocket.service"
+          test -s "$HOME/.steam/steam/userdata/12345/config/shortcuts.vdf"
+          grep -qa "Savefile Pocket" "$HOME/.steam/steam/userdata/12345/config/shortcuts.vdf"
+          "$app/savefile-pocket" setup --check || true
+          "$app/savefile-pocket" status
+          # Installing again over itself (what an update does) keeps working.
+          "$HOME/dl/SavefilePocket/install.sh" --no-setup
+          "$app/uninstall.sh"
+          test ! -e "$app/SavefilePocket.x86_64"
+          test ! -e "$XDG_CONFIG_HOME/systemd/user/savefile-pocket.service"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: |
+            ${{ runner.temp }}/shots-editor
+            ${{ runner.temp }}/shots-export
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: pocket/build/release
+
+  publish:
+    name: Publish the test build
+    needs: app
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - name: Pre-release (never marked latest, that belongs to the main app)
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' pocket/Directory.Build.props)-$VersionSuffix
+          tag="pocket-v$version"
+          {
+            echo "Test build of Savefile Pocket, the Savefile for Linux gaming handhelds."
+            echo
+            echo "Install: in Desktop Mode, download SavefilePocket-linux-x86_64.tar.gz, extract it, and run install.sh from the folder."
+            echo "From then on it updates itself to newer test builds."
+            echo
+            awk '/^## /{n++} n==1' pocket/CHANGELOG.md
+          } > notes.md
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Savefile Pocket $version" --notes-file notes.md \
+            release/SavefilePocket-linux-x86_64.tar.gz release/SHA256SUMS
