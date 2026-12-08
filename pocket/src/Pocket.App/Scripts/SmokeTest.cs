@@ -37,7 +37,9 @@ public partial class SmokeTest : Node
             {
                 Tap(JoyButton.A);
             }
-        }, wait: 2.0, tab: "Clips", top: typeof(GalleryScreen));
+        }, wait: 2.0, tab: "Clips");
+        // A build with its recorder bundled goes on to the one-time setup page, as a new install does.
+        Step("welcome-setup", () => BackTo<GalleryScreen>(), wait: 1.0, tab: "Clips", top: typeof(GalleryScreen));
 
         // The clip grid: real joypad events through Pad's translation layer.
         Step("clips", () => { }, wait: 2.5, tab: "Clips");
