@@ -53,7 +53,7 @@ jobs:
       - name: Only OS libraries
         run: |
           readelf -d build/libmpv/linux/libmpv.so.2 | grep NEEDED
-          ! readelf -d build/libmpv/linux/libmpv.so.2 | grep NEEDED | grep -vE '\[(libc|libm|libz|libfontconfig|libva|libva-drm|libdrm|libasound|libpulse|libEGL|ld-linux-x86-64)\.so'
+          if readelf -d build/libmpv/linux/libmpv.so.2 | grep NEEDED | grep -vE '\[(libc|libm|libz|libfontconfig|libva|libva-drm|libdrm|libasound|libpulse|libEGL|ld-linux-x86-64)\.so'; then exit 1; fi
           objdump -T build/libmpv/linux/libmpv.so.2 | grep -oP 'GLIBC_[0-9.]+' | sort -Vu | tail -1
       - uses: actions/upload-artifact@v4
         with:
@@ -186,7 +186,8 @@ jobs:
           mkdir -p ../../build/godot
           timeout 600 "$GODOT" --headless --export-release Linux ../../build/godot/SavefilePocket.x86_64 2>&1 | tee export.log
           test -x ../../build/godot/SavefilePocket.x86_64
-          ! grep -E "^ERROR" export.log
+          if grep -E "^ERROR" export.log | head -20 | grep .; then exit 1; fi
+          ls -d ../../build/godot/data_*
           ../../tools/libmpv/bundle.sh ../../build/libmpv/linux ../../build/godot/lib
           mkdir -p ../../build/godot/tools
           cp -a ../../build/capture/. ../../build/godot/tools/
