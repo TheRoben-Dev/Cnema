@@ -11,4 +11,5 @@ What's new in Savefile Pocket, newest first. The app shows the same list under S
 - A gallery made for a controller: watch, favourite, rename, trim and delete clips without Desktop Mode.
 - Mochi comes along, and talks now.
 - Export everything to a folder you choose, or back up to your own server while the gallery is open.
+- English and Swedish.
 - Updates itself.
