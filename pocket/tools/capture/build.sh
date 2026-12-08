@@ -26,7 +26,8 @@ log() { printf '\n=== %s\n' "$*"; }
 step() { if [ -f "$BUILD/.done-$1" ]; then log "$1 (already built)"; return 1; fi; log "$1"; }
 fin() { touch "$BUILD/.done-$1"; }
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
-export CFLAGS="-O2" CXXFLAGS="-O2"
+# Our own headers first: the build machine's Vulkan headers may be older than the recorder needs.
+export CFLAGS="-O2 -I$PREFIX/include" CXXFLAGS="-O2 -I$PREFIX/include"
 
 fetch_git() {  # <name> "<repo> <tag>"
   local name=$1 repo=${2% *} tag=${2#* }
@@ -56,6 +57,14 @@ if step x264; then
   (cd "$SRC/x264" && ./configure --prefix="$PREFIX" --enable-static --enable-pic --disable-cli --disable-opencl >/dev/null \
     && make -j"$JOBS" >/dev/null && make install >/dev/null)
   fin x264
+fi
+
+if step vulkan-headers; then
+  # Headers only (Vulkan Video types); the programs still use the system's libvulkan.so.1 at run time.
+  fetch_git vulkan-headers "$VULKAN_HEADERS_GIT"
+  mkdir -p "$PREFIX/include"
+  cp -r "$SRC/vulkan-headers/include/vulkan" "$SRC/vulkan-headers/include/vk_video" "$PREFIX/include/"
+  fin vulkan-headers
 fi
 
 if step nv-codec-headers; then
