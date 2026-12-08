@@ -22,9 +22,9 @@ public sealed record AppRelease(Version Version, string Tag, string TarballUrl, 
 public sealed record UpdatePackage(string Asset, string Folder, string Binary, string Launcher, bool Zip)
 {
     public static readonly UpdatePackage Linux = new("SavefilePocket-linux-x86_64.tar.gz", "SavefilePocket", "SavefilePocket.x86_64", "savefile-pocket", false);
+    // Savefile Pocket is Linux only; these exist so the shared update code keeps one shape.
     public static readonly UpdatePackage Windows = new("SavefilePocket-windows-x86_64.zip", "SavefilePocket", "SavefilePocket.exe", "savefile-pocket-cli.exe", true);
     public static readonly UpdatePackage MacOS = new("SavefilePocket-macos-universal.zip", "SavefilePocket.app", "Contents/MacOS/SavefilePocket", "Contents/MacOS/savefile-pocket-cli", true);
-    // (The CLI can't be "savefile-pocket" there: macOS file systems are case-insensitive, so it would replace the app.)
 
     /// <summary>The package for the OS SavefilePocket runs on.</summary>
     public static UpdatePackage Here => Platform.IsWindows ? Windows : Platform.IsMacOS ? MacOS : Linux;
@@ -193,31 +193,39 @@ public sealed class AppUpdater
         {
             return null;  // the package manager updates this copy; never ask GitHub
         }
-        using var resp = await _http.GetAsync(TestChannel ? ReleasesApi : LatestApi, ct);
+        // Always the list: Savefile Pocket shares its repository with Savefile, whose releases are
+        // the ones marked "latest". Only tags that start with "pocket-v" are ours.
+        using var resp = await _http.GetAsync(ReleasesApi, ct);
         if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
             return null;
         }
         resp.EnsureSuccessStatusCode();
         var json = await resp.Content.ReadAsStringAsync(ct);
-        AppRelease? best;
-        if (TestChannel)
+        var best = Newest(json, Package, TestChannel);
+        return best != null && IsNewer(best.Version, best.TestBuild, CurrentVersion, CurrentTestBuild) ? best : null;
+    }
+
+    /// <summary>The tag prefix of Savefile Pocket's releases ("pocket-v0.1.0", "pocket-v0.1.0-test.7").</summary>
+    public const string TagPrefix = "pocket-v";
+
+    /// <summary>The newest Savefile Pocket build in a releases list (test builds only when allowed), or null.</summary>
+    public static AppRelease? Newest(string listJson, UpdatePackage? package = null, bool allowTest = false)
+    {
+        using var doc = JsonDocument.Parse(listJson);
+        AppRelease? best = null;
+        if (doc.RootElement.ValueKind != JsonValueKind.Array)
         {
-            using var doc = JsonDocument.Parse(json);
-            best = null;
-            foreach (var el in doc.RootElement.EnumerateArray())
+            return null;
+        }
+        foreach (var el in doc.RootElement.EnumerateArray())
+        {
+            if (ParseRelease(el, package, allowTest) is { } r && (best == null || IsNewer(r.Version, r.TestBuild, best.Version, best.TestBuild)))
             {
-                if (ParseRelease(el, Package, allowTest: true) is { } r && (best == null || IsNewer(r.Version, r.TestBuild, best.Version, best.TestBuild)))
-                {
-                    best = r;
-                }
+                best = r;
             }
         }
-        else
-        {
-            best = ParseRelease(json, Package);
-        }
-        return best != null && IsNewer(best.Version, best.TestBuild, CurrentVersion, CurrentTestBuild) ? best : null;
+        return best;
     }
 
     public static AppRelease? ParseRelease(string json, UpdatePackage? package = null, bool allowTest = false)
@@ -235,6 +243,10 @@ public sealed class AppUpdater
             return null;
         }
         var tag = root.GetProperty("tag_name").GetString() ?? "";
+        if (!tag.StartsWith(TagPrefix, StringComparison.Ordinal))
+        {
+            return null;  // a release of the big Savefile app, not ours
+        }
         var pre = root.TryGetProperty("prerelease", out var p) && p.GetBoolean();
         var test = ParseTestBuild(tag);
         // A release is never a pre-release; a test build is always one, and only on the test channel.
@@ -242,7 +254,7 @@ public sealed class AppUpdater
         {
             return null;
         }
-        var version = ParseVersion(tag);
+        var version = ParseVersion(tag[(TagPrefix.Length - 1)..]);
         if (version == null || !root.TryGetProperty("assets", out var assets))
         {
             return null;
@@ -285,7 +297,7 @@ public sealed class AppUpdater
     {
         if (!CanSelfUpdate)
         {
-            throw new InvalidOperationException("This copy of SavefilePocket can't update itself. Re-run the installer instead.");
+            throw new InvalidOperationException("This copy of Savefile Pocket can't update itself. Run the installer again instead.");
         }
         var parent = Directory.GetParent(Trim(InstallDir))!.FullName;
         var stage = Path.Combine(parent, ".savefile-pocket-update-" + Guid.NewGuid().ToString("N")[..8]);

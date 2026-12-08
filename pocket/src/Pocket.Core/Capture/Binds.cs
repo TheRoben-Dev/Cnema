@@ -82,6 +82,13 @@ public static class Binds
         return set.Count > 0 && set.Any(c => !IsModifier(c)) ? set : null;
     }
 
+    /// <summary>Key names to codes, skipping names that aren't known (for showing a combo while it is being pressed).</summary>
+    public static List<int>? ParseKeysLoose(IEnumerable<string> names)
+    {
+        var list = names.Where(n => KeyCodes.ContainsKey(n)).Select(n => NormalizeKey(KeyCodes[n])).Distinct().ToList();
+        return list.Count > 0 ? list : null;
+    }
+
     public static HashSet<int>? ParsePad(IEnumerable<string>? buttons)
     {
         var set = new HashSet<int>();

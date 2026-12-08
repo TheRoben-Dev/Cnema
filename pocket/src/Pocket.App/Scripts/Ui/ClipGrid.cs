@@ -1,5 +1,5 @@
+using Pocket.Core;
 using Godot;
-using Pocket.Core.Library;
 
 namespace Pocket.App.Ui;
 
@@ -12,41 +12,39 @@ namespace Pocket.App.Ui;
 /// before. Controller focus moves tile to tile through explicit neighbours, re-wired whenever the
 /// set of tiles changes; the neighbour in the direction you press always exists already.
 /// </summary>
-public partial class VirtualGrid : Control
+public partial class ClipGrid : Control
 {
     private readonly int _columns;
     private readonly float _cellW;
     private readonly float _gap;
-    private readonly Func<MediaItem, PosterTile> _make;
-    private readonly Func<MediaItem, double?> _progress;
-    private readonly Dictionary<int, PosterTile> _live = new();
-    private readonly Stack<PosterTile> _free = new();
-    private IReadOnlyList<MediaItem> _items;
+    private readonly Func<ClipItem, ClipCard> _make;
+    private readonly Dictionary<int, ClipCard> _live = new();
+    private readonly Stack<ClipCard> _free = new();
+    private IReadOnlyList<ClipItem> _items;
     private ScrollContainer? _scroll;
     private float _cellH;
     private (int From, int To) _window = (-1, -1);
     private int _focus;
     private int _settle;
 
-    public VirtualGrid(IReadOnlyList<MediaItem> items, int columns, float cellWidth, float gap, Func<MediaItem, PosterTile> make, Func<MediaItem, double?> progress)
+    public ClipGrid(IReadOnlyList<ClipItem> items, int columns, float cellWidth, float gap, Func<ClipItem, ClipCard> make)
     {
         _items = items;
         _columns = Math.Max(1, columns);
         _cellW = cellWidth;
         _gap = gap;
         _make = make;
-        _progress = progress;
         MouseFilter = MouseFilterEnum.Pass;
         FocusMode = FocusModeEnum.None;
     }
 
-    public IReadOnlyList<MediaItem> Items => _items;
+    public IReadOnlyList<ClipItem> Items => _items;
 
     /// <summary>Index of the item last focused in the grid (where focus returns).</summary>
     public int FocusedIndex => Math.Clamp(_focus, 0, Math.Max(0, _items.Count - 1));
 
     /// <summary>The tile showing an item, if it has one now.</summary>
-    public PosterTile? TileAt(int index) => _live.GetValueOrDefault(index);
+    public ClipCard? TileAt(int index) => _live.GetValueOrDefault(index);
 
     private int Rows => (_items.Count + _columns - 1) / _columns;
 
@@ -104,7 +102,7 @@ public partial class VirtualGrid : Control
 
     private void OnFocus(Control c)
     {
-        if (c is PosterTile t && t.GetParent() == this)
+        if (c is ClipCard t && t.GetParent() == this)
         {
             foreach (var (i, tile) in _live)
             {
@@ -149,15 +147,15 @@ public partial class VirtualGrid : Control
     /// The same items again with fresh badges and progress (back from the player), or a new list
     /// (a library refresh): the tiles on screen are re-filled, nothing is rebuilt.
     /// </summary>
-    public void SetItems(IReadOnlyList<MediaItem> items)
+    public void SetItems(IReadOnlyList<ClipItem> items)
     {
-        var focusedId = _items.Count > 0 ? _items[FocusedIndex].Id : null;
+        var focusedId = _items.Count > 0 ? _items[FocusedIndex].Path : null;
         _items = items;
-        if (focusedId != null && (_focus >= items.Count || items[_focus].Id != focusedId))
+        if (focusedId != null && (_focus >= items.Count || items[_focus].Path != focusedId))
         {
             for (var i = 0; i < items.Count; i++)
             {
-                if (items[i].Id == focusedId)
+                if (items[i].Path == focusedId)
                 {
                     _focus = i;
                     break;
@@ -171,7 +169,7 @@ public partial class VirtualGrid : Control
         {
             if (i < items.Count)
             {
-                tile.Bind(items[i], _progress(items[i]));
+                tile.Bind(items[i]);
             }
         }
         _window = (-1, -1);
@@ -269,11 +267,11 @@ public partial class VirtualGrid : Control
         }
     }
 
-    private PosterTile Take(MediaItem item)
+    private ClipCard Take(ClipItem item)
     {
         if (_free.TryPop(out var tile))
         {
-            tile.Bind(item, _progress(item));
+            tile.Bind(item);
             tile.Visible = true;
             return tile;
         }
@@ -282,14 +280,14 @@ public partial class VirtualGrid : Control
         return tile;
     }
 
-    private void Release(PosterTile tile)
+    private void Release(ClipCard tile)
     {
         // Kept in the tree (hidden) for the next row to reuse: no free, no rebuild.
         tile.Visible = false;
         _free.Push(tile);
     }
 
-    private void Place(PosterTile tile, int i)
+    private void Place(ClipCard tile, int i)
     {
         var (row, col) = (i / _columns, i % _columns);
         tile.Position = new Vector2(col * (_cellW + _gap), row * RowH);

@@ -13,6 +13,12 @@ public enum Cue
     Error,
     Success,
     Launch,
+    /// <summary>One syllable of Mochi's voice (pitched at random as text types out).</summary>
+    Talk,
+    /// <summary>A speech bubble pops open.</summary>
+    Pop,
+    /// <summary>A clip became a favourite.</summary>
+    Star,
 }
 
 /// <summary>
@@ -50,7 +56,7 @@ public partial class Feedback : Node
     private float VolumeDbFor(float gain)
     {
         // The duck glides in with Lights down (see CinemaSound), else it's all or nothing.
-        return LevelDb(Volume) + Mathf.LinearToDb(gain) + DuckDb * _duck;
+        return LevelDb(Volume) + Mathf.LinearToDb(gain);
     }
 
     public bool Haptics { get; set; } = true;
@@ -95,6 +101,7 @@ public partial class Feedback : Node
             _next = (_next + 1) % _players.Count;
             p.Stream = _sounds[cue];
             p.VolumeDb = VolumeDbFor(Gain(cue));
+            p.PitchScale = cue == Cue.Talk ? 0.86f + Random.Shared.NextSingle() * 0.42f : 1f;
             p.Play();
         }
         if (Haptics && Pad.LastDevice is { } device && Pad.LastFamily != PadFamily.Keyboard)
@@ -108,6 +115,8 @@ public partial class Feedback : Node
     {
         Cue.Move => 0.45f,
         Cue.Toggle => 0.6f,
+        Cue.Talk => 0.4f,
+        Cue.Pop => 0.6f,
         _ => 0.85f,
     };
 
@@ -121,6 +130,7 @@ public partial class Feedback : Node
         Cue.Success => (0.3f, 0.2f, 0.07f),
         Cue.Error => (0.3f, 0.6f, 0.14f),
         Cue.Launch => (0.5f, 0.8f, 0.22f),
+        Cue.Star => (0.3f, 0.25f, 0.06f),
         _ => (0f, 0f, 0f),
     };
 
@@ -158,6 +168,9 @@ public partial class Feedback : Node
         Cue.Success => [new(784, 784, 0.05f), new(988, 988, 0.05f, 0.9f, 0.06f), new(1319, 1319, 0.09f, 0.8f, 0.12f)],
         Cue.Error => [new(220, 196, 0.09f), new(165, 147, 0.12f, 0.9f, 0.1f)],
         Cue.Launch => [new(330, 990, 0.22f, 0.8f), new(1319, 1319, 0.16f, 0.7f, 0.2f)],
+        Cue.Talk => [new(620, 700, 0.045f, 0.8f)],
+        Cue.Pop => [new(420, 880, 0.06f, 0.8f)],
+        Cue.Star => [new(1047, 1047, 0.05f, 0.8f), new(1568, 1568, 0.05f, 0.7f, 0.05f), new(2093, 2093, 0.12f, 0.6f, 0.1f)],
         _ => [],
     };
 

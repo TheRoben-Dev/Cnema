@@ -194,14 +194,14 @@ public static class MediaTools
         var every = Math.Max(0.04, duration / count);
         var r = await RunAsync(Ffmpeg,
             ["-hide_banner", "-loglevel", "error", "-y", "-skip_frame", "nokey", "-i", file,
-             "-vf", $"fps=1/{S(every)}:start_time=0,scale={tileWidth}:{tileWidth * 9 / 16}:force_original_aspect_ratio=increase,crop={tileWidth}:{tileWidth * 9 / 16},tile={count}x1",
+             "-vf", $"tpad=stop_mode=clone:stop_duration={S(every * 3)},fps=1/{S(every)}:start_time=0,scale={tileWidth}:{tileWidth * 9 / 16}:force_original_aspect_ratio=increase,crop={tileWidth}:{tileWidth * 9 / 16},tile={count}x1",
              "-frames:v", "1", "-q:v", "5", tmp], ct, lowPriority: true);
         if (r.ExitCode != 0 || !File.Exists(tmp) || new FileInfo(tmp).Length == 0)
         {
             // Sparse keyframes (or a codec that can't skip): decode everything instead.
             r = await RunAsync(Ffmpeg,
                 ["-hide_banner", "-loglevel", "error", "-y", "-i", file,
-                 "-vf", $"fps=1/{S(every)},scale={tileWidth}:{tileWidth * 9 / 16}:force_original_aspect_ratio=increase,crop={tileWidth}:{tileWidth * 9 / 16},tile={count}x1",
+                 "-vf", $"tpad=stop_mode=clone:stop_duration={S(every * 3)},fps=1/{S(every)},scale={tileWidth}:{tileWidth * 9 / 16}:force_original_aspect_ratio=increase,crop={tileWidth}:{tileWidth * 9 / 16},tile={count}x1",
                  "-frames:v", "1", "-q:v", "5", tmp], ct, lowPriority: true);
         }
         if (r.ExitCode != 0 || !File.Exists(tmp) || new FileInfo(tmp).Length == 0)

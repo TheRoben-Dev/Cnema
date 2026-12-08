@@ -1,10 +1,10 @@
-using Pocket.App.Ui;
 using Godot;
+using Pocket.App.Ui;
 
 namespace Pocket.App.Screens;
 
-/// <summary>Yes/No for steps that replace files. "No" is focused first.</summary>
-public partial class ConfirmPage : Screen
+/// <summary>Yes/No for steps that change or remove files. "Cancel" is focused first.</summary>
+public partial class ConfirmPage : CardPage
 {
     private readonly string _message;
     private readonly string _yes;
@@ -20,18 +20,15 @@ public partial class ConfirmPage : Screen
 
     protected override void Build()
     {
-        var center = new CenterContainer();
-        AddChild(center);
-        var col = Column(18);
-        col.CustomMinimumSize = new Vector2(640, 0);
-        center.AddChild(col);
+        var col = MakeCard();
         col.AddChild(UiTheme.Label(_message, wrap: true));
+        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
         var yes = new ActionButton(_yes, () =>
         {
-            App.Pop();
+            App.Close(this);
             _onYes();
         });
-        _no = new ActionButton("Cancel", App.Pop);
+        _no = new ActionButton("Cancel", () => App.Close(this));
         col.AddChild(_no);
         col.AddChild(yes);
         Focus.Column([_no, yes]);

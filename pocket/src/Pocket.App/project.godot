@@ -1,0 +1,45 @@
+; Engine configuration file.
+; Hand-maintained: keep it minimal. All UI is built in code (Scripts/).
+
+config_version=5
+
+[application]
+
+config/name="Savefile Pocket"
+config/description="Clips and screenshots for Linux gaming handhelds"
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.7", "C#")
+run/low_processor_mode=true
+boot_splash/bg_color=Color(0.106, 0.102, 0.141, 1)
+boot_splash/show_image=false
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=800
+window/size/mode=3
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/energy_saving/keep_screen_on=false
+
+[dotnet]
+
+project/assembly_name="Pocket.App"
+
+[gui]
+
+common/drop_mouse_on_gui_input_disabled=true
+timers/tooltip_delay_sec=86400.0
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+; EGL on Linux (X11 and Wayland) so libmpv can map VA-API frames straight into GL textures.
+gl_compatibility/driver.linuxbsd="opengl3_es"
+environment/defaults/default_clear_color=Color(0.106, 0.102, 0.141, 1)

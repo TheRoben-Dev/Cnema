@@ -75,6 +75,13 @@ public sealed unsafe class MpvRenderContext : IDisposable
     public bool TakeFrame() =>
         _ctx != 0 && Interlocked.Exchange(ref _dirty, 0) == 1 && (MpvNative.mpv_render_context_update(_ctx) & 1) != 0;
 
+    /// <summary>Asks mpv directly whether a frame is waiting, whatever its wake-up said. Call from the render thread.</summary>
+    public bool PollFrame()
+    {
+        Interlocked.Exchange(ref _dirty, 0);
+        return _ctx != 0 && (MpvNative.mpv_render_context_update(_ctx) & 1) != 0;
+    }
+
     /// <summary>Draws the current frame into GL framebuffer <paramref name="fbo"/> (<paramref name="w"/>×<paramref name="h"/>).</summary>
     public void RenderGl(int fbo, int w, int h, bool flipY = false)
     {

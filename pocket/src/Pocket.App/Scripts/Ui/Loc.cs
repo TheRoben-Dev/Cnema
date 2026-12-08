@@ -34,6 +34,9 @@ public static partial class Loc
     /// <summary>The translation of <paramref name="english"/> (for text drawn by hand or put together before display).</summary>
     public static string T(string english) => Current == "en" ? english : TranslationServer.Translate(english).ToString();
 
+    /// <summary>A sentence with values in it: the template ("{0} new clips") is translated, then filled in.</summary>
+    public static string F(string english, params object[] args) => string.Format(T(english), args);
+
     /// <summary>Translated, then upper case (headings in the monospace themes).</summary>
     public static string Upper(string english) => T(english).ToUpperInvariant();
 

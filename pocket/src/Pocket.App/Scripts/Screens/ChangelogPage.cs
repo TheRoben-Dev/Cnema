@@ -26,7 +26,7 @@ public partial class ChangelogPage : Screen
     {
         var col = Column(12);
         AddChild(Scroller(col));
-        col.AddChild(UiTheme.Label(_title, UiTheme.TitleSize, wrap: true));
+        col.AddChild(UiTheme.Heading(_title, UiTheme.TitleSize));
         var items = new List<Control>();
         if (_entries.Count == 0)
         {
@@ -44,8 +44,8 @@ public partial class ChangelogPage : Screen
             card.AddChild(pad);
             var body = Column(6);
             pad.AddChild(body);
-            var current = e.Version.Major == Host.Updater.CurrentVersion.Major && e.Version.Minor == Host.Updater.CurrentVersion.Minor &&
-                          Math.Max(0, e.Version.Build) == Math.Max(0, Host.Updater.CurrentVersion.Build);
+            var current = e.Version.Major == App.Updater.CurrentVersion.Major && e.Version.Minor == App.Updater.CurrentVersion.Minor &&
+                          Math.Max(0, e.Version.Build) == Math.Max(0, App.Updater.CurrentVersion.Build);
             body.AddChild(UiTheme.Label(current ? $"{e.Display}  ·  this version" : e.Display, UiTheme.FontSize + 4, current ? UiTheme.AccentText : UiTheme.Text));
             foreach (var item in e.Items)
             {

@@ -90,12 +90,12 @@ public static class SteamSetup
     {
         if (!File.Exists(Shortcut(installDir, launcher).Exe))
         {
-            throw new InvalidOperationException("SavefilePocket isn't installed from a release here, so there's no app for Steam to start.");
+            throw new InvalidOperationException("Savefile Pocket isn't installed from a release here, so there's no app for Steam to start.");
         }
         if (SteamShortcuts.SteamRunning(home))
         {
             throw new InvalidOperationException(InGameMode
-                ? "Steam is running. Switch to Desktop Mode, close Steam, and add SavefilePocket from there (or run the installer)."
+                ? "Steam is running. Switch to Desktop Mode, close Steam, and add Savefile Pocket from there (or run the installer)."
                 : "Close Steam first (Steam → Exit), then try again: Steam only reads shortcuts when it starts.");
         }
         var dirs = SteamShortcuts.AccountConfigDirs(home);

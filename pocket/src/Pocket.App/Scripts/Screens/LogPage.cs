@@ -9,13 +9,19 @@ public partial class LogPage : Screen
 {
     private const int MaxLines = 400;
     private Control? _first;
+    private readonly string? _name;
+
+    /// <param name="name">A log file's name in the logs folder; null = the gallery's own log.</param>
+    public LogPage(string? name = null) => _name = name;
+
+    private string? LogFile => _name == null ? AppLog.FilePath : Path.Combine(App.Paths.LogsDir, _name);
 
     protected override void Build()
     {
         var col = Column(4);
         AddChild(Scroller(col));
-        col.AddChild(UiTheme.Label("App log", UiTheme.TitleSize));
-        col.AddChild(UiTheme.Label(AppLog.FilePath ?? "The log isn't open.", UiTheme.SmallSize, UiTheme.Dim, wrap: true));
+        col.AddChild(UiTheme.Heading(_name == null ? "App log" : "Clipping service log", UiTheme.TitleSize));
+        col.AddChild(UiTheme.Label(LogFile ?? "The log isn't open.", UiTheme.SmallSize, UiTheme.Dim, wrap: true));
         var lines = ReadTail();
         var rows = new List<Control>();
         if (lines.Count == 0)
@@ -44,11 +50,11 @@ public partial class LogPage : Screen
         _first = rows[0];
     }
 
-    private static List<string> ReadTail()
+    private List<string> ReadTail()
     {
         try
         {
-            if (AppLog.FilePath is not { } path || !File.Exists(path))
+            if (LogFile is not { } path || !File.Exists(path))
             {
                 return [];
             }

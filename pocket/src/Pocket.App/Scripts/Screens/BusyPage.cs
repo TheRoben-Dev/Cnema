@@ -1,10 +1,10 @@
-using Pocket.App.Ui;
 using Godot;
+using Pocket.App.Ui;
 
 namespace Pocket.App.Screens;
 
-/// <summary>Progress for background work (scan, download). B cancels when allowed.</summary>
-public partial class BusyPage : Screen
+/// <summary>A card with a progress bar while something runs (saving a trim, an update). Mochi keeps you company.</summary>
+public partial class BusyPage : CardPage
 {
     private readonly string _title;
     private readonly CancellationTokenSource? _cts;
@@ -19,18 +19,30 @@ public partial class BusyPage : Screen
 
     public override IEnumerable<(string Action, string Label)> Hints => [];
 
+    public override bool ShowsAccept => _cts != null;
+
+    protected override float CardWidth => 560;
+
     protected override void Build()
     {
-        var center = new CenterContainer();
-        AddChild(center);
-        var col = Column(18);
-        col.CustomMinimumSize = new Vector2(560, 0);
-        center.AddChild(col);
-        col.AddChild(UiTheme.Label(_title, 26));
-        _bar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, Indeterminate = true, CustomMinimumSize = new Vector2(0, 14) };
+        var col = MakeCard();
+        var head = new HBoxContainer();
+        head.AddThemeConstantOverride("separation", 14);
+        if (App.Settings.Current.Mochi)
+        {
+            head.AddChild(new Mochi(64) { Mood = MochiMood.Curious, FollowsFocus = false, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        }
+        var title = UiTheme.Heading(_title, 24);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        title.VerticalAlignment = VerticalAlignment.Center;
+        title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        head.AddChild(title);
+        col.AddChild(head);
+        _bar = new ProgressBar { MinValue = 0, MaxValue = 1, Step = 0.001, Indeterminate = true, ShowPercentage = false, CustomMinimumSize = new Vector2(0, 12) };
         col.AddChild(_bar);
         if (_cts != null)
         {
+            col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
             _cancel = new ActionButton("Cancel", () => _cts.Cancel());
             col.AddChild(_cancel);
         }
@@ -38,7 +50,7 @@ public partial class BusyPage : Screen
 
     public void SetProgress(double p)
     {
-        if (_bar == null)
+        if (_bar == null || !IsInstanceValid(_bar))
         {
             return;
         }

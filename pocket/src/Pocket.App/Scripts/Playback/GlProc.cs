@@ -86,8 +86,83 @@ public static unsafe class Gl
     private static delegate* unmanaged<uint, uint, uint, uint, int, void> _framebufferTexture2D;
     private static delegate* unmanaged<uint, uint> _checkFramebufferStatus;
 
+    private static delegate* unmanaged<uint, byte> _isEnabled;
+    private static delegate* unmanaged<uint, void> _enable;
+    private static delegate* unmanaged<uint, void> _disable;
+
     public static bool Loaded { get; private set; }
 
+    private const uint ScissorTest = 0x0C11;
+    private static delegate* unmanaged<void> _flush;  // glFinish
+    private static delegate* unmanaged<uint, void> _useProgram;
+    private static delegate* unmanaged<uint, void> _activeTexture;
+    private static delegate* unmanaged<uint, uint, void> _bindTexture;
+    private static delegate* unmanaged<uint, void> _bindVertexArray;
+    private static delegate* unmanaged<int, int, int, int, void> _viewport;
+
+    /// <summary>
+    /// mpv draws assuming GL's default state and leaves its own behind, while the app's renderer
+    /// remembers what it set and skips what it thinks is still in place. So: the scissor test off
+    /// for <paramref name="draw"/> (anything that clips its children leaves it on, and the picture
+    /// would be cut down to that rectangle), and afterwards the program, the texture unit and its
+    /// texture, the vertex array, the viewport, blending and the scissor test back as they were.
+    /// </summary>
+    public static void WithCleanState(Action draw)
+    {
+        if (_isEnabled == null || _disable == null || _enable == null || _useProgram == null || _activeTexture == null
+            || _bindTexture == null || _bindVertexArray == null || _viewport == null)
+        {
+            draw();
+            return;
+        }
+        var scissor = _isEnabled(ScissorTest) != 0;
+        var blend = _isEnabled(Blend) != 0;
+        int program, unit, texture, vao;
+        var vp = stackalloc int[4];
+        _getIntegerv(0x8B8D, &program);
+        _getIntegerv(0x84E0, &unit);
+        _getIntegerv(0x85B5, &vao);
+        _getIntegerv(0x0BA2, vp);
+        _activeTexture(0x84C0);
+        _getIntegerv(0x8069, &texture);
+        if (scissor)
+        {
+            _disable(ScissorTest);
+        }
+        try
+        {
+            draw();
+        }
+        finally
+        {
+            // Finish, not just flush: without it the page sometimes drew the texture before mpv's
+            // picture was in it (seen on Mesa: black video, a whole run at a time).
+            if (_flush != null)
+            {
+                _flush();
+            }
+            _activeTexture(0x84C0);
+            _bindTexture(Texture2D, (uint)texture);
+            _activeTexture((uint)unit);
+            _useProgram((uint)program);
+            _bindVertexArray((uint)vao);
+            _viewport(vp[0], vp[1], vp[2], vp[3]);
+            if (scissor)
+            {
+                _enable(ScissorTest);
+            }
+            if (blend)
+            {
+                _enable(Blend);
+            }
+            else
+            {
+                _disable(Blend);
+            }
+        }
+    }
+
+    private const uint Blend = 0x0BE2;
     public static void Load()
     {
         if (Loaded)
@@ -100,6 +175,15 @@ public static unsafe class Gl
         _bindFramebuffer = (delegate* unmanaged<uint, uint, void>)GlProc.Resolve("glBindFramebuffer");
         _framebufferTexture2D = (delegate* unmanaged<uint, uint, uint, uint, int, void>)GlProc.Resolve("glFramebufferTexture2D");
         _checkFramebufferStatus = (delegate* unmanaged<uint, uint>)GlProc.Resolve("glCheckFramebufferStatus");
+        _isEnabled = (delegate* unmanaged<uint, byte>)GlProc.Resolve("glIsEnabled");
+        _enable = (delegate* unmanaged<uint, void>)GlProc.Resolve("glEnable");
+        _disable = (delegate* unmanaged<uint, void>)GlProc.Resolve("glDisable");
+        _flush = (delegate* unmanaged<void>)GlProc.Resolve("glFinish");
+        _useProgram = (delegate* unmanaged<uint, void>)GlProc.Resolve("glUseProgram");
+        _activeTexture = (delegate* unmanaged<uint, void>)GlProc.Resolve("glActiveTexture");
+        _bindTexture = (delegate* unmanaged<uint, uint, void>)GlProc.Resolve("glBindTexture");
+        _bindVertexArray = (delegate* unmanaged<uint, void>)GlProc.Resolve("glBindVertexArray");
+        _viewport = (delegate* unmanaged<int, int, int, int, void>)GlProc.Resolve("glViewport");
         Loaded = _getIntegerv != null && _genFramebuffers != null && _bindFramebuffer != null && _framebufferTexture2D != null;
     }
 

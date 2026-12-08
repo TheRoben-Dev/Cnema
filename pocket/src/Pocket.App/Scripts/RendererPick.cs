@@ -7,7 +7,7 @@ namespace Pocket.App;
 /// Picks the Linux GL driver for this GPU. The project defaults to OpenGL ES over EGL (opengl3_es)
 /// so libmpv can map VA-API frames straight into GL textures on AMD and Intel (Steam Deck). On
 /// NVIDIA's proprietary driver that path runs the whole UI at a crawl, and NVIDIA has no VA-API
-/// anyway, so there Lightcone switches to desktop OpenGL (opengl3, GLX on X11), the same driver
+/// anyway, so there Savefile Pocket switches to desktop OpenGL (opengl3, GLX on X11), the same driver
 /// Luma uses. The choice is written to override.cfg next to the binary (Godot reads it before the
 /// renderer starts; the updater carries it over) and the app restarts itself once.
 /// Opt out with SAVEFILE_POCKET_GL=es; force with SAVEFILE_POCKET_GL=gl or --rendering-driver.
@@ -88,7 +88,7 @@ public static class RendererPick
             if (!text.Contains("driver.linuxbsd"))
             {
                 File.WriteAllText(cfg, text + (text.Length > 0 && !text.EndsWith('\n') ? "\n" : "")
-                    + "[rendering]\n\n; Written by Lightcone for this GPU (NVIDIA): desktop OpenGL instead of OpenGL ES.\n"
+                    + "[rendering]\n\n; Written by Savefile Pocket for this GPU (NVIDIA): desktop OpenGL instead of OpenGL ES.\n"
                     + "gl_compatibility/driver.linuxbsd=\"opengl3\"\n");
             }
         }

@@ -1,3 +1,4 @@
+using Pocket.Core;
 using Godot;
 
 namespace Pocket.App.Ui;
@@ -603,7 +604,21 @@ public static class Pad
     }
 
     /// <summary>The label printed on the button for an action, for the current controller.</summary>
-    public static string Glyph(string action) => (GlyphFamily, action) switch
+    public static string Glyph(string action) => action switch
+    {
+        // Pairs shown as one hint: "L1 R1  Previous / next".
+        Bumpers => $"{One(TabPrev)}  {One(TabNext)}",
+        Triggers => $"{One(SeekBack)}  {One(SeekForward)}",
+        "ui_left" or "ui_right" => "◀  ▶",
+        "ui_up" or "ui_down" => "▲  ▼",
+        _ => One(action),
+    };
+
+    /// <summary>Hint-only names for button pairs.</summary>
+    public const string Bumpers = "hint_bumpers";
+    public const string Triggers = "hint_triggers";
+
+    private static string One(string action) => (GlyphFamily, action) switch
     {
         (PadFamily.Keyboard, Accept) => "Enter",
         (PadFamily.Keyboard, Back) => "Esc",

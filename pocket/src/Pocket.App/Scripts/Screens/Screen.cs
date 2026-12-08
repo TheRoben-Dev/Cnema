@@ -15,7 +15,6 @@ public abstract partial class Screen : MarginContainer
     private Control? _lastFocus;
 
     protected static Main App => Main.Instance;
-    protected static AppHost Host => Main.Instance.Host!;
 
     /// <summary>Overlay screens open as a card above the page behind, which stays visible but dimmed and blurred.</summary>
     public virtual bool IsOverlay => false;
@@ -33,6 +32,14 @@ public abstract partial class Screen : MarginContainer
 
     /// <summary>Plays the close animation, then calls done (overlays).</summary>
     public virtual void AnimateClose(Action done) => done();
+
+    /// <summary>This page uses the bumpers itself (the player, the trimmer): they don't switch tabs here.</summary>
+    public virtual bool OwnsBumpers => false;
+
+    /// <summary>Whether the hint bar shows the Accept button, and what it does here.</summary>
+    public virtual bool ShowsAccept => true;
+
+    public virtual string AcceptLabel => "Select";
 
     /// <summary>Context hints shown in the bottom bar (Accept/Back are added by Main).</summary>
     public virtual IEnumerable<(string Action, string Label)> Hints => [];

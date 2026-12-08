@@ -96,6 +96,19 @@ public sealed class ClipBin
         throw new FileNotFoundException("That file is no longer in the bin.");
     }
 
+    /// <summary>Drops an entry whose file was removed by hand.</summary>
+    public void Forget(BinEntry entry)
+    {
+        foreach (var root in Roots)
+        {
+            var index = Load(root);
+            if (index.Items.RemoveAll(i => i.File == entry.File) > 0)
+            {
+                Save(root, index);
+            }
+        }
+    }
+
     /// <summary>Removes what has waited longer than <paramref name="hours"/> (0 = everything). Returns how many went.</summary>
     public int Empty(int hours)
     {

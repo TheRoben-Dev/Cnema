@@ -1,0 +1,238 @@
+using Pocket.Core;
+using Godot;
+using Pocket.App.Ui;
+
+namespace Pocket.App.Screens;
+
+/// <summary>
+/// Records a button combo: hold the buttons (or keys) you want, let go, done. Used for the clip
+/// and screenshot binds. While it is open the clipping service ignores the buttons, so trying a
+/// combo doesn't save a clip.
+/// </summary>
+public partial class BindPage : CardPage
+{
+    private readonly string _title;
+    private readonly bool _keys;
+    private readonly Action<List<string>> _done;
+    private readonly HashSet<string> _held = new();
+    private readonly List<string> _combo = new();
+    private Label? _shown;
+    private Label? _hint;
+    private bool _armed;
+    private double _closeIn = -1;
+    private ulong _openedMs;
+
+    /// <param name="keys">True: a keyboard shortcut. False: controller buttons.</param>
+    public BindPage(string title, bool keys, Action<List<string>> done)
+    {
+        _title = title;
+        _keys = keys;
+        _done = done;
+    }
+
+    public override IEnumerable<(string Action, string Label)> Hints => [];
+
+    public override bool ShowsAccept => false;
+
+    protected override float CardWidth => 640;
+
+    protected override void Build()
+    {
+        var col = MakeCard(_title, _keys
+            ? "Press the keys together, then let go. Use at least one of Ctrl, Shift, Alt or Super, plus one more key. Tip: map a back button to this shortcut in Steam's controller settings."
+            : "Hold the buttons together, then let go. Two or more buttons work best, so it never fires by accident.");
+        var plate = new PanelContainer();
+        var box = UiTheme.Box(UiTheme.Spec.Light ? UiTheme.PanelHi : UiTheme.Bg, 0, 16);
+        box.ContentMarginTop = box.ContentMarginBottom = 22;
+        plate.AddThemeStyleboxOverride("panel", box);
+        _shown = UiTheme.Heading("…", 30, UiTheme.AccentText);
+        _shown.HorizontalAlignment = HorizontalAlignment.Center;
+        plate.AddChild(_shown);
+        col.AddChild(plate);
+        _hint = UiTheme.Label(_keys ? "Waiting for keys… (Esc on its own cancels)" : "Waiting for buttons… (B on its own cancels)", UiTheme.SmallSize + 1, UiTheme.Dim, wrap: true);
+        _hint.HorizontalAlignment = HorizontalAlignment.Center;
+        col.AddChild(_hint);
+        _openedMs = Time.GetTicksMsec();
+        App.Service.PauseBinds(true);
+    }
+
+    public override void _ExitTree() => App.Service.PauseBinds(false);
+
+    public override void FocusDefault()
+    {
+    }
+
+    public override bool OnBack() => true;  // B is a button like any other here; see _Input
+
+    private static string? PadId(JoyButton b) => b switch
+    {
+        JoyButton.A => "a", JoyButton.B => "b", JoyButton.X => "x", JoyButton.Y => "y",
+        JoyButton.Back => "select", JoyButton.Start => "start", JoyButton.Guide => "guide",
+        JoyButton.LeftStick => "l3", JoyButton.RightStick => "r3",
+        JoyButton.LeftShoulder => "l1", JoyButton.RightShoulder => "r1",
+        JoyButton.DpadUp => "up", JoyButton.DpadDown => "down", JoyButton.DpadLeft => "left", JoyButton.DpadRight => "right",
+        JoyButton.Paddle1 => "r4", JoyButton.Paddle2 => "l4", JoyButton.Paddle3 => "r5", JoyButton.Paddle4 => "l5",
+        _ => null,
+    };
+
+    private static string? KeyId(Key k)
+    {
+        if (k is >= Key.A and <= Key.Z)
+        {
+            return ((char)('a' + (k - Key.A))).ToString();
+        }
+        if (k is >= Key.Key0 and <= Key.Key9)
+        {
+            return ((char)('0' + (k - Key.Key0))).ToString();
+        }
+        if (k is >= Key.F1 and <= Key.F24)
+        {
+            return "f" + (k - Key.F1 + 1);
+        }
+        return k switch
+        {
+            Key.Ctrl => "ctrl", Key.Shift => "shift", Key.Alt => "alt", Key.Meta => "super",
+            Key.Space => "space", Key.Tab => "tab", Key.Enter => "enter", Key.Backspace => "backspace", Key.Escape => "esc",
+            Key.Home => "home", Key.End => "end", Key.Pageup => "pageup", Key.Pagedown => "pagedown", Key.Insert => "insert", Key.Delete => "delete",
+            Key.Up => "up", Key.Down => "down", Key.Left => "left", Key.Right => "right",
+            Key.Print => "print", Key.Scrolllock => "scrolllock", Key.Pause => "pause", Key.Menu => "menu",
+            Key.Minus => "minus", Key.Equal => "equal", Key.Comma => "comma", Key.Period => "period", Key.Slash => "slash",
+            Key.Semicolon => "semicolon", Key.Apostrophe => "apostrophe", Key.Quoteleft => "grave",
+            Key.Bracketleft => "leftbrace", Key.Bracketright => "rightbrace", Key.Backslash => "backslash",
+            _ => null,
+        };
+    }
+
+    public override void _Input(InputEvent e)
+    {
+        if (App.TopOrNull != this || _closeIn >= 0)
+        {
+            return;
+        }
+        string? id = null;
+        var pressed = false;
+        switch (e)
+        {
+            case InputEventJoypadButton jb when !_keys:
+                id = PadId(jb.ButtonIndex);
+                pressed = jb.Pressed;
+                break;
+            case InputEventJoypadMotion jm when !_keys && jm.Axis is JoyAxis.TriggerLeft or JoyAxis.TriggerRight:
+                id = jm.Axis == JoyAxis.TriggerLeft ? "l2" : "r2";
+                pressed = jm.AxisValue > 0.6f;
+                if (pressed == _held.Contains(id))
+                {
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+                break;
+            case InputEventKey { Echo: false } key when _keys:
+                id = KeyId(key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode);
+                pressed = key.Pressed;
+                break;
+            case InputEventKey { Pressed: true, Keycode: Key.Escape } when !_keys:
+                GetViewport().SetInputAsHandled();
+                App.Close(this);
+                return;
+            case InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B } when _keys:
+                GetViewport().SetInputAsHandled();
+                App.Close(this);
+                return;
+            case InputEventKey or InputEventJoypadButton or InputEventJoypadMotion:
+                GetViewport().SetInputAsHandled();
+                return;
+            default:
+                return;
+        }
+        GetViewport().SetInputAsHandled();
+        if (id == null)
+        {
+            return;
+        }
+        // The press that opened this page is still on its way up: ignore until things are quiet.
+        if (!_armed)
+        {
+            if (!pressed || Time.GetTicksMsec() - _openedMs < 250)
+            {
+                return;
+            }
+            _armed = true;
+        }
+        if (pressed)
+        {
+            _held.Add(id);
+            if (!_combo.Contains(id))
+            {
+                _combo.Add(id);
+            }
+            _shown!.Text = Show(_combo);
+            Feedback.Play(Cue.Move);
+        }
+        else if (_held.Remove(id) && _held.Count == 0)
+        {
+            Finish();
+        }
+    }
+
+    private string Show(List<string> combo) => _keys ? Binds.ShowKeys(Order(combo)) : MochiTalk.PadCombo(combo);
+
+    private static string Order(List<string> keys) =>
+        Binds.ParseKeysLoose(keys) is { } codes ? Binds.FormatKeys(codes) : string.Join('+', keys);
+
+    private void Finish()
+    {
+        var combo = _combo.ToList();
+        _combo.Clear();
+        // A lone B (or Esc) cancels.
+        if (combo.Count == 1 && combo[0] == (_keys ? "esc" : "b"))
+        {
+            App.Close(this);
+            return;
+        }
+        string? problem = null;
+        if (_keys)
+        {
+            var codes = Binds.ParseKeys(string.Join('+', combo));
+            if (codes == null || !codes.Any(Binds.IsModifier))
+            {
+                problem = "Use Ctrl, Shift, Alt or Super together with one more key.";
+            }
+            else
+            {
+                combo = [.. Binds.FormatKeys(codes).Split('+')];
+            }
+        }
+        else if (combo.Count < 2 && combo[0] is not ("l4" or "r4" or "l5" or "r5"))
+        {
+            problem = "One button on its own would fire all the time. Hold two or more.";
+        }
+        if (problem != null)
+        {
+            _hint!.Text = problem;
+            _hint.AddThemeColorOverride("font_color", UiTheme.Warn);
+            _shown!.Text = "…";
+            Feedback.Play(Cue.Error);
+            return;
+        }
+        _shown!.Text = Show(combo);
+        _hint!.Text = "Saved.";
+        _hint.AddThemeColorOverride("font_color", UiTheme.Good);
+        Feedback.Play(Cue.Success);
+        _done(combo);
+        _closeIn = 0.6;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_closeIn >= 0)
+        {
+            _closeIn -= delta;
+            if (_closeIn < 0)
+            {
+                _closeIn = -1;
+                SetProcess(false);
+                App.Close(this);
+            }
+        }
+    }
+}
