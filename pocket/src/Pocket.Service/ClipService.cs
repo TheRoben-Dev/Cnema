@@ -51,6 +51,11 @@ public sealed class ClipService : IDisposable
     }
 
     private PocketSettings Cfg => _settings.Current;
+    /// <summary>Set when the recorder wouldn't start with the user's clip settings: the standard ones are used until they change.</summary>
+    private bool _safe;
+    private string _safeNote = "";
+    /// <summary>What the recorder is started with.</summary>
+    private PocketSettings Rec => _safe ? Recorder.Safe(Cfg) : Cfg;
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -77,6 +82,8 @@ public sealed class ClipService : IDisposable
             _signature = signature;
             StopCore();
             _restarts = 0;
+            _safe = false;
+            _safeNote = "";
             if (want)
             {
                 await StartCoreAsync();
@@ -185,13 +192,13 @@ public sealed class ClipService : IDisposable
         Directory.CreateDirectory(ReplayDir);
         Directory.CreateDirectory(_paths.Runtime);
         var screen = Recorder.ScreenSize();
-        var args = Recorder.ReplayArguments(Cfg, _info, ReplayDir, screen);
+        var args = Recorder.ReplayArguments(Rec, _info, ReplayDir, screen);
         var psi = new ProcessStartInfo(_info.Path) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var a in args)
         {
             psi.ArgumentList.Add(a);
         }
-        AppLog.Info($"recorder starting ({_info.Source}, {_info.Version}), screen {screen.Width}x{screen.Height}, about {Recorder.BufferMegabytes(Cfg, screen)} MB of buffer: {Recorder.Program} {string.Join(' ', args)}");
+        AppLog.Info($"recorder starting ({_info.Source}, {_info.Version}), screen {screen.Width}x{screen.Height}, about {Recorder.BufferMegabytes(Rec, screen)} MB of buffer{(_safe ? ", standard settings" : "")}: {Recorder.Program} {string.Join(' ', args)}");
         var generation = ++_generation;
         var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
         lock (_log)
@@ -324,10 +331,44 @@ public sealed class ClipService : IDisposable
             });
             return;
         }
+        // The chosen clip settings may be what this device can't do (a format its chip can't encode, say):
+        // one more round with the standard ones, so a setting never leaves you without clips.
+        if (Cfg.Clipping && !_safe && !IsPermanent(d) && Recorder.Signature(Recorder.Safe(Cfg)) != Recorder.Signature(Cfg))
+        {
+            _safe = true;
+            _safeNote = "These clip settings didn't work on this device, so clipping uses the standard ones for now. The recorder said: " + Last(detail);
+            _restarts = 0;
+            AppLog.Warn("recorder: falling back to the standard clip settings");
+            Set("starting", "");
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(1000);
+                await _gate.WaitAsync();
+                try
+                {
+                    if (generation == _generation && Cfg.Clipping)
+                    {
+                        await StartCoreAsync();
+                    }
+                }
+                catch (Exception e)
+                {
+                    Set("error", "Clipping stopped unexpectedly: " + e.Message);
+                }
+                finally
+                {
+                    _gate.Release();
+                }
+            });
+            return;
+        }
         State = "error";
         Error = FriendlyError(d);
         Detail = detail;
     }
+
+    /// <summary>The end of the recorder's output: where it says what went wrong.</summary>
+    private static string Last(string detail) => detail.Length > 300 ? "…" + detail[^300..] : detail;
 
     /// <summary>Failures another try won't fix.</summary>
     private static bool IsPermanent(string d) =>
@@ -571,7 +612,7 @@ public sealed class ClipService : IDisposable
     {
         State = State,
         Error = Error,
-        Detail = Detail,
+        Detail = Detail.Length == 0 && _safe ? _safeNote : Detail,
         Version = Pocket.Core.Updates.AppUpdater.DisplayVersion(Pocket.Core.Updates.AppUpdater.CurrentAppVersion(), Pocket.Core.Updates.AppUpdater.CurrentAppTestBuild()),
         Recorder = _info == null ? "" : $"{_info.Version} ({_info.Source})",
         LastFile = LastFile,

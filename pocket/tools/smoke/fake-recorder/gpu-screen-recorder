@@ -41,6 +41,9 @@ if "-r" not in opts and opts.get("-o", "").lower().endswith((".jpg", ".jpeg", ".
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1280x800:rate=1",
                     "-frames:v", "1", opts["-o"]], check=True)
     sys.exit(0)
+# FAKE_GSR_FAIL_K=hevc: behave like a chip that can't encode that format.
+if os.environ.get("FAKE_GSR_FAIL_K") and opts.get("-k") == os.environ["FAKE_GSR_FAIL_K"]:
+    print(f"gsr error: could not find a suitable video encoder for {opts['-k']} on this device", file=sys.stderr); sys.exit(1)
 for need in ("-w", "-o", "-r"):
     if need not in opts:
         print(f"gsr error: {need} missing (this fake only does replay mode)", file=sys.stderr); sys.exit(2)

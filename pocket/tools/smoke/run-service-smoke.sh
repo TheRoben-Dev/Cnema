@@ -13,7 +13,7 @@ export HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run"
 export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache"
 unset XDG_VIDEOS_DIR XDG_PICTURES_DIR
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
-export SAVEFILE_POCKET_RECORDER="$ROOT/tools/smoke/fake-recorder/gpu-screen-recorder" SAVEFILE_POCKET_RECORDER_GRANTED=1
+export FAKE_GSR_FAIL_K=hevc SAVEFILE_POCKET_RECORDER="$ROOT/tools/smoke/fake-recorder/gpu-screen-recorder" SAVEFILE_POCKET_RECORDER_GRANTED=1
 [ -n "$TOOLS" ] && export SAVEFILE_POCKET_TOOLS="$TOOLS"
 mkdir -p "$XDG_CONFIG_HOME/savefile-pocket"
 printf '{"ClipSeconds":15,"SaveSound":false}\n' > "$XDG_CONFIG_HOME/savefile-pocket/settings.json"
@@ -44,7 +44,29 @@ case "$clip" in "$HOME/Videos/Savefile/"*.mp4) ;; *) echo "::error::the clip wen
 shot=$("$CLI" screenshot)
 echo "screenshot: $shot"
 test -s "$shot" || { echo "::error::no screenshot was saved"; cat "$XDG_DATA_HOME"/savefile-pocket/logs/service.log; exit 1; }
-"$CLI" status --json | grep -q '"ClipsSaved": *1' || { echo "::error::the service didn't count the clip"; "$CLI" status --json; exit 1; }
+"$CLI" status --json | grep -q '"ClipsSaved": *1,' || { echo "::error::the service didn't count the clip"; "$CLI" status --json; exit 1; }
+# Settings changed while it runs: the recorder restarts with them.
+printf '{"ClipSeconds":30,"Fps":30,"Quality":"low","SaveSound":false}\n' > "$XDG_CONFIG_HOME/savefile-pocket/settings.json"
+wait_recording() {  # <what the log must contain>
+  for _ in $(seq 1 80); do
+    if grep -q -- "$1" "$XDG_DATA_HOME"/savefile-pocket/logs/service.log && "$CLI" status --json | grep -q '"State": *"recording"'; then return 0; fi
+    sleep 0.5
+  done
+  echo "::error::the recorder didn't come back after a settings change ($1)"; "$CLI" status --json; tail -20 "$XDG_DATA_HOME"/savefile-pocket/logs/service.log; exit 1
+}
+wait_recording "-f 30 .*-r 30 "
+sleep 3
+clip=$("$CLI" clip); test -s "$clip" || { echo "::error::no clip after a settings change"; exit 1; }
+# A format this "device" can't encode: clipping carries on with the standard settings and says so.
+printf '{"ClipSeconds":30,"Codec":"hevc","SaveSound":false}\n' > "$XDG_CONFIG_HOME/savefile-pocket/settings.json"
+wait_recording "standard settings"
+"$CLI" status --json | grep -q "standard ones for now" || { echo "::error::the fallback isn't explained in the status"; "$CLI" status --json; exit 1; }
+sleep 3
+clip=$("$CLI" clip); test -s "$clip" || { echo "::error::no clip in the fallback"; exit 1; }
+# Back to something that works: the user's settings again.
+printf '{"ClipSeconds":60,"SaveSound":false}\n' > "$XDG_CONFIG_HOME/savefile-pocket/settings.json"
+wait_recording "-k h264 .*-r 60 "
+if "$CLI" status --json | grep -q "standard ones for now"; then echo "::error::the fallback note stayed"; exit 1; fi
 kill -TERM "$PID"; wait "$PID" || true
 if "$CLI" status --json | grep -q '"State": *"recording"'; then echo "::error::the service didn't stop"; exit 1; fi
 echo "service smoke test passed"

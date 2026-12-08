@@ -242,7 +242,8 @@ public partial class SettingsScreen : Screen
         var st = svc.Status;
         var detail = st == null
             ? ServiceLink.Cli(App.Updater) == null ? "This is a development build: start the service by hand." : "The clipping service isn't running. Press to start it."
-            : st.Error.Length > 0 ? st.Error
+            : st.Error.Length > 0 ? Loc.T(st.Error) + (st.Detail.Length > 0 && st.Detail != st.Error ? "\n" + (st.Detail.Length > 240 ? "…" + st.Detail[^240..] : st.Detail) : "")
+            : st.State == "recording" && st.Detail.Length > 0 ? Loc.T(st.Detail)
             : st.State == "recording" ? Loc.F("Controllers seen: {0}. Keyboards seen: {1}.", st.Pads, st.Keyboards) + (st.Game.Length > 0 ? "  " + Loc.T("Playing:") + " " + st.Game : "")
             : st.Detail;
         _statusRow = Link("Status", detail, () =>

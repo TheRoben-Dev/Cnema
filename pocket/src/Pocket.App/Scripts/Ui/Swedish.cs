@@ -6,6 +6,7 @@ internal static class Swedish
     /// <summary>Texts put together before display: "prefix {0}" keys match by their fixed part.</summary>
     public static readonly Dictionary<string, string> Patterns = new()
     {
+        ["These clip settings didn't work on this device, so clipping uses the standard ones for now. The recorder said: {0}"] = "De här klippinställningarna fungerade inte på den här enheten, så klippningen använder standardinställningarna tills vidare. Inspelaren sa: {0}",
         ["Clipping couldn't start: {0}"] = "Klippningen kunde inte starta: {0}",
         ["Clipping stopped unexpectedly: {0}"] = "Klippningen stannade oväntat: {0}",
         ["The recorder couldn't be started: {0}"] = "Inspelaren kunde inte startas: {0}",

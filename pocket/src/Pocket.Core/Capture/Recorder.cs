@@ -162,13 +162,23 @@ public static class Recorder
     /// <summary>Bitrate in kbit/s for a quality name at a picture size and rate: 800p60 "high" is 10 Mbit/s.</summary>
     public static int BitrateKbps(string quality, int width, int height, int fps)
     {
-        var baseKbps = quality switch { "medium" => 6000, "ultra" => 16000, _ => 10000 };
+        var baseKbps = quality switch { "low" => 3500, "medium" => 6000, "ultra" => 16000, _ => 10000 };
         var scale = Math.Pow(Math.Clamp(width * (double)height / (1280 * 800), 0.5, 6), 0.75);
         var rate = fps <= 30 ? 0.65 : 1.0;
         return (int)Math.Round(baseKbps * scale * rate / 500) * 500;
     }
 
     public static string CodecFor(PocketSettings s) => s.Codec is "hevc" or "av1" ? s.Codec : "h264";
+
+    /// <summary>
+    /// The clip settings every device can do: H.264 at the screen's size, game sound on one track, a buffer that
+    /// stays in memory. Used when the recorder won't start with the user's own choices.
+    /// </summary>
+    public static PocketSettings Safe(PocketSettings s) => s with
+    {
+        Codec = "h264", Height = 0, Fps = 60, Quality = s.Quality is "low" or "medium" ? s.Quality : "high",
+        Microphone = false, SeparateTracks = false, ClipSeconds = Math.Min(s.ClipSeconds, 120),
+    };
 
     /// <summary>What a change to must restart the recorder.</summary>
     public static string Signature(PocketSettings s) =>
