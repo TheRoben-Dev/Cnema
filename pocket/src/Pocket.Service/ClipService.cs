@@ -25,6 +25,7 @@ public sealed class ClipService : IDisposable
     private readonly ComboTracker _padCombos = new();
     private readonly ComboTracker _keyCombos = new();
     private EvdevListener? _input;
+    private bool _wantBack;
     private Process? _process;
     private RecorderInfo? _info;
     private int _generation;
@@ -64,7 +65,7 @@ public sealed class ClipService : IDisposable
     public async Task StartAsync()
     {
         ApplyBinds();
-        _input = new EvdevListener(OnButton);
+        _input = new EvdevListener(OnButton, _wantBack);
         await ApplyAsync();
     }
 
@@ -147,6 +148,11 @@ public sealed class ClipService : IDisposable
         _padCombos.Set("shot", Binds.ParsePad(Cfg.ShotPad), exactModifiers: false);
         _keyCombos.Set("clip", Binds.ParseKeys(Cfg.ClipKeys), exactModifiers: true);
         _keyCombos.Set("shot", Binds.ParseKeys(Cfg.ShotKeys), exactModifiers: true);
+        _wantBack = Cfg.ClipPad.Concat(Cfg.ShotPad).Any(b => Binds.IsBackButton(b.ToLowerInvariant()));
+        if (_input != null)
+        {
+            _input.WantBackButtons = _wantBack;
+        }
     }
 
     private void OnButton(bool pad, int code, bool pressed)

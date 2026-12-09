@@ -4,6 +4,8 @@ What's new in Savefile Pocket, newest first. The app shows the same list under S
 
 ## 0.1.0
 
+- Back buttons (L4, R4, L5, R5; M1 and M2 on a ROG Ally) can be a clip or screenshot bind on their own or in a combo. They are read straight from the controller, below Steam, so they work even when they are set to nothing in Steam's controller settings. Set one under Settings › Clipping.
+- F13 to F24, Print Screen, Scroll Lock and Pause work as a keyboard bind on their own.
 - Clipping now finds the screen in Game Mode. Before, the recorder looked for the desktop's screen and never started after a restart.
 - Send to a device: a clip or screenshot goes straight to a phone or computer on the same Wi-Fi that has LocalSend open. In the menu of every clip and screenshot.
 - If the recorder will not start with your clip settings, clipping carries on with the standard ones and the Clipping page says why.

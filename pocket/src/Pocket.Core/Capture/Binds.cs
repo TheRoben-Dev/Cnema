@@ -14,10 +14,22 @@ public static class Binds
         ["l1"] = 0x136, ["r1"] = 0x137, ["l2"] = 0x138, ["r2"] = 0x139,
         ["select"] = 0x13a, ["start"] = 0x13b, ["guide"] = 0x13c, ["l3"] = 0x13d, ["r3"] = 0x13e,
         ["up"] = 0x220, ["down"] = 0x221, ["left"] = 0x222, ["right"] = 0x223,
-        // Back paddles as the kernel reports them for Steam Deck (BTN_TRIGGER_HAPPY) and Xbox Elite pads.
-        ["l4"] = 0x2c3, ["r4"] = 0x2c2, ["l5"] = 0x2c5, ["r5"] = 0x2c4,
-        ["p1"] = 0x2c0, ["p2"] = 0x2c1,
+        // Back buttons: the Steam Deck's four (BTN_GRIPL, GRIPR, GRIPL2, GRIPR2; also read below Steam, see BackButtons)
+        // and an Xbox Elite pad's paddles (BTN_TRIGGER_HAPPY5 to 8).
+        ["l4"] = 0x224, ["r4"] = 0x225, ["l5"] = 0x226, ["r5"] = 0x227,
+        ["p1"] = 0x2c4, ["p2"] = 0x2c5, ["p3"] = 0x2c6, ["p4"] = 0x2c7,
     };
+
+    /// <summary>Older kernels report the Deck's back buttons as BTN_TRIGGER_HAPPY1 to 4 (L4, R4, L5, R5).</summary>
+    public static int NormalizePad(int code) => code is >= 0x2c0 and <= 0x2c3 ? 0x224 + (code - 0x2c0) : code;
+
+    /// <summary>A back button is out of the way enough to be a bind on its own.</summary>
+    public static bool IsBackButton(string name) => name is "l4" or "r4" or "l5" or "r5" or "p1" or "p2" or "p3" or "p4";
+
+    public static bool IsBackButton(int padCode) => padCode is >= 0x224 and <= 0x227 or >= 0x2c4 and <= 0x2c7;
+
+    /// <summary>Keys nothing else uses, which may be a keyboard bind on their own: F13 to F24, Print Screen, Scroll Lock, Pause.</summary>
+    public static bool IsSpareKey(int code) => code is >= 183 and <= 194 or 99 or 70 or 119;
 
     /// <summary>Analog triggers and the d-pad hat arrive as axes; these pseudo buttons are made from them.</summary>
     public const int AbsZ = 0x02, AbsRz = 0x05, AbsHatX = 0x10, AbsHatY = 0x11;

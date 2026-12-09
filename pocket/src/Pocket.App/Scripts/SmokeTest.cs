@@ -136,6 +136,13 @@ public partial class SmokeTest : Node
             Joy(JoyButton.RightStick, false);
             Input.FlushBufferedEvents();
         }, wait: 2.0, tab: "Settings");
+        Step("bind-back", () => App.Push(new BindPage("Save a screenshot", keys: false, _ => { })), wait: 1.2, top: typeof(BindPage));
+        Step("bind-back-done", () =>
+        {
+            var page = (BindPage)App.TopOrNull!;
+            page.RawForTest(Pocket.Core.Binds.PadCodes["l4"], true);
+            page.RawForTest(Pocket.Core.Binds.PadCodes["l4"], false);
+        }, wait: 2.0, tab: "Settings");  // the page only closes when the bind was accepted
         Step("bind-keys", () => App.Push(new BindPage("Save a clip", keys: true, _ => { })), wait: 1.2, top: typeof(BindPage));
         Step("bind-keys-done", () =>
         {

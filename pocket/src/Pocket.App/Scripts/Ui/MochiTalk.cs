@@ -21,6 +21,7 @@ public static class MochiTalk
         "a" => "A", "b" => "B", "x" => "X", "y" => "Y",
         "l1" => "L1", "r1" => "R1", "l2" => "L2", "r2" => "R2", "l3" => "L3", "r3" => "R3",
         "l4" => "L4", "r4" => "R4", "l5" => "L5", "r5" => "R5",
+        "p1" => "P1", "p2" => "P2", "p3" => "P3", "p4" => "P4",
         "select" => Pad.GlyphFamily == PadFamily.Deck ? "View ⧉" : "Select",
         "start" => Pad.GlyphFamily == PadFamily.Deck ? "Menu ☰" : "Start",
         "guide" => "Guide",

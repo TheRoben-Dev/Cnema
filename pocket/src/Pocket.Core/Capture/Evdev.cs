@@ -81,6 +81,8 @@ public sealed class EvdevListener : IDisposable
     private const int TriggerL = 0x138, TriggerR = 0x139, DUp = 0x220, DDown = 0x221, DLeft = 0x222, DRight = 0x223;
 
     private readonly Dictionary<string, Reader> _readers = new();
+    private readonly Dictionary<string, HidReader> _hid = new();
+    private readonly HashSet<string> _hidNoted = new();
     private readonly object _gate = new();
     private readonly Action<bool, int, bool> _onButton;
     private volatile bool _stop;
@@ -88,13 +90,21 @@ public sealed class EvdevListener : IDisposable
 
     public int Pads { get; private set; }
     public int Keyboards { get; private set; }
+    /// <summary>Controllers whose back buttons are being read below Steam.</summary>
+    public int BackButtonDevices { get; private set; }
+    /// <summary>
+    /// Read back buttons (L4, R4, L5, R5) from the controller's own reports as well. Only switched on
+    /// while a bind uses one: a Deck style controller reports a few hundred times a second.
+    /// </summary>
+    public volatile bool WantBackButtons;
     /// <summary>Keyboards are there but none could be opened.</summary>
     public bool KeyboardsBlocked { get; private set; }
 
     /// <param name="onButton">(isPad, code, pressed), called on a reader thread.</param>
-    public EvdevListener(Action<bool, int, bool> onButton)
+    public EvdevListener(Action<bool, int, bool> onButton, bool backButtons = false)
     {
         _onButton = onButton;
+        WantBackButtons = backButtons;
         _scan = new Thread(ScanLoop) { IsBackground = true, Name = "input scan" };
         _scan.Start();
     }
@@ -150,7 +160,42 @@ public sealed class EvdevListener : IDisposable
             Pads = _readers.Values.Count(r => r.Device.IsPad);
             Keyboards = _readers.Values.Count(r => r.Device.IsKeyboard);
             KeyboardsBlocked = Keyboards == 0 && blocked > 0;
+            RescanHid();
         }
+    }
+
+    private void RescanHid()
+    {
+        var devices = WantBackButtons ? HidrawDevice.List().Where(d => d.Kind != BackButtons.Kind.None).ToList() : [];
+        foreach (var gone in _hid.Where(r => r.Value.Dead || devices.All(d => d.Path != r.Key)).Select(r => r.Key).ToList())
+        {
+            _hid[gone].Stop();
+            _hid.Remove(gone);
+        }
+        bool? steam = null;
+        foreach (var d in devices)
+        {
+            if (_hid.ContainsKey(d.Path))
+            {
+                continue;
+            }
+            if (d.Kind == BackButtons.Kind.Deck && !(steam ??= HidrawDevice.SteamRunning()))
+            {
+                continue;
+            }
+            var r = HidReader.Open(d, this);
+            if (r != null)
+            {
+                _hid[d.Path] = r;
+            }
+            if (_hidNoted.Add(d.Path + (r != null)))
+            {
+                AppLog.Info(r != null
+                    ? $"input: reading back buttons from '{d.Name}' ({d.Path})"
+                    : $"input: can't open '{d.Name}' ({d.Path}) for back buttons");
+            }
+        }
+        BackButtonDevices = _hid.Count;
     }
 
     public void Dispose()
@@ -163,6 +208,100 @@ public sealed class EvdevListener : IDisposable
                 r.Stop();
             }
             _readers.Clear();
+            foreach (var r in _hid.Values)
+            {
+                r.Stop();
+            }
+            _hid.Clear();
+        }
+    }
+
+    /// <summary>Reads one controller's raw reports and turns its back buttons into pad button presses.</summary>
+    private sealed class HidReader
+    {
+        private readonly FileStream _stream;
+        private readonly EvdevListener _owner;
+        private readonly HidrawDevice _device;
+        public volatile bool Dead;
+
+        private HidReader(HidrawDevice device, FileStream stream, EvdevListener owner)
+        {
+            _device = device;
+            _stream = stream;
+            _owner = owner;
+            new Thread(Run) { IsBackground = true, Name = "input " + device.Path }.Start();
+        }
+
+        public static HidReader? Open(HidrawDevice d, EvdevListener owner)
+        {
+            try
+            {
+                return new HidReader(d, new FileStream(d.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1, FileOptions.None), owner);
+            }
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+            {
+                return null;
+            }
+        }
+
+        public void Stop()
+        {
+            Dead = true;
+            try
+            {
+                _stream.Dispose();
+            }
+            catch (IOException)
+            {
+            }
+        }
+
+        private void Run()
+        {
+            var buf = new byte[256];
+            var held = 0;
+            var seen = 0;
+            try
+            {
+                while (!Dead)
+                {
+                    var n = _stream.Read(buf, 0, buf.Length);  // one report per read
+                    if (n <= 0)
+                    {
+                        break;
+                    }
+                    var now = BackButtons.Read(_device.Kind, buf.AsSpan(0, n));
+                    if (now < 0 || now == held)
+                    {
+                        continue;
+                    }
+                    foreach (var (bit, code) in BackButtons.Codes)
+                    {
+                        if (((now ^ held) & bit) == 0)
+                        {
+                            continue;
+                        }
+                        if ((seen & bit) == 0)
+                        {
+                            seen |= bit;
+                            AppLog.Info($"input: back button {Binds.PadName(code)?.ToUpperInvariant()} seen on '{_device.Name}'");
+                        }
+                        _owner._onButton(true, code, (now & bit) != 0);
+                    }
+                    held = now;
+                }
+            }
+            catch (Exception e) when (e is IOException or ObjectDisposedException or UnauthorizedAccessException)
+            {
+            }
+            foreach (var (bit, code) in BackButtons.Codes)
+            {
+                if ((held & bit) != 0)
+                {
+                    _owner._onButton(true, code, false);
+                }
+            }
+            Dead = true;
         }
     }
 
@@ -234,7 +373,7 @@ public sealed class EvdevListener : IDisposable
                     {
                         if (value != 2)  // 2 = the kernel's key repeat
                         {
-                            Emit(Device.IsPad ? code : Binds.NormalizeKey(code), value != 0);
+                            Emit(Device.IsPad ? Binds.NormalizePad(code) : Binds.NormalizeKey(code), value != 0);
                         }
                     }
                     else if (type == EvAbs && Device.IsPad)

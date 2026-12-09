@@ -20,7 +20,12 @@ public partial class BindPage : CardPage
     private Label? _hint;
     private bool _armed;
     private double _closeIn = -1;
+    private double _finishIn = -1;
     private ulong _openedMs;
+    // Controller buttons are also read straight from the devices, the way the clipping service hears
+    // them in a game. That is what catches a back button that is set to nothing in Steam.
+    private EvdevListener? _raw;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(int Code, bool Pressed)> _rawQueue = new();
 
     /// <param name="keys">True: a keyboard shortcut. False: controller buttons.</param>
     public BindPage(string title, bool keys, Action<List<string>> done)
@@ -39,8 +44,8 @@ public partial class BindPage : CardPage
     protected override void Build()
     {
         var col = MakeCard(_title, _keys
-            ? "Press the keys together, then let go. Use at least one of Ctrl, Shift, Alt or Super, plus one more key. Tip: map a back button to this shortcut in Steam's controller settings."
-            : "Hold the buttons together, then let go. Two or more buttons work best, so it never fires by accident.");
+            ? "Press the keys together, then let go. Use at least one of Ctrl, Shift, Alt or Super, plus one more key. F13 to F24 and Print Screen work on their own."
+            : "Hold the buttons together, then let go. Two or more buttons work best, so it never fires by accident. A back button (L4, R4, M1, M2) works on its own, even when it is set to nothing in Steam.");
         var plate = new PanelContainer();
         var box = UiTheme.Box(UiTheme.Spec.Light ? UiTheme.PanelHi : UiTheme.Bg, 0, 16);
         box.ContentMarginTop = box.ContentMarginBottom = 22;
@@ -54,9 +59,27 @@ public partial class BindPage : CardPage
         col.AddChild(_hint);
         _openedMs = Time.GetTicksMsec();
         App.Service.PauseBinds(true);
+        if (!_keys)
+        {
+            _raw = new EvdevListener((pad, code, pressed) =>
+            {
+                if (pad)
+                {
+                    _rawQueue.Enqueue((code, pressed));
+                }
+            }, backButtons: true);
+        }
     }
 
-    public override void _ExitTree() => App.Service.PauseBinds(false);
+    /// <summary>For the smoke test: a press as the raw devices would report it.</summary>
+    public void RawForTest(int code, bool pressed) => _rawQueue.Enqueue((code, pressed));
+
+    public override void _ExitTree()
+    {
+        _raw?.Dispose();
+        _raw = null;
+        App.Service.PauseBinds(false);
+    }
 
     public override void FocusDefault()
     {
@@ -71,7 +94,6 @@ public partial class BindPage : CardPage
         JoyButton.LeftStick => "l3", JoyButton.RightStick => "r3",
         JoyButton.LeftShoulder => "l1", JoyButton.RightShoulder => "r1",
         JoyButton.DpadUp => "up", JoyButton.DpadDown => "down", JoyButton.DpadLeft => "left", JoyButton.DpadRight => "right",
-        JoyButton.Paddle1 => "r4", JoyButton.Paddle2 => "l4", JoyButton.Paddle3 => "r5", JoyButton.Paddle4 => "l5",
         _ => null,
     };
 
@@ -145,10 +167,15 @@ public partial class BindPage : CardPage
                 return;
         }
         GetViewport().SetInputAsHandled();
-        if (id == null)
+        if (id != null)
         {
-            return;
+            Handle(id, pressed);
         }
+    }
+
+    /// <summary>One press or release, from Godot or from the raw devices. The same button may arrive from both.</summary>
+    private void Handle(string id, bool pressed)
+    {
         // The press that opened this page is still on its way up: ignore until things are quiet.
         if (!_armed)
         {
@@ -160,7 +187,11 @@ public partial class BindPage : CardPage
         }
         if (pressed)
         {
-            _held.Add(id);
+            _finishIn = -1;
+            if (!_held.Add(id))
+            {
+                return;
+            }
             if (!_combo.Contains(id))
             {
                 _combo.Add(id);
@@ -170,7 +201,7 @@ public partial class BindPage : CardPage
         }
         else if (_held.Remove(id) && _held.Count == 0)
         {
-            Finish();
+            _finishIn = 0.12;  // a moment for the same release to arrive from the other source
         }
     }
 
@@ -193,7 +224,7 @@ public partial class BindPage : CardPage
         if (_keys)
         {
             var codes = Binds.ParseKeys(string.Join('+', combo));
-            if (codes == null || !codes.Any(Binds.IsModifier))
+            if (codes == null || !codes.Any(Binds.IsModifier) && !(codes.Count == 1 && codes.All(Binds.IsSpareKey)))
             {
                 problem = "Use Ctrl, Shift, Alt or Super together with one more key.";
             }
@@ -202,7 +233,7 @@ public partial class BindPage : CardPage
                 combo = [.. Binds.FormatKeys(codes).Split('+')];
             }
         }
-        else if (combo.Count < 2 && combo[0] is not ("l4" or "r4" or "l5" or "r5"))
+        else if (combo.Count < 2 && !Binds.IsBackButton(combo[0]))
         {
             problem = "One button on its own would fire all the time. Hold two or more.";
         }
@@ -224,6 +255,25 @@ public partial class BindPage : CardPage
 
     public override void _Process(double delta)
     {
+        while (_rawQueue.TryDequeue(out var raw))
+        {
+            if (App.TopOrNull == this && _closeIn < 0 && Binds.PadName(raw.Code) is { } id)
+            {
+                Handle(id, raw.Pressed);
+            }
+        }
+        if (_finishIn >= 0)
+        {
+            _finishIn -= delta;
+            if (_finishIn < 0)
+            {
+                _finishIn = -1;
+                if (_held.Count == 0 && _combo.Count > 0)
+                {
+                    Finish();
+                }
+            }
+        }
         if (_closeIn >= 0)
         {
             _closeIn -= delta;
