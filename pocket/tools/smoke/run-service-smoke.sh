@@ -97,6 +97,17 @@ clip=$("$CLI" clip); test -s "$clip" || { echo "::error::no clip in the fallback
 printf '{"ClipSeconds":60,"SaveSound":false}\n' > "$XDG_CONFIG_HOME/savefile-pocket/settings.json"
 wait_recording "-k h264 .*-r 60 "
 if "$CLI" status --json | grep -q "standard ones for now"; then echo "::error::the fallback note stayed"; exit 1; fi
+# A recorder that goes quiet without exiting (after a suspend): it is restarted.
+sleep 6
+touch "$XDG_RUNTIME_DIR/fake-gsr-stall"
+for _ in $(seq 1 80); do
+  grep -q "stopped reporting frames" "$XDG_DATA_HOME"/savefile-pocket/logs/service.log && break
+  sleep 0.5
+done
+rm -f "$XDG_RUNTIME_DIR/fake-gsr-stall"
+grep -q "stopped reporting frames" "$XDG_DATA_HOME"/savefile-pocket/logs/service.log || { echo "::error::a silent recorder wasn't noticed"; tail -20 "$XDG_DATA_HOME"/savefile-pocket/logs/service.log; exit 1; }
+sleep 4
+"$CLI" status --json | grep -q '"State": *"recording"' || { echo "::error::the recorder didn't come back after going quiet"; "$CLI" status --json; exit 1; }
 kill -TERM "$PID"; wait "$PID" || true
 if "$CLI" status --json | grep -q '"State": *"recording"'; then echo "::error::the service didn't stop"; exit 1; fi
 echo "service smoke test passed"

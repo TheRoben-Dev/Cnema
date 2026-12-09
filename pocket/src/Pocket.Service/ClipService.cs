@@ -136,10 +136,46 @@ public sealed class ClipService : IDisposable
         {
             changed = true;
         }
+        if (Stalled())
+        {
+            _stallRestarts++;
+            AppLog.Warn("the recorder stopped reporting frames; restarting it");
+            _signature = "";
+            changed = true;
+        }
         if (changed)
         {
             await ApplyAsync();
         }
+    }
+
+    private int _fpsLines, _stallRestarts;
+    private DateTime _firstFpsAt, _lastFpsAt, _lastTickAt;
+
+    /// <summary>
+    /// A recorder that is still running but has gone quiet, which is what a suspend and resume can leave
+    /// behind: clips would be asked for and never arrive. It reports its frame rate about once a second,
+    /// so once it has been seen doing that for a while, twenty seconds of silence means it is stuck.
+    /// Time the device spent asleep doesn't count, and after two restarts in a row it is left alone.
+    /// </summary>
+    private bool Stalled()
+    {
+        var now = DateTime.UtcNow;
+        var slept = _lastTickAt != default && now - _lastTickAt > TimeSpan.FromSeconds(15);
+        _lastTickAt = now;
+        if (slept)
+        {
+            _lastFpsAt = now;
+        }
+        if (State != "recording" || _fpsLines < 5 || _lastFpsAt - _firstFpsAt < TimeSpan.FromSeconds(5))
+        {
+            return false;
+        }
+        if (now - _lastFpsAt < TimeSpan.FromSeconds(5) && now - _firstFpsAt > TimeSpan.FromSeconds(60))
+        {
+            _stallRestarts = 0;  // healthy for a while
+        }
+        return now - _lastFpsAt > TimeSpan.FromSeconds(20) && _stallRestarts < 2 && _replayWait == null;
     }
 
     private void ApplyBinds()
@@ -227,6 +263,7 @@ public sealed class ClipService : IDisposable
         }
         AppLog.Info($"recorder starting ({_info.Source}, {_info.Version}, {_screenAt}), screen {screen.Width}x{screen.Height}, about {Recorder.BufferMegabytes(Rec, screen)} MB of buffer{(_safe ? ", standard settings" : "")}: {Recorder.Program} {string.Join(' ', args)}");
         var generation = ++_generation;
+        _fpsLines = 0;
         var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
         lock (_log)
         {
@@ -274,6 +311,15 @@ public sealed class ClipService : IDisposable
         }
         if (line.Contains("update fps:", StringComparison.Ordinal))
         {
+            if (generation == _generation)
+            {
+                var now = DateTime.UtcNow;
+                if (_fpsLines++ == 0)
+                {
+                    _firstFpsAt = now;
+                }
+                _lastFpsAt = now;
+            }
             if (State == "starting" && generation == _generation)
             {
                 Set("recording", "");

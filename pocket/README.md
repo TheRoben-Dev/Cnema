@@ -6,8 +6,8 @@ name, the violet and Mochi.
 
 - **Clips in Game Mode.** A small background service keeps the last 15 seconds to 5 minutes of your game
   ready, with game sound and, if you like, your microphone. Press your combo and it becomes a clip.
-- **Screenshots** with their own combo.
-- **Binds from a controller or the keyboard**, so back buttons mapped to key shortcuts in Steam work too.
+- **Screenshots** with their own combo, taken by gamescope itself in Game Mode.
+- **Binds from a controller or the keyboard.** Back buttons and paddles (Steam Deck L4 to R5, ROG Ally M1 and M2, and others) are read straight from the controller, so they work as a bind even when they are set to nothing in Steam.
 - **A gallery made for a controller**: watch, favourite, rename, trim and delete, straight from your Steam
   library, no Desktop Mode needed.
 - **Send to a device** with LocalSend: a clip goes straight to a phone or computer on the same Wi-Fi.
