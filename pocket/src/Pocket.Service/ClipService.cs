@@ -688,13 +688,30 @@ public sealed class ClipService : IDisposable
         {
             return;
         }
+        var gain = PocketSettings.SoundGain(Cfg.SaveSoundVolume);
+        if (gain <= 0)
+        {
+            return;
+        }
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
         foreach (var player in new[] { "pw-play", "paplay", "aplay" })
         {
             if (MediaTools.Find(player) is { } exe)
             {
                 try
                 {
-                    using var p = Process.Start(new ProcessStartInfo(exe) { ArgumentList = { file }, UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true });
+                    var psi = new ProcessStartInfo(exe) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true };
+                    if (player == "pw-play")
+                    {
+                        psi.ArgumentList.Add("--volume=" + gain.ToString("0.###", inv));
+                    }
+                    else if (player == "paplay")
+                    {
+                        // PulseAudio's volume is on a cubic scale: 65536 is full.
+                        psi.ArgumentList.Add("--volume=" + ((int)(Math.Cbrt(gain) * 65536)).ToString(inv));
+                    }
+                    psi.ArgumentList.Add(file);
+                    using var p = Process.Start(psi);
                     return;
                 }
                 catch (System.ComponentModel.Win32Exception)

@@ -22,7 +22,7 @@ public static class SaveSound
         return null;
     }
 
-    public static void Play(string style)
+    public static void Play(string style, int volume = 30)
     {
         if (Dir() is not { } dir)
         {
@@ -38,9 +38,10 @@ public static class SaveSound
             var stream = AudioStreamWav.LoadFromFile(file);
             if (_player == null || !GodotObject.IsInstanceValid(_player))
             {
-                _player = new AudioStreamPlayer { VolumeDb = -8 };
+                _player = new AudioStreamPlayer();
                 Main.Instance.AddChild(_player);
             }
+            _player.VolumeLinear = (float)Pocket.Core.PocketSettings.SoundGain(volume);
             _player.Stream = stream;
             _player.Play();
         }

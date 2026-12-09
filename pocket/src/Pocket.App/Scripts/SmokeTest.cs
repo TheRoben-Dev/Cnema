@@ -123,6 +123,17 @@ public partial class SmokeTest : Node
             Tap(JoyButton.DpadUp, 2);  // Look and feel
             Tap(JoyButton.DpadRight);
         }, wait: 1.0, tab: "Settings");
+        Step("settings-left-stays", () => Tap(JoyButton.DpadLeft), wait: 0.8, tab: "Settings");
+        Step("settings-right-steps", () => Tap(JoyButton.DpadRight), wait: 0.8, tab: "Settings");
+        Step("settings-left-steps", () => Tap(JoyButton.DpadLeft), wait: 0.8, tab: "Settings");
+        Step("settings-still-on-row", () =>
+        {
+            // Left and right only change the value, also when the change rebuilds the page (theme).
+            if (GetViewport().GuiGetFocusOwner() is not Stepper)
+            {
+                throw new InvalidOperationException("left on an option row moved focus away from the row");
+            }
+        }, wait: 0.4, tab: "Settings");
         Step("bind-pad", () => App.Push(new BindPage("Save a clip", keys: false, _ => { })), wait: 1.2, top: typeof(BindPage));
         Step("bind-pad-held", () =>
         {

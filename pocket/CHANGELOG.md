@@ -4,6 +4,10 @@ What's new in Savefile Pocket, newest first. The app shows the same list under S
 
 ## 0.1.0
 
+- The save sound is much quieter by default and has its own volume setting (Settings › Buttons › How loud).
+- Left and right on an option row only change the value: changing the theme or language no longer throws focus back to the list of sections.
+- The focus frame on a clip at the edge of the grid is no longer cut off.
+- Mochi's speech no longer stops at every full stop and comma; the pauses are a short breath now.
 - Screenshots no longer fail in Game Mode on devices where a second screen capture never answers: the picture is then taken from the newest frame of the clip buffer.
 - Back buttons and paddles can be a clip or screenshot bind on their own or in a combo. They are read straight from the controller, below Steam, so they work even when they are set to nothing in Steam's controller settings. Covers the Steam Deck, handhelds that SteamOS presents to Steam as one (ROG Ally M1 and M2, Legion Go and others), Steam Controllers, DualSense Edge, Xbox Elite, and 8BitDo Pro 2, Pro 3, Ultimate 2, 2C and Ultimate 3-mode in Bluetooth or D-input mode. Any other extra button a controller reports can be used too. Set one under Settings › Clipping.
 - F13 to F24, Print Screen, Scroll Lock and Pause work as a keyboard bind on their own.

@@ -128,15 +128,17 @@ public partial class Stepper : Button
 
     public override void _GuiInput(InputEvent e)
     {
+        // Accept first: a change can rebuild the page (theme, language), and an event accepted by a
+        // row that has already left the tree isn't accepted at all, so focus would wander off sideways.
         if (e.IsActionPressed("ui_left", allowEcho: true))
         {
-            Step(-1);
             AcceptEvent();
+            Step(-1);
         }
         else if (e.IsActionPressed("ui_right", allowEcho: true))
         {
-            Step(1);
             AcceptEvent();
+            Step(1);
         }
     }
 

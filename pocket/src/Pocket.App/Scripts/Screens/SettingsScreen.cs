@@ -59,6 +59,7 @@ public partial class SettingsScreen : Screen
             };
             side.AddChild(b);
             _tabs.Add(b);
+            b.FocusEntered += () => _focusRow = -1;
         }
         if (S.Mochi)
         {
@@ -205,8 +206,27 @@ public partial class SettingsScreen : Screen
     private T Row<T>(T row) where T : Control
     {
         _body!.AddChild(row);
+        var index = _rows.Count;
         _rows.Add(row);
+        row.FocusEntered += () => _focusRow = index;
         return row;
+    }
+
+    // Which row has focus, kept by hand: a change of theme or language rebuilds the whole app, and by the
+    // time this page is rebuilt the row that was focused is already gone.
+    private int _focusRow = -1;
+
+    protected override string? FocusKey() => _focusRow >= 0 ? "row:" + _focusRow : null;
+
+    protected override bool RestoreFocusKey(string key)
+    {
+        var index = int.Parse(key[4..]);
+        if (_rows.Count == 0)
+        {
+            return false;
+        }
+        _rows[Math.Clamp(index, 0, _rows.Count - 1)].GrabFocus();
+        return true;
     }
 
     private void Switch(string caption, bool value, Func<PocketSettings, bool, PocketSettings> change, string help = "", Action? after = null) =>
@@ -356,11 +376,13 @@ public partial class SettingsScreen : Screen
         {
             Link("Keyboard shortcuts need one step", "Game Mode hides the keyboard from apps until you allow it once.", () => App.Push(new SetupPage()), status: Loc.T("Needed"), color: UiTheme.Warn);
         }
-        Note("Back buttons (L4, R4, L5, R5): in Steam, open the game's controller settings and set a back button to a keyboard shortcut, for example Ctrl + Shift + F9. Then set the same shortcut here.");
+        Note("Back buttons and paddles (L4, R4, M1, M2 and the like) can be picked right here, on their own or in a combo. They work even when they are set to nothing in Steam.");
         Sub("When a clip is saved");
         Switch("Play a sound", S.SaveSound, (s, v) => s with { SaveSound = v }, "A short jingle so you know it worked, without leaving the game.");
         Pick("Which sound", [("crystal", "Crystal"), ("powerup", "Power-up"), ("checkpoint", "Checkpoint"), ("fanfare", "Fanfare"), ("quest", "Quest"), ("loot", "Loot"), ("coins", "Coins")],
-            S.SaveSoundStyle, (s, v) => s with { SaveSoundStyle = v }, "Press A to hear the next one.", () => SaveSound.Play(S.SaveSoundStyle));
+            S.SaveSoundStyle, (s, v) => s with { SaveSoundStyle = v }, "Press A to hear the next one.", () => SaveSound.Play(S.SaveSoundStyle, S.SaveSoundVolume));
+        Pick("How loud", [("12", "Quiet"), ("30", "Medium"), ("60", "Loud"), ("100", "Full")], Nearest(S.SaveSoundVolume, 12, 30, 60, 100), (s, v) => s with { SaveSoundVolume = int.Parse(v) },
+            "On top of the system volume. Applies to the screenshot sound too.", () => SaveSound.Play(S.SaveSoundStyle, S.SaveSoundVolume));
     }
 
     private void Sound()

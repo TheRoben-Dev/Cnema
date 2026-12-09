@@ -357,7 +357,11 @@ public partial class Main : Control
         {
             screen.Rebuild();
         }
-        _stack[^1].Restore();
+        // Each rebuild keeps focus where it was (the row whose value just changed); only step in when nothing has it.
+        if (GetViewport().GuiGetFocusOwner() is not { } kept || !_stack[^1].IsAncestorOf(kept))
+        {
+            _stack[^1].Restore();
+        }
     }
 
     public void ApplyFeedback(int volume, bool haptics)

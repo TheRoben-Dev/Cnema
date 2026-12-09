@@ -31,6 +31,11 @@ public sealed record PocketSettings
     /// <summary>The little jingle when a clip or screenshot is saved (it isn't recorded into the next clip's start: it plays after the save).</summary>
     public bool SaveSound { get; set; } = true;
     public string SaveSoundStyle { get; set; } = "crystal";
+    /// <summary>How loud the save sound is, 0 to 100, on top of the system volume.</summary>
+    public int SaveSoundVolume { get; set; } = 30;
+
+    /// <summary>The setting as a gain: the steps should sound evenly spaced, so it isn't a straight line.</summary>
+    public static double SoundGain(int volume) => Math.Pow(Math.Clamp(volume, 0, 100) / 100.0, 1.6);
     /// <summary>Only record while a game has the screen in Game Mode (saves a little battery on the home screen).</summary>
     public bool OnlyInGames { get; set; }
 

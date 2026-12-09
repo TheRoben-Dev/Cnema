@@ -158,7 +158,8 @@ public partial class FocusHighlight : Control
             rect = rect.Grow(-4 * (float)Math.Sin(_press * Math.PI));
         }
 
-        var clip = ClipRect(c) ?? GetViewportRect();
+        // A little room around the scroller: a card at its edge has its ring (and its focus growth) just outside it.
+        var clip = ClipRect(c)?.Grow(8) ?? GetViewportRect();
         // During a glide the ring may pass outside the target's scroller; let it, then clip once it lands.
         if (_t < 1)
         {

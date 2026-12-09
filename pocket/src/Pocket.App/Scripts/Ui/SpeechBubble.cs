@@ -237,9 +237,10 @@ public partial class SpeechBubble : Control
                     var ch = _glyphs[now - 1].Text[0];
                     _pause = ch switch
                     {
-                        '.' or '!' or '?' => 0.26,
-                        ',' or ':' or ';' => 0.13,
-                        '…' => 0.3,
+                        // A breath, not a stop: longer pauses read as the bubble freezing.
+                        '.' or '!' or '?' => 0.09,
+                        ',' or ':' or ';' => 0.04,
+                        '…' => 0.12,
                         _ => 0,
                     };
                     if (char.IsLetterOrDigit(ch) && now - _lastVoiced >= 3)
