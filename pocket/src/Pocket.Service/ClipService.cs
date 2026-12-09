@@ -581,10 +581,64 @@ public sealed class ClipService : IDisposable
     }
 
     private bool _shotsFromBuffer;
+    private bool _noGamescopeShots;
+
+    /// <summary>
+    /// A screenshot from gamescope itself (Game Mode): the picture it composites, at full size and without
+    /// video compression. gamescope writes a PNG a moment after being asked; it is then saved as a JPEG.
+    /// </summary>
+    private async Task<bool> ShotFromGamescopeAsync(string? screen, string output)
+    {
+        const string prefix = "wayland gamescope-";
+        if (_noGamescopeShots || screen == null || !screen.StartsWith(prefix, StringComparison.Ordinal)
+            || MediaTools.Find("gamescopectl") is not { } ctl || MediaTools.Ffmpeg is not { } ffmpeg)
+        {
+            return false;
+        }
+        Environment.SetEnvironmentVariable("GAMESCOPE_WAYLAND_DISPLAY", screen["wayland ".Length..]);
+        Directory.CreateDirectory(_paths.Runtime);
+        var png = Path.Combine(_paths.Runtime, $"shot-{Guid.NewGuid():N}.png");
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            var asked = await MediaTools.RunAsync(ctl, ["screenshot", png], cts.Token);
+            if (asked.ExitCode != 0)
+            {
+                return false;
+            }
+            // Written on gamescope's next frame: wait until the file is there and has stopped growing.
+            long last = -1;
+            var ready = false;
+            for (var i = 0; i < 30 && !ready; i++)
+            {
+                await Task.Delay(100, cts.Token);
+                var size = File.Exists(png) ? new FileInfo(png).Length : 0;
+                ready = size > 0 && size == last;
+                last = size;
+            }
+            if (!ready)
+            {
+                _noGamescopeShots = true;
+                AppLog.Info("gamescope didn't write a screenshot; not asking it again");
+                return false;
+            }
+            var r = await MediaTools.RunAsync(ffmpeg,
+                ["-hide_banner", "-loglevel", "error", "-y", "-i", png, "-frames:v", "1", "-update", "1", "-pix_fmt", "yuvj444p", "-q:v", "1", "-f", "image2", output], cts.Token);
+            return r.ExitCode == 0 && File.Exists(output) && new FileInfo(output).Length > 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            TryDelete(png);
+        }
+    }
 
     public async Task<string?> ScreenshotAsync()
     {
-        Recorder.PointAtScreen();
+        var screen = Recorder.PointAtScreen();
         var info = _info ?? await Recorder.FindAsync(_paths);
         if (info is not { Granted: true })
         {
@@ -598,9 +652,15 @@ public sealed class ClipService : IDisposable
             Directory.CreateDirectory(dir);
             var output = ClipLibrary.FreePath(dir, $"{(game == ClipLibrary.Other ? "Screenshot" : game)} {DateTime.Now:yyyy-MM-dd HH-mm-ss}", ".jpg");
             var tmp = Path.Combine(dir, "." + Path.GetFileName(output));
-            var ok = false;
             var why = "";
-            if (!_shotsFromBuffer)
+            var from = "gamescope";
+            var ok = await ShotFromGamescopeAsync(screen, tmp);
+            if (!ok)
+            {
+                TryDelete(tmp);
+                from = "the recorder";
+            }
+            if (!ok && !_shotsFromBuffer)
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 var args = Recorder.ScreenshotArguments(tmp);
@@ -622,6 +682,7 @@ public sealed class ClipService : IDisposable
             if (!ok)
             {
                 TryDelete(tmp);
+                from = "the clip buffer";
                 ok = await ShotFromBufferAsync(tmp);
                 if (ok && !_shotsFromBuffer)
                 {
@@ -639,7 +700,7 @@ public sealed class ClipService : IDisposable
             }
             File.Move(tmp, output);
             LastFile = output;
-            AppLog.Info($"screenshot saved: {output}");
+            AppLog.Info($"screenshot saved: {output} (from {from})");
             Sound(true, shot: true);
             return output;
         }

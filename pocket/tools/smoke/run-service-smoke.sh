@@ -13,7 +13,7 @@ export HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run"
 export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache"
 unset XDG_VIDEOS_DIR XDG_PICTURES_DIR
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
-export FAKE_GSR_FAIL_K=hevc SAVEFILE_POCKET_RECORDER="$ROOT/tools/smoke/fake-recorder/gpu-screen-recorder" SAVEFILE_POCKET_RECORDER_GRANTED=1
+export PATH="$ROOT/tools/smoke/fake-recorder:$PATH" FAKE_GSR_FAIL_K=hevc SAVEFILE_POCKET_RECORDER="$ROOT/tools/smoke/fake-recorder/gpu-screen-recorder" SAVEFILE_POCKET_RECORDER_GRANTED=1
 [ -n "$TOOLS" ] && export SAVEFILE_POCKET_TOOLS="$TOOLS"
 mkdir -p "$XDG_CONFIG_HOME/savefile-pocket"
 printf '{"ClipSeconds":15,"SaveSound":false}\n' > "$XDG_CONFIG_HOME/savefile-pocket/settings.json"
@@ -67,6 +67,13 @@ echo "screenshot from the buffer: $shot2"
 test -s "$shot2" && [ "$shot2" != "$shot" ] || { echo "::error::no screenshot came out of the clip buffer"; cat "$XDG_DATA_HOME"/savefile-pocket/logs/service.log; exit 1; }
 grep -q "screenshots come from the clip buffer" "$XDG_DATA_HOME"/savefile-pocket/logs/service.log || { echo "::error::the buffer fallback wasn't used"; exit 1; }
 rm -f "$XDG_RUNTIME_DIR/fake-gsr-shot-hang"
+# Game Mode: gamescope itself is asked for the picture first.
+touch "$XDG_RUNTIME_DIR/fake-gamescopectl-ok"
+sleep 1
+shot3=$("$CLI" screenshot)
+echo "screenshot from gamescope: $shot3"
+test -s "$shot3" && grep -q "(from gamescope)" "$XDG_DATA_HOME"/savefile-pocket/logs/service.log || { echo "::error::no screenshot came from gamescope"; tail -20 "$XDG_DATA_HOME"/savefile-pocket/logs/service.log; exit 1; }
+rm -f "$XDG_RUNTIME_DIR/fake-gamescopectl-ok"
 "$CLI" status --json | grep -q '"ClipsSaved": *1,' || { echo "::error::the service didn't count the clip"; "$CLI" status --json; exit 1; }
 # Settings changed while it runs: the recorder restarts with them.
 printf '{"ClipSeconds":30,"Fps":30,"Quality":"low","SaveSound":false}\n' > "$XDG_CONFIG_HOME/savefile-pocket/settings.json"

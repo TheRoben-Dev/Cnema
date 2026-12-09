@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""A stand-in for gamescopectl, for testing the Game Mode screenshot path where there is no gamescope.
+Only "screenshot <path>" does anything, and only while the file fake-gamescopectl-ok exists in
+XDG_RUNTIME_DIR (so one test run can cover the other screenshot paths too). Like the real one, it
+returns at once and the picture appears a moment later."""
+import os, subprocess, sys
+ok = os.path.exists(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/nonexistent"), "fake-gamescopectl-ok"))
+if len(sys.argv) < 3 or sys.argv[1] != "screenshot" or not ok:
+    print("Failed to open GAMESCOPE_WAYLAND_DISPLAY.", file=sys.stderr); sys.exit(1)
+subprocess.Popen(["sh", "-c", 'sleep 0.3; ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=1280x800:rate=1 -frames:v 1 "$0"', sys.argv[2]])

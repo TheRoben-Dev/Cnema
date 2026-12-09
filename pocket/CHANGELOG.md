@@ -4,6 +4,7 @@ What's new in Savefile Pocket, newest first. The app shows the same list under S
 
 ## 0.1.0
 
+- Screenshots in Game Mode are now taken by gamescope itself: full size and without video compression. The recorder's own screenshot and the clip buffer remain as fallbacks.
 - The save sound is much quieter by default and has its own volume setting (Settings › Buttons › How loud).
 - Left and right on an option row only change the value: changing the theme or language no longer throws focus back to the list of sections.
 - The focus frame on a clip at the edge of the grid is no longer cut off.
