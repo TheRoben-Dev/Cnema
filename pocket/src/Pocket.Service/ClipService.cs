@@ -58,7 +58,10 @@ public sealed class ClipService : IDisposable
     private bool _safe;
     private string _safeNote = "";
     /// <summary>What the recorder is started with.</summary>
-    private PocketSettings Rec => _safe ? Recorder.Safe(Cfg) : Cfg;
+    private PocketSettings Rec => _safe ? Recorder.Safe(Cfg) : _lighter ? Recorder.Lighter(Cfg) : Cfg;
+    /// <summary>On battery, with the battery setting on.</summary>
+    private bool _lighter;
+    private bool _batterySeen;
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -77,7 +80,7 @@ public sealed class ClipService : IDisposable
         try
         {
             var want = Cfg.Clipping && (!Cfg.OnlyInGames || _gameInFront);
-            var signature = want ? Recorder.Signature(Cfg) : "";
+            var signature = want ? Recorder.Signature(Cfg) + "|" + _lighter : "";
             if (signature == _signature && (State is "recording" or "starting" || !want))
             {
                 return;
@@ -136,6 +139,16 @@ public sealed class ClipService : IDisposable
         {
             changed = true;
         }
+        // Battery or mains, with the choice to record lighter on battery. Two looks in a row must agree,
+        // so a cable being wiggled doesn't restart the recorder (which empties its buffer) again and again.
+        var battery = Cfg.BatterySaver && Power.OnBattery();
+        if (battery != _lighter && battery == _batterySeen)
+        {
+            _lighter = battery;
+            AppLog.Info(battery ? "on battery: recording lighter" : "on mains: recording at the chosen quality");
+            changed = true;
+        }
+        _batterySeen = battery;
         if (Stalled())
         {
             _stallRestarts++;
@@ -523,7 +536,14 @@ public sealed class ClipService : IDisposable
     // ---------------------------------------------------------------- saving
 
     /// <summary>The game in front, as a folder name ("Other" when it isn't known).</summary>
-    private string GameNow() => ClipLibrary.SafeName(GameNames.Current(_paths.Home) ?? ClipLibrary.Other);
+    private uint _gameApp;
+
+    private string GameNow()
+    {
+        var app = GameNames.CurrentApp(_paths.Home);
+        _gameApp = app?.Id ?? 0;
+        return ClipLibrary.SafeName(app?.Name ?? ClipLibrary.Other);
+    }
 
     public async Task<string?> SaveClipAsync()
     {
@@ -551,6 +571,7 @@ public sealed class ClipService : IDisposable
             var game = GameNow();
             var dir = Path.Combine(_settings.ClipsDir, game);
             Directory.CreateDirectory(dir);
+            GameArt.Remember(dir, _gameApp);
             var output = ClipLibrary.FreePath(dir, $"{(game == ClipLibrary.Other ? "Clip" : game)} {DateTime.Now:yyyy-MM-dd HH-mm-ss}", ".mp4");
             Move(replay, output);
             LastFile = output;
@@ -696,6 +717,7 @@ public sealed class ClipService : IDisposable
             var game = GameNow();
             var dir = Path.Combine(_settings.ShotsDir, game);
             Directory.CreateDirectory(dir);
+            GameArt.Remember(dir, _gameApp);
             var output = ClipLibrary.FreePath(dir, $"{(game == ClipLibrary.Other ? "Screenshot" : game)} {DateTime.Now:yyyy-MM-dd HH-mm-ss}", ".jpg");
             var tmp = Path.Combine(dir, "." + Path.GetFileName(output));
             var why = "";
@@ -780,6 +802,10 @@ public sealed class ClipService : IDisposable
     /// </summary>
     private void Sound(bool ok, bool shot = false)
     {
+        if (Cfg.SaveRumble)
+        {
+            Rumble.Play(ok ? (shot ? 1 : 2) : 3);
+        }
         if (!Cfg.SaveSound)
         {
             return;

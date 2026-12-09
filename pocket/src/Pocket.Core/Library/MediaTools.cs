@@ -280,6 +280,94 @@ public static class MediaTools
         }
     }
 
+    /// <summary>
+    /// How to fit a clip into a size limit (Discord's 10 MB, or 50 with Nitro): what is left for the picture
+    /// after the sound, and a picture size and frame rate that still look decent at that bitrate.
+    /// Null when the clip is too long to be worth watching at that size.
+    /// </summary>
+    public static (int VideoKbps, int AudioKbps, int Height, int Fps)? ShrinkPlan(long limitBytes, double seconds, int sourceHeight)
+    {
+        if (seconds <= 0 || limitBytes <= 0)
+        {
+            return null;
+        }
+        // A few percent stay free for the container and for the encoder missing its target.
+        var total = limitBytes * 8 / 1000.0 / seconds * 0.93;
+        var audio = total >= 1500 ? 128 : total >= 600 ? 96 : 64;
+        var video = (int)(total - audio);
+        if (video < 180)
+        {
+            return null;
+        }
+        var height = video >= 4500 ? 1080 : video >= 1800 ? 720 : video >= 800 ? 540 : 360;
+        if (sourceHeight > 0)
+        {
+            height = Math.Min(height, sourceHeight);
+        }
+        return (video, audio, height / 2 * 2, video >= 2500 ? 60 : 30);
+    }
+
+    /// <summary>
+    /// A copy of a clip that fits under <paramref name="limitBytes"/>, for sharing where files are capped.
+    /// A clip that already fits is copied as it is. Runs only when asked for, from the gallery.
+    /// </summary>
+    public static async Task ShrinkAsync(string file, string output, long limitBytes, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        if (new FileInfo(file).Length <= limitBytes)
+        {
+            File.Copy(file, output, overwrite: true);
+            return;
+        }
+        if (Ffmpeg == null)
+        {
+            throw new InvalidOperationException("ffmpeg, which makes the smaller copy, wasn't found next to the app.");
+        }
+        var probe = await ProbeAsync(file, ct) ?? throw new InvalidOperationException("The clip couldn't be read.");
+        var plan = ShrinkPlan(limitBytes, probe.Seconds, probe.Height)
+            ?? throw new InvalidOperationException("This clip is too long to fit. Trim it first.");
+        var tmp = Path.Combine(Path.GetDirectoryName(output)!, "." + Path.GetFileNameWithoutExtension(output) + ".part.mp4");
+        try
+        {
+            var video = plan.VideoKbps;
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                var done = attempt;
+                void OnLine(string line)
+                {
+                    var m = Regex.Match(line, @"time=(\d+):(\d+):(\d+(?:\.\d+)?)");
+                    if (m.Success)
+                    {
+                        var t = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) * 3600 + int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) * 60
+                            + double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
+                        progress?.Report(Math.Clamp(t / probe.Seconds, 0, 1));
+                    }
+                }
+                var fps = probe.Fps > 0 ? Math.Min(plan.Fps, Math.Round(probe.Fps)) : plan.Fps;
+                var r = await RunAsync(Ffmpeg,
+                    ["-hide_banner", "-y", "-stats", "-i", file, "-map", "0:v:0", "-map", "0:a:0?",
+                     "-vf", $"scale=-2:{plan.Height}:flags=bicubic,fps={S(fps)}", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                     "-b:v", video + "k", "-maxrate", (int)(video * 1.25) + "k", "-bufsize", video * 2 + "k",
+                     "-c:a", "aac", "-b:a", plan.AudioKbps + "k", "-ac", "2", "-movflags", "+faststart", "-f", "mp4", tmp], ct, OnLine, lowPriority: true);
+                if (r.ExitCode != 0 || !File.Exists(tmp) || new FileInfo(tmp).Length == 0)
+                {
+                    throw new InvalidOperationException("The smaller copy couldn't be made: " + LastLine(r.StdErr));
+                }
+                if (new FileInfo(tmp).Length <= limitBytes)
+                {
+                    File.Move(tmp, output, overwrite: true);
+                    return;
+                }
+                // Over by a little (busy pictures overshoot): once more with less.
+                video = (int)(video * 0.88 * limitBytes / new FileInfo(tmp).Length);
+            }
+            throw new InvalidOperationException("The copy stayed over the limit. Trim the clip first.");
+        }
+        finally
+        {
+            TryDelete(tmp);
+        }
+    }
+
     public static string LastLine(string text) =>
         text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault(l => !l.StartsWith("frame=", StringComparison.Ordinal)) ?? "";
 

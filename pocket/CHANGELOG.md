@@ -4,6 +4,12 @@ What's new in Savefile Pocket, newest first. The app shows the same list under S
 
 ## 0.1.0
 
+- A short rumble on the controller when a clip or screenshot is saved (Settings › Buttons).
+- Select several clips or screenshots at once (a clip's menu › Select several) to favourite, send or delete them together.
+- "Make a copy under 10 MB" in a clip's menu, for Discord. With "I have Discord Nitro" on (Settings › Storage) the copy may be 50 MB.
+- Storage limits (Settings › Storage › Keep it tidy): a size limit and an age limit for clips. The oldest go to the bin when the gallery opens; favourites always stay.
+- "Lighter on battery" (Settings › Clipping): 30 frames a second and one step lower quality while the device runs on its battery.
+- The game filter shows each game's cover, taken from the pictures Steam already keeps on the device.
 - A recorder that is still running but has stopped recording (as can happen after the device sleeps) is noticed within about twenty seconds and restarted, instead of clips silently not saving.
 - Screenshots in Game Mode are now taken by gamescope itself: full size and without video compression. The recorder's own screenshot and the clip buffer remain as fallbacks.
 - The save sound is much quieter by default and has its own volume setting (Settings › Buttons › How loud).

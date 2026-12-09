@@ -52,6 +52,27 @@ public partial class SmokeTest : Node
         Step("clips-filter-closed", () => Tap(JoyButton.B), wait: 0.8, top: typeof(GalleryScreen));
         Step("clips-menu", () => Tap(JoyButton.Y), wait: 1.0, top: typeof(ChoicePage));
         Step("clips-menu-closed", () => Tap(JoyButton.B), wait: 0.8, top: typeof(GalleryScreen));
+        // Picking several: start on the focused card, add its neighbour, open the actions, back out twice.
+        Step("clips-select", () =>
+        {
+            var gallery = (GalleryScreen)App.TopOrNull!;
+            gallery.StartSelecting(((ClipCard)GetViewport().GuiGetFocusOwner()).Item);
+        }, wait: 1.0, tab: "Clips", top: typeof(GalleryScreen));
+        Step("clips-select-more", () => { Tap(JoyButton.DpadLeft); Tap(JoyButton.A); }, wait: 1.0, top: typeof(GalleryScreen));
+        Step("clips-select-actions", () => Tap(JoyButton.Y), wait: 1.0, top: typeof(ChoicePage));
+        Step("clips-select-back", () => Tap(JoyButton.B), wait: 0.8, top: typeof(GalleryScreen));
+        Step("clips-select-stopped", () =>
+        {
+            Tap(JoyButton.B);
+            Input.FlushBufferedEvents();
+        }, wait: 0.8, tab: "Clips", top: typeof(GalleryScreen));
+        Step("clips-select-off", () =>
+        {
+            if (ClipArt.Selecting != null)
+            {
+                throw new InvalidOperationException("B didn't stop the selection");
+            }
+        }, wait: 0.3, top: typeof(GalleryScreen));
         Step("clips-mochi", () => Tap(JoyButton.DpadUp, 3), wait: 1.0, tab: "Clips");
         Step("clips-mochi-talk", () => Tap(JoyButton.A), wait: 2.2, tab: "Clips");
         Step("clips-back-down", () => Tap(JoyButton.DpadDown), wait: 0.8, tab: "Clips");

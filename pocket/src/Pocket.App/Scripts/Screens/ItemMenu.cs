@@ -29,6 +29,14 @@ public static class ItemMenu
         {
             options.Add(("Send to a device", () => App.Push(new SendPage([item]))));
         }
+        if (item.Kind == ClipKind.Clip)
+        {
+            options.Add((App.Settings.Current.DiscordNitro ? "Make a copy under 50 MB" : "Make a copy under 10 MB", () => Shrink(item, gallery)));
+        }
+        if (gallery != null && closeViewer == null)
+        {
+            options.Add(("Select several", () => gallery.StartSelecting(item)));
+        }
         options.Add(("Details", () => App.Push(new InfoPage(item))));
         options.Add(("Delete", () =>
         {
@@ -53,9 +61,67 @@ public static class ItemMenu
         App.Push(new TrimScreen(item, gallery));
     }
 
+    /// <summary>A copy small enough for Discord (10 MB, or 50 with Nitro), next to the original.</summary>
+    public static void Shrink(ClipItem item, GalleryScreen? gallery)
+    {
+        var limit = (App.Settings.Current.DiscordNitro ? 50 : 10) * 1_000_000L;
+        var dir = Path.GetDirectoryName(item.Path)!;
+        var output = ClipLibrary.FreePath(dir, Path.GetFileNameWithoutExtension(item.Path) + " " + Loc.T("small"), ".mp4");
+        App.Busy(Loc.T("Making a smaller copy"), async (progress, ct) =>
+        {
+            await MediaTools.ShrinkAsync(item.Path, output, limit, progress, ct);
+            return output;
+        }, saved =>
+        {
+            try
+            {
+                File.SetLastWriteTime(saved, item.Created);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+            App.Library.Adopt(saved, item, false);
+            App.Success(Loc.F("Saved a copy of {0}. It sits next to the original.", Fmt.Size(new FileInfo(saved).Length)));
+            if (gallery != null && GodotObject.IsInstanceValid(gallery) && gallery.IsInsideTree())
+            {
+                Callable.From(() =>
+                {
+                    if (GodotObject.IsInstanceValid(gallery) && gallery.IsInsideTree())
+                    {
+                        gallery.FocusPath(saved);
+                    }
+                }).CallDeferred();
+            }
+        });
+    }
+
     public static void Rename(ClipItem item) =>
         App.Push(new TextEntryPage("Name", item.Title.Length > 0 ? item.Title : "", title => App.Library.SetTitle(item, title),
             "A name of your own for this one. Leave it empty to show the game's name again. The file keeps its name."));
+
+    /// <summary>Several at once to the bin.</summary>
+    public static void Delete(IReadOnlyList<ClipItem> items, GalleryScreen? gallery)
+    {
+        var moved = 0;
+        foreach (var item in items)
+        {
+            if (App.Guard(() => App.Bin.Delete(item.Path)))
+            {
+                Thumbs.Instance.Forget(item.Path);
+                moved++;
+            }
+        }
+        if (moved == 0)
+        {
+            return;
+        }
+        App.Library.Scan();
+        var hours = App.Settings.Current.BinHours;
+        App.Toast(hours > 0
+            ? Loc.F("Moved {0} to the bin. They're deleted for good after {1} hours.", moved, hours)
+            : Loc.F("Moved {0} to the bin.", moved));
+        gallery?.MochiReact(MochiMood.Sad);
+    }
 
     /// <summary>To the bin, where it waits (24 hours by default) before it is deleted for good.</summary>
     public static void Delete(ClipItem item, GalleryScreen? gallery)

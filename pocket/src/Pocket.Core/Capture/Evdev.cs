@@ -5,6 +5,9 @@ namespace Pocket.Core;
 /// <summary>One input device under /dev/input, as /proc/bus/input/devices describes it.</summary>
 public sealed record InputDevice(string Name, string EventPath, bool IsPad, bool IsKeyboard)
 {
+    /// <summary>Has force feedback with a rumble effect (FF_RUMBLE, bit 0x50 of its FF bits).</summary>
+    public bool CanRumble { get; init; }
+
     /// <summary>
     /// Parses /proc/bus/input/devices. A gamepad has BTN_SOUTH (0x130) in its key bits; a keyboard
     /// has the letter keys. Steam's virtual pads and keyboards show up here like real ones, which
@@ -15,7 +18,7 @@ public sealed record InputDevice(string Name, string EventPath, bool IsPad, bool
         var list = new List<InputDevice>();
         foreach (var block in text.Split("\n\n", StringSplitOptions.RemoveEmptyEntries))
         {
-            string name = "", handlers = "", keys = "";
+            string name = "", handlers = "", keys = "", ff = "";
             foreach (var line in block.Split('\n'))
             {
                 if (line.StartsWith("N: Name=", StringComparison.Ordinal))
@@ -30,6 +33,10 @@ public sealed record InputDevice(string Name, string EventPath, bool IsPad, bool
                 {
                     keys = line[7..].Trim();
                 }
+                else if (line.StartsWith("B: FF=", StringComparison.Ordinal))
+                {
+                    ff = line[6..].Trim();
+                }
             }
             var ev = handlers.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(h => h.StartsWith("event", StringComparison.Ordinal));
             if (ev == null || keys.Length == 0)
@@ -40,7 +47,7 @@ public sealed record InputDevice(string Name, string EventPath, bool IsPad, bool
             var keyboard = !pad && HasBit(keys, 30) && HasBit(keys, 16) && HasBit(keys, 57);  // A, Q and Space
             if (pad || keyboard)
             {
-                list.Add(new InputDevice(name, "/dev/input/" + ev, pad, keyboard));
+                list.Add(new InputDevice(name, "/dev/input/" + ev, pad, keyboard) { CanRumble = ff.Length > 0 && HasBit(ff, 0x50) });
             }
         }
         return list;

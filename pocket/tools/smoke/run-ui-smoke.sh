@@ -49,6 +49,16 @@ clip "Hollow Knight"   "Hollow Knight 2026-12-04 17-01-09"   11 "mandelbrot=size
 shot "Hades II"        "Hades II 2026-12-07 19-05-12"        "mandelbrot=size=1280x800:start_scale=0.4"
 shot "Balatro"         "Balatro 2026-12-05 23-44-00"         "smptehdbars=size=1280x800"
 shot "Stardew Valley"  "Stardew Valley 2026-12-08 09-20-41"  "testsrc2=size=1280x800"
+# Covers as Steam keeps them: one game by its remembered app id, one found by its name.
+cover() {  # <app id> <picture source>
+  mkdir -p "$HOME/.local/share/Steam/appcache/librarycache/$1/0a1b2c"
+  "$FFMPEG" -v error -f lavfi -i "$2" -frames:v 1 "$HOME/.local/share/Steam/appcache/librarycache/$1/0a1b2c/library_600x900.jpg"
+}
+cover 367520 "gradients=size=600x900"
+echo 367520 > "$HOME/Videos/Savefile/Hollow Knight/.steam-app"
+cover 413150 "mandelbrot=size=600x900"
+mkdir -p "$HOME/.local/share/Steam/steamapps"
+printf '"AppState"\n{\n\t"appid"\t"413150"\n\t"name"\t"Stardew Valley"\n}\n' > "$HOME/.local/share/Steam/steamapps/appmanifest_413150.acf"
 shot "Hollow Knight"   "Hollow Knight 2026-12-03 16-50-02"   "gradients=size=1920x1080"
 shot "Hollow Knight"   "Hollow Knight 2026-12-04 17-08-30"   "rgbtestsrc=size=1280x800"
 

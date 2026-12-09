@@ -36,6 +36,10 @@ public sealed record PocketSettings
 
     /// <summary>The setting as a gain: the steps should sound evenly spaced, so it isn't a straight line.</summary>
     public static double SoundGain(int volume) => Math.Pow(Math.Clamp(volume, 0, 100) / 100.0, 1.6);
+    /// <summary>A short rumble on the controller when a clip or screenshot is saved.</summary>
+    public bool SaveRumble { get; set; } = true;
+    /// <summary>On battery, record at 30 frames a second and one step lower quality, to draw less power.</summary>
+    public bool BatterySaver { get; set; }
     /// <summary>Only record while a game has the screen in Game Mode (saves a little battery on the home screen).</summary>
     public bool OnlyInGames { get; set; }
 
@@ -56,6 +60,13 @@ public sealed record PocketSettings
     public string ExportDir { get; set; } = "";
     /// <summary>Copy new clips to <see cref="ExportDir"/> whenever the gallery opens.</summary>
     public bool ExportOnOpen { get; set; }
+
+    /// <summary>All clips together may take this many gigabytes; the oldest go to the bin first. 0 = no limit.</summary>
+    public int StorageLimitGb { get; set; }
+    /// <summary>Clips older than this many days go to the bin. 0 = keep for ever. Favourites always stay.</summary>
+    public int StorageMaxDays { get; set; }
+    /// <summary>Discord-size copies may be 50 MB instead of 10.</summary>
+    public bool DiscordNitro { get; set; }
 
     // ---- backup to your own server (SFTP), only while the gallery is open ----
     public bool Backup { get; set; }

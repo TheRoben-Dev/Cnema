@@ -192,4 +192,24 @@ public class BindsTests
         Assert.False(ally.NeedsSteam);
         Assert.True(HidrawDevice.Parse("hidraw3", "HID_ID=0003:000028DE:00001205\n")!.NeedsSteam);
     }
+
+    [Fact]
+    public void RumbleStructsAreLaidOutAsTheKernelExpects()
+    {
+        var e = Rumble.Effect(110, 0x5000, 0x9000);
+        Assert.Equal(48, e.Length);
+        Assert.Equal(0x50, BitConverter.ToUInt16(e, 0));
+        Assert.Equal(-1, BitConverter.ToInt16(e, 2));
+        Assert.Equal(110, BitConverter.ToUInt16(e, 10));
+        Assert.Equal(0x5000, BitConverter.ToUInt16(e, 16));
+        Assert.Equal(0x9000, BitConverter.ToUInt16(e, 18));
+        var ev = Rumble.PlayEvent(3, 1);
+        Assert.Equal(24, ev.Length);
+        Assert.Equal(0x15, BitConverter.ToUInt16(ev, 16));
+        Assert.Equal(3, BitConverter.ToInt16(ev, 18));
+        Assert.Equal(1, BitConverter.ToInt32(ev, 20));
+        var pads = InputDevice.Parse("N: Name=\"Pad\"\nH: Handlers=event5 js0\nB: KEY=7cdb000000000000 0 0 0 0\nB: FF=107030000 0\n\nN: Name=\"Quiet\"\nH: Handlers=event6\nB: KEY=7cdb000000000000 0 0 0 0\n");
+        Assert.True(pads[0].CanRumble);
+        Assert.False(pads[1].CanRumble);
+    }
 }

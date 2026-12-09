@@ -301,6 +301,8 @@ public partial class SettingsScreen : Screen
         Pick("Video format", [("h264", "H.264"), ("hevc", "HEVC"), ("av1", "AV1")], S.Codec, (s, v) => s with { Codec = v },
             "H.264 plays everywhere. HEVC and AV1 make smaller files, if this device's chip can encode them.");
         Switch("Only while a game is running", S.OnlyInGames, (s, v) => s with { OnlyInGames = v }, "Pauses the recorder on the Steam menus, which saves a little battery.");
+        Switch("Lighter on battery", S.BatterySaver, (s, v) => s with { BatterySaver = v },
+            "On battery, clips are recorded at 30 frames a second and one step lower quality. Plugging in or unplugging restarts the recorder, which empties what it had ready.");
         var screen = Recorder.ScreenSize();
         var mb = Recorder.BufferMegabytes(S, screen);
         var kbps = Recorder.BitrateKbps(S.Quality, screen.Width, S.Height > 0 ? S.Height : screen.Height, S.Fps);
@@ -378,6 +380,7 @@ public partial class SettingsScreen : Screen
         }
         Note("Back buttons and paddles (L4, R4, M1, M2 and the like) can be picked right here, on their own or in a combo. They work even when they are set to nothing in Steam.");
         Sub("When a clip is saved");
+        Switch("Rumble", S.SaveRumble, (s, v) => s with { SaveRumble = v }, "A short rumble on the controller: two for a clip, one for a screenshot, three if it failed.");
         Switch("Play a sound", S.SaveSound, (s, v) => s with { SaveSound = v }, "A short jingle so you know it worked, without leaving the game.");
         Pick("Which sound", [("crystal", "Crystal"), ("powerup", "Power-up"), ("checkpoint", "Checkpoint"), ("fanfare", "Fanfare"), ("quest", "Quest"), ("loot", "Loot"), ("coins", "Coins")],
             S.SaveSoundStyle, (s, v) => s with { SaveSoundStyle = v }, "Press A to hear the next one.", () => SaveSound.Play(S.SaveSoundStyle, S.SaveSoundVolume));
@@ -449,6 +452,13 @@ public partial class SettingsScreen : Screen
         Link("Bin", "Deleted clips and screenshots wait here before they're gone.", () => App.Push(new BinScreen()), status: binCount > 0 ? binCount.ToString() : Loc.T("Empty"), color: UiTheme.Dim);
         Pick("Keep deleted items for", [("1", "1 hour"), ("24", "24 hours"), ("72", "3 days"), ("168", "7 days"), ("0", "Until I empty the bin")], S.BinHours.ToString(),
             (s, v) => s with { BinHours = int.Parse(v) });
+        Sub("Sharing");
+        Switch("I have Discord Nitro", S.DiscordNitro, (s, v) => s with { DiscordNitro = v }, "A clip's menu can make a small copy for Discord: under 10 MB, or under 50 MB with Nitro.");
+        Sub("Keep it tidy");
+        Pick("Clips may take up", [("0", "No limit"), ("5", "5 GB"), ("10", "10 GB"), ("20", "20 GB"), ("50", "50 GB"), ("100", "100 GB")], Nearest(S.StorageLimitGb, 0, 5, 10, 20, 50, 100),
+            (s, v) => s with { StorageLimitGb = int.Parse(v) }, "Past this, the oldest clips move to the bin when you open the gallery. Favourites always stay.");
+        Pick("Keep clips for", [("0", "For ever"), ("30", "30 days"), ("90", "90 days"), ("180", "6 months"), ("365", "1 year")], Nearest(S.StorageMaxDays, 0, 30, 90, 180, 365),
+            (s, v) => s with { StorageMaxDays = int.Parse(v) }, "Older clips move to the bin when you open the gallery. Favourites always stay.");
         Sub("Export");
         Note("Copies everything to a folder you choose, for example on an SD card or a shared drive, sorted by game. It only runs while this gallery is open, and waits while a game is on screen.");
         Link("Export folder", S.ExportDir.Length > 0 ? Fmt.Folder(S.ExportDir) : Loc.T("Not chosen yet"), () => App.Push(new FolderPage("Export to which folder?", S.ExportDir.Length > 0 ? S.ExportDir : App.Paths.Home, d =>

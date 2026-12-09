@@ -85,6 +85,8 @@ public partial class ClipCard : Button
 
     /// <summary>A small celebration when the clip becomes a favourite.</summary>
     public void StarBurst() => _art.Burst();
+
+    public void RedrawBadges() => _art.RedrawBadges();
 }
 
 /// <summary>The picture part of a card.</summary>
@@ -101,6 +103,14 @@ public partial class ClipArt : Control
     private float _fade;
     private float _burst;
     private int _want;
+
+    /// <summary>
+    /// While several items are being picked in the gallery: the paths picked so far. Every card then
+    /// shows a round mark, filled when it is one of them. Null the rest of the time.
+    /// </summary>
+    public static HashSet<string>? Selecting { get; set; }
+
+    public void RedrawBadges() => _badges.QueueRedraw();
 
     /// <summary>Rounded corners and "cover" fitting for any texture, in one small shader.</summary>
     private const string RoundedCode = """
@@ -285,7 +295,22 @@ public partial class ClipArt : Control
             _badges.DrawStyleBox(UiTheme.Pill(new Color(0, 0, 0, 0.66f), 0, 0), r);
             _badges.DrawString(font, r.Position + new Vector2(9, 17.5f), text, HorizontalAlignment.Left, -1, 14, Colors.White);
         }
-        if (_item.IsNew)
+        if (Selecting != null)
+        {
+            var c = new Vector2(26, 26);
+            var on = Selecting.Contains(_item.Path);
+            _badges.DrawCircle(c, 16, new Color(0, 0, 0, 0.55f), true, -1, true);
+            if (on)
+            {
+                _badges.DrawCircle(c, 13, UiTheme.Violet, true, -1, true);
+                _badges.DrawPolyline([c + new Vector2(-6, 0), c + new Vector2(-2, 5), c + new Vector2(6.5f, -5)], Colors.White, 3, true);
+            }
+            else
+            {
+                _badges.DrawArc(c, 12, 0, Mathf.Tau, 32, Colors.White with { A = 0.9f }, 2, true);
+            }
+        }
+        else if (_item.IsNew)
         {
             var text = Loc.T("NEW");
             var w = font.GetStringSize(text, HorizontalAlignment.Left, -1, 12).X;

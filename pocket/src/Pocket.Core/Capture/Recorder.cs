@@ -180,6 +180,13 @@ public static class Recorder
         Microphone = false, SeparateTracks = false, ClipSeconds = Math.Min(s.ClipSeconds, 120),
     };
 
+    /// <summary>On battery: half the frames and one step less bitrate, which is most of what the encoder costs.</summary>
+    public static PocketSettings Lighter(PocketSettings s) => s with
+    {
+        Fps = Math.Min(s.Fps, 30),
+        Quality = s.Quality switch { "ultra" => "high", "high" => "medium", _ => "low" },
+    };
+
     /// <summary>What a change to must restart the recorder.</summary>
     public static string Signature(PocketSettings s) =>
         string.Join('|', s.Clipping, s.ClipSeconds, s.Fps, s.Quality, s.Height, s.Codec, s.GameSound, s.Microphone, s.SeparateTracks);

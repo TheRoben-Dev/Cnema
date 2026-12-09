@@ -44,6 +44,11 @@ public partial class GalleryScreen : Screen
         get
         {
             var onCard = GetViewport()?.GuiGetFocusOwner() is ClipCard;
+            if (_selected != null)
+            {
+                yield return (Pad.Secondary, "Actions");
+                yield break;
+            }
             if (onCard)
             {
                 yield return (Pad.Tertiary, "Favourite");
@@ -56,7 +61,84 @@ public partial class GalleryScreen : Screen
         }
     }
 
-    public override string AcceptLabel => GetViewport()?.GuiGetFocusOwner() is ClipCard ? (Clips ? "Play" : "View") : "Talk";
+    public override string AcceptLabel => GetViewport()?.GuiGetFocusOwner() is ClipCard ? (_selected != null ? "Select" : Clips ? "Play" : "View") : "Talk";
+
+    // ---- picking several at once ----
+
+    /// <summary>The paths picked while "Select several" is on; null when it is off.</summary>
+    private HashSet<string>? _selected;
+
+    /// <summary>Starts picking several items, with this one picked. A picks more, Y acts on them, B stops.</summary>
+    public void StartSelecting(ClipItem first)
+    {
+        _selected = [first.Path];
+        ClipArt.Selecting = _selected;
+        _grid?.RedrawBadges();
+        App.UpdateChrome();
+        App.Toast("Pick the ones you want, then open Actions. Back stops.");
+    }
+
+    private void StopSelecting()
+    {
+        _selected = null;
+        ClipArt.Selecting = null;
+        _grid?.RedrawBadges();
+        App.UpdateChrome();
+    }
+
+    public override bool OnBack()
+    {
+        if (_selected != null)
+        {
+            StopSelecting();
+            return true;
+        }
+        return false;
+    }
+
+    private void SelectionMenu()
+    {
+        var picked = _items.Where(i => _selected!.Contains(i.Path)).ToList();
+        var options = new List<(string, Action)>();
+        if (picked.Count > 0)
+        {
+            options.Add(("Add to favourites", () =>
+            {
+                foreach (var i in picked)
+                {
+                    App.Library.SetFavourite(i, true);
+                }
+                Feedback.Play(Cue.Star);
+                StopSelecting();
+            }));
+            if (App.Settings.Current.LocalSend)
+            {
+                options.Add(("Send to a device", () =>
+                {
+                    StopSelecting();
+                    App.Push(new SendPage(picked));
+                }));
+            }
+            options.Add(("Delete", () =>
+            {
+                StopSelecting();
+                ItemMenu.Delete(picked, this);
+            }));
+        }
+        if (picked.Count < _items.Count)
+        {
+            options.Add(("Select everything shown", () =>
+            {
+                foreach (var i in _items)
+                {
+                    _selected!.Add(i.Path);
+                }
+                _grid?.RedrawBadges();
+            }));
+        }
+        options.Add(("Stop selecting", StopSelecting));
+        App.Push(new ChoicePage(Loc.F("{0} selected", picked.Count), options.ToArray()));
+    }
 
     private List<ClipItem> Load()
     {
@@ -383,6 +465,16 @@ public partial class GalleryScreen : Screen
 
     private void Open(ClipItem item)
     {
+        if (_selected != null)
+        {
+            if (!_selected.Remove(item.Path))
+            {
+                _selected.Add(item.Path);
+            }
+            Feedback.Play(Cue.Toggle);
+            _grid?.RedrawBadges();
+            return;
+        }
         StopPreview();
         var index = Math.Max(0, _items.ToList().FindIndex(i => i.Path == item.Path));
         if (Clips)
@@ -403,6 +495,14 @@ public partial class GalleryScreen : Screen
     public override void OnAction(string action)
     {
         var card = GetViewport().GuiGetFocusOwner() as ClipCard;
+        if (_selected != null)
+        {
+            if (action == Pad.Secondary)
+            {
+                SelectionMenu();
+            }
+            return;
+        }
         if (action == Pad.Menu)
         {
             OpenFilter();
@@ -447,6 +547,17 @@ public partial class GalleryScreen : Screen
         }
     }
 
+    private static readonly Dictionary<string, string?> Covers = new();
+
+    private static string? Cover(string gameDir)
+    {
+        if (!Covers.TryGetValue(gameDir, out var cover))
+        {
+            Covers[gameDir] = cover = GameArt.For(gameDir, Main.Instance.Paths.Home);
+        }
+        return cover;
+    }
+
     private void OpenFilter()
     {
         var all = (Clips ? App.Library.Clips : App.Library.Screenshots).ToList();
@@ -455,16 +566,23 @@ public partial class GalleryScreen : Screen
             return;
         }
         var options = new List<(string, Action)>();
-        void Show(string label, string value) => options.Add(((Filter == value ? "●  " : "○  ") + label, () =>
+        var pictures = new List<string?>();
+        void Show(string label, string value, string? picture = null)
         {
-            Filter = value;
-            Rebuild();
-        }));
+            pictures.Add(picture);
+            options.Add(((Filter == value ? "●  " : "○  ") + label, () =>
+            {
+                Filter = value;
+                Rebuild();
+            }));
+        }
         Show(Loc.T("Everything") + $"  ({all.Count})", "all");
         Show(Loc.T("Favourites") + $"  ({all.Count(i => i.Favourite)})", "favourites");
         foreach (var g in all.GroupBy(i => i.Game).OrderByDescending(g => g.Count()))
         {
-            Show($"{(g.Key == ClipLibrary.Other ? Loc.T("Other") : g.Key)}  ({g.Count()})", g.Key);
+            // The game's cover, from what Steam keeps on this device.
+            var cover = g.Key == ClipLibrary.Other ? null : Cover(Path.GetDirectoryName(g.First().Path)!);
+            Show($"{(g.Key == ClipLibrary.Other ? Loc.T("Other") : g.Key)}  ({g.Count()})", g.Key, cover);
         }
         var sort = App.Settings.Current.Sort;
         var orders = Clips
@@ -484,7 +602,10 @@ public partial class GalleryScreen : Screen
                 App.Library.MarkAllSeen();
             }));
         }
-        App.Push(new ChoicePage(Clips ? "Show which clips?" : "Show which screenshots?", options.ToArray()));
+        App.Push(new ChoicePage(Clips ? "Show which clips?" : "Show which screenshots?", options.ToArray())
+        {
+            Pictures = pictures.Any(p => p != null) ? pictures.ToArray() : null,
+        });
     }
 
     // ---- silent preview on the focused card ----
@@ -503,6 +624,11 @@ public partial class GalleryScreen : Screen
         }
         App.AwakeChanged -= OnAwake;
         StopPreview();
+        if (_selected != null)
+        {
+            _selected = null;
+            ClipArt.Selecting = null;
+        }
     }
 
     private void OnAwake(bool awake)

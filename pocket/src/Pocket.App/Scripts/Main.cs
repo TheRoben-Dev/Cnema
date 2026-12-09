@@ -228,6 +228,7 @@ public partial class Main : Control
         {
             CheckForAppUpdate(silent: true);
         }
+        Tidy();
         Transfers.OnOpen();
     }
 
@@ -361,6 +362,40 @@ public partial class Main : Control
         if (GetViewport().GuiGetFocusOwner() is not { } kept || !_stack[^1].IsAncestorOf(kept))
         {
             _stack[^1].Restore();
+        }
+    }
+
+    /// <summary>
+    /// The storage limits the user set (Settings, Storage): the oldest clips past them go to the bin,
+    /// never a favourite. Only runs here, in the gallery, so nothing disappears behind your back in a game.
+    /// </summary>
+    public void Tidy()
+    {
+        var s = Settings.Current;
+        if (s.StorageLimitGb <= 0 && s.StorageMaxDays <= 0)
+        {
+            return;
+        }
+        var picked = Cleanup.Pick(Library.All, s.StorageLimitGb * 1_000_000_000L, s.StorageMaxDays, DateTime.Now);
+        var moved = 0;
+        foreach (var item in picked)
+        {
+            try
+            {
+                Bin.Delete(item.Path);
+                Thumbs.Instance.Forget(item.Path);
+                moved++;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                AppLog.Warn($"tidy: {item.Path}: {e.Message}");
+            }
+        }
+        if (moved > 0)
+        {
+            AppLog.Info($"tidy: {moved} clip(s) moved to the bin (limits: {s.StorageLimitGb} GB, {s.StorageMaxDays} days)");
+            Library.Scan();
+            Toast(Loc.F("{0} old clips moved to the bin to stay within your limits.", moved));
         }
     }
 

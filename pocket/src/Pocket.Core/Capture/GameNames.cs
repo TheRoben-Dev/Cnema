@@ -13,10 +13,13 @@ public static class GameNames
     /// <summary>Steam's own client and our own gallery aren't games.</summary>
     private const uint SteamClient = 769;
 
-    public static string? Current(string home)
+    public static string? Current(string home) => CurrentApp(home)?.Name;
+
+    /// <summary>The game in front, with its Steam app id.</summary>
+    public static (uint Id, string Name)? CurrentApp(string home)
     {
         var app = GamescopeFocus.FocusedAppNow();
-        return app is null or 0 or SteamClient ? null : NameOf(app.Value, home);
+        return app is null or 0 or SteamClient ? null : NameOf(app.Value, home) is { } name ? (app.Value, name) : null;
     }
 
     public static string? NameOf(uint appId, string home)

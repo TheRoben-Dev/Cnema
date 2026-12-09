@@ -46,6 +46,15 @@ public partial class ClipGrid : Control
     /// <summary>The tile showing an item, if it has one now.</summary>
     public ClipCard? TileAt(int index) => _live.GetValueOrDefault(index);
 
+    /// <summary>Redraws the marks on every card on screen (selection changed).</summary>
+    public void RedrawBadges()
+    {
+        foreach (var card in _live.Values)
+        {
+            card.RedrawBadges();
+        }
+    }
+
     private int Rows => (_items.Count + _columns - 1) / _columns;
 
     private float RowH => _cellH + _gap;

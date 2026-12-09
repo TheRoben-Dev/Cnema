@@ -14,6 +14,9 @@ public partial class ChoicePage : CardPage
     /// <summary>Which option to focus (defaults to the first).</summary>
     public int Start { get; init; }
 
+    /// <summary>A small picture file per option (a game's cover), or null for none. Same order as the options.</summary>
+    public string?[]? Pictures { get; init; }
+
     public ChoicePage(string title, params (string Label, Action Action)[] options) : this(title, null, options)
     {
     }
@@ -38,6 +41,15 @@ public partial class ChoicePage : CardPage
                 App.Close(this);
                 a();
             });
+            if (Pictures != null)
+            {
+                // Every row keeps the same indent, with or without a picture.
+                b.Icon = Picture(Pictures.ElementAtOrDefault(buttons.Count)) ?? Blank();
+                b.ExpandIcon = true;
+                b.AddThemeConstantOverride("icon_max_width", 40);
+                b.CustomMinimumSize = new Vector2(0, 70);
+                b.AddThemeConstantOverride("h_separation", 14);
+            }
             list.AddChild(b);
             buttons.Add(b);
         }
@@ -56,4 +68,33 @@ public partial class ChoicePage : CardPage
     }
 
     public override void FocusDefault() => _first?.GrabFocus();
+
+    private static Texture2D? Picture(string? file)
+    {
+        if (string.IsNullOrEmpty(file))
+        {
+            return null;
+        }
+        try
+        {
+            var image = Image.LoadFromFile(file);
+            if (image == null || image.IsEmpty())
+            {
+                return null;
+            }
+            // A cover, cropped to a small upright card whatever shape the file has.
+            const int w = 68, h = 96;
+            var scale = Math.Max((float)w / image.GetWidth(), (float)h / image.GetHeight());
+            image.Resize(Math.Max(w, (int)Math.Ceiling(image.GetWidth() * scale)), Math.Max(h, (int)Math.Ceiling(image.GetHeight() * scale)), Image.Interpolation.Lanczos);
+            var crop = image.GetRegion(new Rect2I((image.GetWidth() - w) / 2, (image.GetHeight() - h) / 2, w, h));
+            return ImageTexture.CreateFromImage(crop);
+        }
+        catch (Exception e)
+        {
+            Pocket.Core.AppLog.Warn("cover: " + e.Message);
+            return null;
+        }
+    }
+
+    private static Texture2D Blank() => ImageTexture.CreateFromImage(Image.CreateEmpty(68, 96, false, Image.Format.Rgba8));
 }
