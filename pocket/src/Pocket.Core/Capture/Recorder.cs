@@ -260,6 +260,95 @@ public static class Recorder
         return a;
     }
 
+    /// <summary>
+    /// Points the recorder at the compositor that is running now. A background service doesn't inherit this: in
+    /// Game Mode the Wayland socket is "gamescope-0", in Desktop Mode "wayland-0", and the session's own
+    /// environment may still name the one from before a mode switch. The recorder itself only tries "wayland-0".
+    /// Returns what it chose ("wayland gamescope-0", "x11 :0"), or null when no screen is up yet.
+    /// </summary>
+    public static string? PointAtScreen(string? runtimeDir = null)
+    {
+        runtimeDir ??= Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+        if (string.IsNullOrEmpty(runtimeDir))
+        {
+            runtimeDir = "/run/user/" + geteuid();
+        }
+        var sockets = new List<string>();
+        try
+        {
+            if (Directory.Exists(runtimeDir))
+            {
+                var names = Directory.EnumerateFiles(runtimeDir).Select(System.IO.Path.GetFileName).OfType<string>().Where(n => !n.EndsWith(".lock", StringComparison.Ordinal)).ToList();
+                // A desktop's own compositor first (a game there may run in a nested gamescope), then Game Mode's gamescope.
+                sockets.AddRange(names.Where(n => n.StartsWith("wayland-", StringComparison.Ordinal)).OrderBy(n => n, StringComparer.Ordinal));
+                sockets.AddRange(names.Where(n => n.StartsWith("gamescope-", StringComparison.Ordinal)).OrderBy(n => n, StringComparer.Ordinal));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+        foreach (var name in sockets)
+        {
+            if (Listening(System.IO.Path.Combine(runtimeDir, name)))
+            {
+                Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", runtimeDir);
+                Environment.SetEnvironmentVariable("WAYLAND_DISPLAY", name);
+                if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")) || !XListening(Environment.GetEnvironmentVariable("DISPLAY")!))
+                {
+                    Environment.SetEnvironmentVariable("DISPLAY", FirstX() ?? ":0");
+                }
+                return "wayland " + name;
+            }
+        }
+        // No Wayland compositor: a plain X11 session.
+        var x = Environment.GetEnvironmentVariable("DISPLAY") is { Length: > 0 } d && XListening(d) ? d : FirstX();
+        if (x != null)
+        {
+            Environment.SetEnvironmentVariable("DISPLAY", x);
+            return "x11 " + x;
+        }
+        return null;
+    }
+
+    private static bool XListening(string display)
+    {
+        var colon = display.LastIndexOf(':');
+        var number = colon >= 0 ? display[(colon + 1)..].Split('.')[0] : "";
+        return number.Length > 0 && Listening("/tmp/.X11-unix/X" + number);
+    }
+
+    private static string? FirstX()
+    {
+        try
+        {
+            return Directory.Exists("/tmp/.X11-unix")
+                ? Directory.EnumerateFiles("/tmp/.X11-unix", "X*").OrderBy(f => f, StringComparer.Ordinal).Where(Listening).Select(f => ":" + System.IO.Path.GetFileName(f)[1..]).FirstOrDefault()
+                : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Is somebody answering on this Unix socket? (A crashed compositor leaves its socket file behind.)</summary>
+    public static bool Listening(string socketPath)
+    {
+        try
+        {
+            using var s = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+            s.Connect(new System.Net.Sockets.UnixDomainSocketEndPoint(socketPath));
+            return true;
+        }
+        catch (Exception e) when (e is System.Net.Sockets.SocketException or IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("libc")]
+    private static extern uint geteuid();
+
     /// <summary>One picture of the screen, now.</summary>
     public static List<string> ScreenshotArguments(string file) => ["-w", "screen", "-o", file];
 

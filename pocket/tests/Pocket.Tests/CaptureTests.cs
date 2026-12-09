@@ -117,4 +117,31 @@ public class CaptureTests
         using var home = new TestHome();
         Assert.Equal(Path.Combine(home.Dir, ".config", "systemd", "user", "savefile-pocket.service"), Setup.UnitPath(home.Paths));
     }
+
+    [Fact]
+    public void The_recorder_is_pointed_at_the_compositor_that_answers()
+    {
+        using var home = new TestHome();
+        var run = Path.Combine(home.Dir, "run");
+        Directory.CreateDirectory(run);
+        Assert.False(Recorder.Listening(Path.Combine(run, "wayland-0")));
+        File.WriteAllText(Path.Combine(run, "wayland-0"), "");        // left behind by a desktop session that is gone
+        File.WriteAllText(Path.Combine(run, "gamescope-0.lock"), "");
+        using var gamescope = Listen(Path.Combine(run, "gamescope-0"));
+        Assert.Equal("wayland gamescope-0", Recorder.PointAtScreen(run));
+        Assert.Equal("gamescope-0", Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
+        Assert.Equal(run, Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"));
+        // Back on the desktop, with a game in a nested gamescope: the desktop's compositor is the one to use.
+        File.Delete(Path.Combine(run, "wayland-0"));
+        using var desktop = Listen(Path.Combine(run, "wayland-0"));
+        Assert.Equal("wayland wayland-0", Recorder.PointAtScreen(run));
+    }
+
+    private static System.Net.Sockets.Socket Listen(string path)
+    {
+        var s = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+        s.Bind(new System.Net.Sockets.UnixDomainSocketEndPoint(path));
+        s.Listen(8);
+        return s;
+    }
 }

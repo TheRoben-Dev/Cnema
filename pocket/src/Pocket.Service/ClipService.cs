@@ -52,6 +52,8 @@ public sealed class ClipService : IDisposable
 
     private PocketSettings Cfg => _settings.Current;
     /// <summary>Set when the recorder wouldn't start with the user's clip settings: the standard ones are used until they change.</summary>
+    private bool _waitingForScreen;
+    private string _screenAt = "";
     private bool _safe;
     private string _safeNote = "";
     /// <summary>What the recorder is started with.</summary>
@@ -129,6 +131,10 @@ public sealed class ClipService : IDisposable
             _signature = "";
             changed = true;
         }
+        if (_waitingForScreen && Cfg.Clipping)
+        {
+            changed = true;
+        }
         if (changed)
         {
             await ApplyAsync();
@@ -178,6 +184,21 @@ public sealed class ClipService : IDisposable
             Set("setup", "Clipping needs a one-time permission to read the screen. Open Savefile Pocket in Desktop Mode and choose Settings, Clipping, Finish setup.");
             return;
         }
+        var screenAt = Recorder.PointAtScreen();
+        if (screenAt == null)
+        {
+            // Started before the screen was up (a service starts early at boot), or between Game Mode and the desktop.
+            _waitingForScreen = true;
+            _signature = "";
+            if (State != "off")
+            {
+                AppLog.Info("no screen to record yet; waiting");
+            }
+            Set("off", "Waiting for the screen.");
+            return;
+        }
+        _waitingForScreen = false;
+        _screenAt = screenAt;
         KillStale();
         try
         {
@@ -198,7 +219,7 @@ public sealed class ClipService : IDisposable
         {
             psi.ArgumentList.Add(a);
         }
-        AppLog.Info($"recorder starting ({_info.Source}, {_info.Version}), screen {screen.Width}x{screen.Height}, about {Recorder.BufferMegabytes(Rec, screen)} MB of buffer{(_safe ? ", standard settings" : "")}: {Recorder.Program} {string.Join(' ', args)}");
+        AppLog.Info($"recorder starting ({_info.Source}, {_info.Version}, {_screenAt}), screen {screen.Width}x{screen.Height}, about {Recorder.BufferMegabytes(Rec, screen)} MB of buffer{(_safe ? ", standard settings" : "")}: {Recorder.Program} {string.Join(' ', args)}");
         var generation = ++_generation;
         var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
         lock (_log)
@@ -333,7 +354,7 @@ public sealed class ClipService : IDisposable
         }
         // The chosen clip settings may be what this device can't do (a format its chip can't encode, say):
         // one more round with the standard ones, so a setting never leaves you without clips.
-        if (Cfg.Clipping && !_safe && !IsPermanent(d) && Recorder.Signature(Recorder.Safe(Cfg)) != Recorder.Signature(Cfg))
+        if (Cfg.Clipping && !_safe && !IsPermanent(d) && !IsScreenTrouble(d) && Recorder.Signature(Recorder.Safe(Cfg)) != Recorder.Signature(Cfg))
         {
             _safe = true;
             _safeNote = "These clip settings didn't work on this device, so clipping uses the standard ones for now. The recorder said: " + Last(detail);
@@ -370,6 +391,10 @@ public sealed class ClipService : IDisposable
     /// <summary>The end of the recorder's output: where it says what went wrong.</summary>
     private static string Last(string detail) => detail.Length > 300 ? "…" + detail[^300..] : detail;
 
+    /// <summary>The compositor went away or isn't reachable: nothing the clip settings can change.</summary>
+    private static bool IsScreenTrouble(string d) =>
+        d.Contains("wayland server") || d.Contains("failed to create window") || d.Contains("x server") || d.Contains("no usable output");
+
     /// <summary>Failures another try won't fix.</summary>
     private static bool IsPermanent(string d) =>
         d.Contains("unknown option") || d.Contains("usage:") || d.Contains("invalid") && d.Contains("option") || d.Contains("don't run gpu-screen-recorder as the root");
@@ -379,6 +404,10 @@ public sealed class ClipService : IDisposable
         if (d.Contains("no space left"))
         {
             return "The drive is full. Free up some space and clipping starts again.";
+        }
+        if (IsScreenTrouble(d))
+        {
+            return "The recorder couldn't reach the screen. Savefile Pocket keeps trying; if this stays, please send the service log (Settings, About).";
         }
         if (d.Contains("gsr-kms-server") || d.Contains("kms") || d.Contains("pkexec") || d.Contains("polkit"))
         {
@@ -502,6 +531,7 @@ public sealed class ClipService : IDisposable
 
     public async Task<string?> ScreenshotAsync()
     {
+        Recorder.PointAtScreen();
         var info = _info ?? await Recorder.FindAsync(_paths);
         if (info is not { Granted: true })
         {

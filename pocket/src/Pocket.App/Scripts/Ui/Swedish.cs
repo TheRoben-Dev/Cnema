@@ -24,6 +24,8 @@ internal static class Swedish
 
     public static readonly Dictionary<string, string> Table = new()
     {
+        ["Waiting for the screen."] = "Väntar på skärmen.",
+        ["The recorder couldn't reach the screen. Savefile Pocket keeps trying; if this stays, please send the service log (Settings, About)."] = "Inspelaren nådde inte skärmen. Savefile Pocket fortsätter försöka. Om det består, skicka gärna klipptjänstens logg (Inställningar, Om).",
         ["Send to a device"] = "Skicka till en enhet",
         ["{0} items"] = "{0} objekt",
         ["Looking for devices… Open LocalSend on the other device, on the same Wi-Fi as this one."] = "Letar efter enheter … Öppna LocalSend på den andra enheten, på samma wifi som den här.",
