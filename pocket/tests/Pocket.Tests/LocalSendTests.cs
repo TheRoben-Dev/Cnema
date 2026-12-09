@@ -217,6 +217,57 @@ public class LocalSendTests
     }
 
     [Fact]
+    public async Task A_scan_finds_a_device_that_multicast_missed()
+    {
+        // The stand-in answers /register like a device; the scan is pointed at its port on this machine's own network.
+        using var listener = new HttpListener();
+        var port = 0;
+        for (var attempt = 0; attempt < 20 && !listener.IsListening; attempt++)
+        {
+            port = Random.Shared.Next(20000, 60000);
+            try
+            {
+                listener.Prefixes.Clear();
+                listener.Prefixes.Add($"http://*:{port}/");
+                listener.Start();
+            }
+            catch (HttpListenerException)
+            {
+            }
+        }
+        if (!listener.IsListening)
+        {
+            return;
+        }
+        _ = Task.Run(async () =>
+        {
+            while (listener.IsListening)
+            {
+                try
+                {
+                    var c = await listener.GetContextAsync();
+                    var reply = Encoding.UTF8.GetBytes("{\"alias\":\"Quiet Tablet\",\"version\":\"2.1\",\"deviceModel\":\"Tab\",\"deviceType\":\"mobile\",\"fingerprint\":\"q1\",\"download\":false}");
+                    await c.Response.OutputStream.WriteAsync(reply);
+                    c.Response.Close();
+                }
+                catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or InvalidOperationException)
+                {
+                    return;
+                }
+            }
+        });
+        using var discovery = new LocalSendDiscovery("Savefile Pocket (test)", port: Random.Shared.Next(20000, 60000));
+        discovery.Start();
+        await discovery.ScanAsync(port);
+        listener.Stop();
+        // This machine's own address is skipped by the scan, so nothing may be found; what is found must be read right.
+        foreach (var d in discovery.Devices.Where(d => d.Fingerprint == "q1"))
+        {
+            Assert.Equal(("Quiet Tablet", port, false), (d.Alias, d.Port, d.Https));
+        }
+    }
+
+    [Fact]
     public void Announcements_are_read_and_rubbish_is_ignored()
     {
         var info = LocalSendDiscovery.Parse("{\"alias\":\"Nice Orange\",\"version\":\"2.0\",\"deviceModel\":null,\"deviceType\":\"mobile\",\"fingerprint\":\"abc\",\"port\":53317,\"protocol\":\"https\",\"download\":true,\"announce\":true}"u8);

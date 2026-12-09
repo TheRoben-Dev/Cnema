@@ -232,6 +232,87 @@ public sealed class LocalSendDiscovery : IDisposable
         }
     }
 
+    /// <summary>
+    /// The protocol's fallback for networks (and firewalls on this device) that swallow multicast or the
+    /// answers to it: say hello to every address of the local /24 on LocalSend's port. Only outgoing connections.
+    /// </summary>
+    public Task ScanAsync(int port = DefaultPort)
+    {
+        var targets = new HashSet<IPAddress>();
+        foreach (var local in LocalAddresses())
+        {
+            var b = local.GetAddressBytes();
+            if (b[0] == 169 && b[1] == 254)
+            {
+                continue;
+            }
+            for (var host = 1; host < 255; host++)
+            {
+                if (host != b[3])
+                {
+                    targets.Add(new IPAddress([b[0], b[1], b[2], (byte)host]));
+                }
+            }
+        }
+        var gate = new SemaphoreSlim(48);
+        var body = JsonSerializer.SerializeToUtf8Bytes(Info, PocketJson.Default.LocalSendInfo);
+        return Task.WhenAll(targets.Take(1024).Select(async address =>
+        {
+            try
+            {
+                await gate.WaitAsync(_stop.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            try
+            {
+                // Is anything listening at all? Most addresses answer nothing, so this is the cheap test.
+                using (var probe = new TcpClient(AddressFamily.InterNetwork))
+                {
+                    using var t = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+                    t.CancelAfter(900);
+                    await probe.ConnectAsync(address, port, t.Token);
+                }
+                foreach (var scheme in new[] { "https", "http" })
+                {
+                    try
+                    {
+                        using var http = LocalSendSender.Client();
+                        using var t = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+                        t.CancelAfter(3000);
+                        using var content = new ByteArrayContent(body);
+                        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+                        using var r = await http.PostAsync($"{scheme}://{address}:{port}/api/localsend/v2/register", content, t.Token);
+                        if (!r.IsSuccessStatusCode)
+                        {
+                            continue;
+                        }
+                        var info = Parse(await r.Content.ReadAsByteArrayAsync(t.Token));
+                        if (info != null)
+                        {
+                            info.Port = port;
+                            info.Protocol = scheme;
+                            Add(info, address);
+                            return;
+                        }
+                    }
+                    catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException)
+                    {
+                    }
+                }
+            }
+            catch (Exception e) when (e is SocketException or OperationCanceledException or IOException or ObjectDisposedException)
+            {
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }));
+    }
+
     public void Forget()
     {
         lock (_devices)
@@ -438,7 +519,7 @@ public static class LocalSendSender
         _ => "application/octet-stream",
     };
 
-    private static HttpClient Client() => new(new SocketsHttpHandler
+    internal static HttpClient Client() => new(new SocketsHttpHandler
     {
         // LocalSend devices use certificates they sign themselves; that is how the protocol works on a local network.
         SslOptions = new SslClientAuthenticationOptions { RemoteCertificateValidationCallback = (_, _, _, _) => true },

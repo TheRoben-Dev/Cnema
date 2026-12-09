@@ -30,6 +30,7 @@ public partial class SendPage : CardPage
             _discovery = new LocalSendDiscovery(LocalSendDiscovery.DefaultAlias());
             _discovery.Changed += () => _dirty = true;  // from a worker thread: picked up in _Process
             _discovery.Start();
+            _ = _discovery.ScanAsync();
         }
         var what = _items.Count == 1 ? _items[0].Display : Loc.F("{0} items", _items.Count);
         var col = MakeCard("Send to a device", what + "  ·  " + Fmt.Size(_items.Sum(i => i.Size)));
@@ -67,6 +68,7 @@ public partial class SendPage : CardPage
         {
             _discovery?.Forget();
             _discovery?.Announce();
+            _ = _discovery?.ScanAsync();
             _announces = 0;
             Rebuild();
             FocusDefault();
