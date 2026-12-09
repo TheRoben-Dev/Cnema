@@ -10,6 +10,7 @@ name, the violet and Mochi.
 - **Binds from a controller or the keyboard**, so back buttons mapped to key shortcuts in Steam work too.
 - **A gallery made for a controller**: watch, favourite, rename, trim and delete, straight from your Steam
   library, no Desktop Mode needed.
+- **Send to a device** with LocalSend: a clip goes straight to a phone or computer on the same Wi-Fi.
 - **Export or back up** to a folder or to your own server over SFTP, only while the gallery is open.
 - **Nothing extra runs while you play**: only the recorder. The gallery stands still when a game is in front.
 - English and Swedish. Updates itself.

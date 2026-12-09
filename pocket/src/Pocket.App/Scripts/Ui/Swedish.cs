@@ -7,6 +7,10 @@ internal static class Swedish
     public static readonly Dictionary<string, string> Patterns = new()
     {
         ["These clip settings didn't work on this device, so clipping uses the standard ones for now. The recorder said: {0}"] = "De här klippinställningarna fungerade inte på den här enheten, så klippningen använder standardinställningarna tills vidare. Inspelaren sa: {0}",
+        ["That device couldn't be reached. Is LocalSend still open on it? ({0})"] = "Enheten gick inte att nå. Är LocalSend fortfarande öppet på den? ({0})",
+        ["The connection to the other device was lost. ({0})"] = "Anslutningen till den andra enheten bröts. ({0})",
+        ["The other device couldn't take the file (error {0})."] = "Den andra enheten kunde inte ta emot filen (fel {0}).",
+        ["The transfer stopped on the other device (error {0})."] = "Överföringen avbröts på den andra enheten (fel {0}).",
         ["Clipping couldn't start: {0}"] = "Klippningen kunde inte starta: {0}",
         ["Clipping stopped unexpectedly: {0}"] = "Klippningen stannade oväntat: {0}",
         ["The recorder couldn't be started: {0}"] = "Inspelaren kunde inte startas: {0}",
@@ -20,6 +24,26 @@ internal static class Swedish
 
     public static readonly Dictionary<string, string> Table = new()
     {
+        ["Send to a device"] = "Skicka till en enhet",
+        ["{0} items"] = "{0} objekt",
+        ["Looking for devices… Open LocalSend on the other device, on the same Wi-Fi as this one."] = "Letar efter enheter … Öppna LocalSend på den andra enheten, på samma wifi som den här.",
+        ["This network doesn't let devices find each other. Try another Wi-Fi, or a phone hotspot."] = "Det här nätverket låter inte enheter hitta varandra. Prova ett annat wifi, eller en mobil surfzon.",
+        ["Look again"] = "Leta igen",
+        ["The other device asks before it takes anything. Works with the free LocalSend app on phones, tablets and computers."] = "Den andra enheten frågar innan den tar emot något. Fungerar med gratisappen LocalSend på mobiler, surfplattor och datorer.",
+        ["Sending to {0}"] = "Skickar till {0}",
+        ["PIN"] = "PIN-kod",
+        ["That device asks for its PIN. It's shown in LocalSend's settings there."] = "Den enheten ber om sin PIN-kod. Den visas i LocalSends inställningar där.",
+        ["That PIN wasn't right. Try again."] = "PIN-koden stämde inte. Försök igen.",
+        ["{0} has it already."] = "{0} har den redan.",
+        ["Sent to {0}."] = "Skickat till {0}.",
+        ["Send with LocalSend"] = "Skicka med LocalSend",
+        ["Adds \"Send to a device\" to the menu of a clip or screenshot. It goes straight to a phone or computer on the same Wi-Fi that has the free LocalSend app open. Nothing runs until you open that menu."] = "Lägger till ”Skicka till en enhet” i menyn för ett klipp eller en skärmbild. Det går direkt till en mobil eller dator på samma wifi som har gratisappen LocalSend öppen. Inget körs förrän du öppnar den menyn.",
+        ["The file isn't there any more."] = "Filen finns inte kvar.",
+        ["The other device said no thanks."] = "Den andra enheten tackade nej.",
+        ["The other device is busy with another transfer. Try again in a moment."] = "Den andra enheten är upptagen med en annan överföring. Försök igen om en stund.",
+        ["The other device wants a short break. Try again in a moment."] = "Den andra enheten vill ha en kort paus. Försök igen om en stund.",
+        ["Nobody answered on the other device."] = "Ingen svarade på den andra enheten.",
+        ["The other device answered in a way Savefile Pocket doesn't understand."] = "Den andra enheten svarade på ett sätt som Savefile Pocket inte förstår.",
         ["Clips"] = "Klipp",
         ["Screenshots"] = "Skärmbilder",
         ["Settings"] = "Inställningar",

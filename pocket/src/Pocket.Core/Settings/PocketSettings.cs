@@ -67,6 +67,8 @@ public sealed record PocketSettings
     /// <summary>"auto", "en" or "sv".</summary>
     public string Language { get; set; } = "auto";
     public bool ReduceMotion { get; set; }
+    /// <summary>"Send to a device" in the menus: LocalSend on the local network. Nothing runs unless you open it.</summary>
+    public bool LocalSend { get; set; } = true;
     public bool Mochi { get; set; } = true;
     /// <summary>Mochi's speech bubbles.</summary>
     public bool MochiTalks { get; set; } = true;
@@ -102,6 +104,9 @@ public sealed record PocketSettings
 [JsonSerializable(typeof(ServiceRequest))]
 [JsonSerializable(typeof(ServiceStatus))]
 [JsonSerializable(typeof(BinIndex))]
+[JsonSerializable(typeof(Share.LocalSendInfo))]
+[JsonSerializable(typeof(Share.LocalSendPrepare))]
+[JsonSerializable(typeof(Share.LocalSendSession))]
 public sealed partial class PocketJson : JsonSerializerContext;
 
 /// <summary>Loads and saves <see cref="PocketSettings"/>. A damaged file is kept as settings.json.bad and defaults are used.</summary>

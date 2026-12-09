@@ -157,6 +157,10 @@ public partial class SmokeTest : Node
                 throw new InvalidOperationException($"the bin gave back {App.Library.Clips.Count() - _clipsBefore - 1 + 1} clips, expected 1");
             }
         }, wait: 1.0, tab: "Settings");
+        // Send to a device: the run script has a stand-in LocalSend receiver listening.
+        Step("send", () => App.Push(new SendPage([App.Library.Clips.First()])), wait: 2.5, top: typeof(SendPage));
+        Step("send-go", () => Tap(JoyButton.A), wait: 3.0);
+        Step("send-closed", () => BackTo<SettingsScreen>(), wait: 0.8);
         Step("setup", () => App.Push(new SetupPage()), wait: 1.2, top: typeof(SetupPage));
         Step("setup-closed", () => Tap(JoyButton.B), wait: 0.8, tab: "Settings");
         Step("changelog", () => App.ShowChangelog(), wait: 1.2, top: typeof(ChangelogPage));

@@ -52,6 +52,13 @@ shot "Stardew Valley"  "Stardew Valley 2026-12-08 09-20-41"  "testsrc2=size=1280
 shot "Hollow Knight"   "Hollow Knight 2026-12-03 16-50-02"   "gradients=size=1920x1080"
 shot "Hollow Knight"   "Hollow Knight 2026-12-04 17-08-30"   "rgbtestsrc=size=1280x800"
 
+# A stand-in LocalSend receiver for the "Send to a device" steps.
+LS_PORT=$((20000 + RANDOM % 20000)); LS_OUT="$WORK/localsend"
+python3 "$ROOT/tools/smoke/fake-localsend.py" "$LS_PORT" "$LS_OUT" ${SMOKE_LOCALSEND_MULTICAST:+--multicast} > "$WORK/localsend.log" 2>&1 &
+LS_PID=$!
+trap 'kill $LS_PID 2>/dev/null || true; rm -rf "$WORK"' EXIT
+[ -n "${SMOKE_LOCALSEND_MULTICAST:-}" ] || export SAVEFILE_POCKET_LOCALSEND_PEER="127.0.0.1:$LS_PORT"
+
 cd "$ROOT/src/Pocket.App"
 PROJECT=(--path .)
 [ "$(basename "$GODOT")" = "SavefilePocket.x86_64" ] && PROJECT=()  # exported build: project is embedded
@@ -69,6 +76,13 @@ if [ -z "${SMOKE_ONLY:-}" ] && ! grep -q "decoder: " "$OUT/app.log" 2>/dev/null;
   echo "::error::nothing played during the UI smoke test (see app.log)"
   exit 1
 fi
+case "${SMOKE_ONLY:-send}" in send*)
+  cat "$WORK/localsend.log"
+  if ! ls "$LS_OUT"/*.mp4 >/dev/null 2>&1; then
+    echo "::error::the clip sent with LocalSend never arrived at the stand-in receiver"
+    exit 1
+  fi ;;
+esac
 # SMOKE_LIBMPV=<path suffix>: fail unless playback used that libmpv (the bundled one, say).
 if [ -n "${SMOKE_LIBMPV:-}" ] && ! grep -q "from [^ ]*${SMOKE_LIBMPV}[ ,]" "$OUT/app.log"; then
   echo "::error::playback did not use ${SMOKE_LIBMPV}: $(grep -o 'mpv .* from [^,]*' "$OUT/app.log" | head -1)"

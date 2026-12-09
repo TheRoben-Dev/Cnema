@@ -4,6 +4,7 @@ What's new in Savefile Pocket, newest first. The app shows the same list under S
 
 ## 0.1.0
 
+- Send to a device: a clip or screenshot goes straight to a phone or computer on the same Wi-Fi that has LocalSend open. In the menu of every clip and screenshot.
 - If the recorder will not start with your clip settings, clipping carries on with the standard ones and the Clipping page says why.
 - The Low quality setting now really is lower.
 - First build of Savefile Pocket: Savefile for Linux gaming handhelds.

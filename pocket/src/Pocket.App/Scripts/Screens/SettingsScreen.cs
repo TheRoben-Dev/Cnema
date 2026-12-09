@@ -447,6 +447,9 @@ public partial class SettingsScreen : Screen
                 App.Transfers.Export(all: true);
             }
         }, status: App.Transfers.Busy ? Loc.T("Working…") : "");
+        Sub("Send to a device");
+        Switch("Send with LocalSend", S.LocalSend, (s, v) => s with { LocalSend = v },
+            "Adds \"Send to a device\" to the menu of a clip or screenshot. It goes straight to a phone or computer on the same Wi-Fi that has the free LocalSend app open. Nothing runs until you open that menu.");
     }
 
     private void Backup()

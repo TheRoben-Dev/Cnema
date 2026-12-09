@@ -25,6 +25,10 @@ public static class ItemMenu
             }
         }));
         options.Add(("Rename", () => Rename(item)));
+        if (App.Settings.Current.LocalSend)
+        {
+            options.Add(("Send to a device", () => App.Push(new SendPage([item]))));
+        }
         options.Add(("Details", () => App.Push(new InfoPage(item))));
         options.Add(("Delete", () =>
         {
