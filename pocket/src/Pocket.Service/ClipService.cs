@@ -148,7 +148,7 @@ public sealed class ClipService : IDisposable
         _padCombos.Set("shot", Binds.ParsePad(Cfg.ShotPad), exactModifiers: false);
         _keyCombos.Set("clip", Binds.ParseKeys(Cfg.ClipKeys), exactModifiers: true);
         _keyCombos.Set("shot", Binds.ParseKeys(Cfg.ShotKeys), exactModifiers: true);
-        _wantBack = Cfg.ClipPad.Concat(Cfg.ShotPad).Any(b => Binds.IsBackButton(b.ToLowerInvariant()));
+        _wantBack = Cfg.ClipPad.Concat(Cfg.ShotPad).Any(b => BackButtons.Codes.Any(c => Binds.PadName(c.Code) == b.ToLowerInvariant()));
         if (_input != null)
         {
             _input.WantBackButtons = _wantBack;

@@ -54,6 +54,20 @@ public sealed record InputDevice(string Name, string EventPath, bool IsPad, bool
         return index >= 0 && ulong.TryParse(words[index], System.Globalization.NumberStyles.HexNumber, null, out var w) && (w >> (bit % 64) & 1) == 1;
     }
 
+    /// <summary>Every input device's name, for the log (also the ones that are neither pad nor keyboard).</summary>
+    public static IReadOnlyList<string> Names()
+    {
+        try
+        {
+            return File.ReadAllText("/proc/bus/input/devices").Split('\n')
+                .Where(l => l.StartsWith("N: Name=", StringComparison.Ordinal)).Select(l => l[8..].Trim().Trim('"')).Distinct().ToList();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
     public static IReadOnlyList<InputDevice> List()
     {
         try
@@ -83,6 +97,7 @@ public sealed class EvdevListener : IDisposable
     private readonly Dictionary<string, Reader> _readers = new();
     private readonly Dictionary<string, HidReader> _hid = new();
     private readonly HashSet<string> _hidNoted = new();
+    private readonly HashSet<string> _hidIgnored = new();
     private readonly object _gate = new();
     private readonly Action<bool, int, bool> _onButton;
     private volatile bool _stop;
@@ -112,6 +127,12 @@ public sealed class EvdevListener : IDisposable
     /// <summary>Devices come and go (Steam makes a virtual pad per game, Bluetooth pads sleep): look again every few seconds.</summary>
     private void ScanLoop()
     {
+        // Once, for the log: which controllers are here, so a new one can be recognised from a log alone.
+        foreach (var d in HidrawDevice.List())
+        {
+            AppLog.Info($"input: hid '{d.Name}' {d.Vendor:x4}:{d.Product:x4} {System.IO.Path.GetFileName(d.Path)}{(d.Virtual ? " virtual" : "")}{(d.Kind != BackButtons.Kind.None ? ", back buttons: " + d.Kind : "")}");
+        }
+        AppLog.Info("input: devices: " + string.Join("; ", InputDevice.Names()));
         while (!_stop)
         {
             try
@@ -167,8 +188,15 @@ public sealed class EvdevListener : IDisposable
     private void RescanHid()
     {
         var devices = WantBackButtons ? HidrawDevice.List().Where(d => d.Kind != BackButtons.Kind.None).ToList() : [];
+        _hidIgnored.RemoveWhere(p => devices.All(d => d.Path != p));
+        devices.RemoveAll(d => _hidIgnored.Contains(d.Path));
         foreach (var gone in _hid.Where(r => r.Value.Dead || devices.All(d => d.Path != r.Key)).Select(r => r.Key).ToList())
         {
+            if (_hid[gone].Ignore)
+            {
+                _hidIgnored.Add(gone);
+                devices.RemoveAll(d => d.Path == gone);
+            }
             _hid[gone].Stop();
             _hid.Remove(gone);
         }
@@ -179,7 +207,7 @@ public sealed class EvdevListener : IDisposable
             {
                 continue;
             }
-            if (d.Kind == BackButtons.Kind.Deck && !(steam ??= HidrawDevice.SteamRunning()))
+            if (d.NeedsSteam && !(steam ??= HidrawDevice.SteamRunning()))
             {
                 continue;
             }
@@ -223,6 +251,8 @@ public sealed class EvdevListener : IDisposable
         private readonly EvdevListener _owner;
         private readonly HidrawDevice _device;
         public volatile bool Dead;
+        /// <summary>It turned out not to be a controller: don't open it again.</summary>
+        public volatile bool Ignore;
 
         private HidReader(HidrawDevice device, FileStream stream, EvdevListener owner)
         {
@@ -261,6 +291,8 @@ public sealed class EvdevListener : IDisposable
             var buf = new byte[256];
             var held = 0;
             var seen = 0;
+            var strange = 0;
+            var known = false;
             try
             {
                 while (!Dead)
@@ -271,7 +303,23 @@ public sealed class EvdevListener : IDisposable
                         break;
                     }
                     var now = BackButtons.Read(_device.Kind, buf.AsSpan(0, n));
-                    if (now < 0 || now == held)
+                    if (now < 0)
+                    {
+                        // Some other kind of device: after enough reports that aren't a controller's, leave it alone.
+                        if (!known && ++strange > 500)
+                        {
+                            AppLog.Info($"input: '{_device.Name}' isn't a controller with back buttons, leaving it");
+                            Ignore = true;
+                            break;
+                        }
+                        continue;
+                    }
+                    if (!known)
+                    {
+                        known = true;
+                        AppLog.Info($"input: '{_device.Name}' sends controller reports");
+                    }
+                    if (now == held)
                     {
                         continue;
                     }

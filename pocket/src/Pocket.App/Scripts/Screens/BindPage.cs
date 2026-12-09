@@ -21,6 +21,8 @@ public partial class BindPage : CardPage
     private bool _armed;
     private double _closeIn = -1;
     private double _finishIn = -1;
+    private Label? _heard;
+    private int _heardShown = -1;
     private ulong _openedMs;
     // Controller buttons are also read straight from the devices, the way the clipping service hears
     // them in a game. That is what catches a back button that is set to nothing in Steam.
@@ -45,7 +47,7 @@ public partial class BindPage : CardPage
     {
         var col = MakeCard(_title, _keys
             ? "Press the keys together, then let go. Use at least one of Ctrl, Shift, Alt or Super, plus one more key. F13 to F24 and Print Screen work on their own."
-            : "Hold the buttons together, then let go. Two or more buttons work best, so it never fires by accident. A back button (L4, R4, M1, M2) works on its own, even when it is set to nothing in Steam.");
+            : "Hold the buttons together, then let go. Two or more buttons work best, so it never fires by accident. A back button or paddle works on its own, even when it is set to nothing in Steam.");
         var plate = new PanelContainer();
         var box = UiTheme.Box(UiTheme.Spec.Light ? UiTheme.PanelHi : UiTheme.Bg, 0, 16);
         box.ContentMarginTop = box.ContentMarginBottom = 22;
@@ -57,6 +59,12 @@ public partial class BindPage : CardPage
         _hint = UiTheme.Label(_keys ? "Waiting for keys… (Esc on its own cancels)" : "Waiting for buttons… (B on its own cancels)", UiTheme.SmallSize + 1, UiTheme.Dim, wrap: true);
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         col.AddChild(_hint);
+        if (!_keys)
+        {
+            _heard = UiTheme.Label("", UiTheme.SmallSize, UiTheme.Dim, wrap: true);
+            _heard.HorizontalAlignment = HorizontalAlignment.Center;
+            col.AddChild(_heard);
+        }
         _openedMs = Time.GetTicksMsec();
         App.Service.PauseBinds(true);
         if (!_keys)
@@ -255,6 +263,11 @@ public partial class BindPage : CardPage
 
     public override void _Process(double delta)
     {
+        if (_raw != null && _heard != null && _raw.Pads * 100 + _raw.BackButtonDevices is var heard && heard != _heardShown)
+        {
+            _heardShown = heard;
+            _heard.Text = Loc.F("Listening straight to {0} controllers, {1} with back buttons.", _raw.Pads, _raw.BackButtonDevices);
+        }
         while (_rawQueue.TryDequeue(out var raw))
         {
             if (App.TopOrNull == this && _closeIn < 0 && Binds.PadName(raw.Code) is { } id)

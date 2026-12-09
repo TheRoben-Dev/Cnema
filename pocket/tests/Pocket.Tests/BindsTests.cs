@@ -132,12 +132,19 @@ public class BindsTests
     public void ABackButtonCanBeABindOnItsOwn()
     {
         Assert.True(Binds.IsBackButton("l4"));
-        Assert.True(Binds.IsBackButton("p3"));
+        Assert.True(Binds.IsBackButton("pl"));
         Assert.False(Binds.IsBackButton("a"));
         // Older kernels' codes for the Deck's back buttons land on the same names.
         Assert.Equal("l4", Binds.PadName(Binds.NormalizePad(0x2c0)));
         Assert.Equal("r5", Binds.PadName(Binds.NormalizePad(0x2c3)));
-        Assert.Equal("p1", Binds.PadName(Binds.NormalizePad(0x2c4)));
+        Assert.Equal("r4", Binds.PadName(Binds.NormalizePad(0x2c4)));
+        Assert.Equal("l5", Binds.PadName(Binds.NormalizePad(0x2c7)));
+        // A button without a name of ours keeps its code, and can still be a bind.
+        Assert.Equal("x2c8", Binds.PadName(0x2c8));
+        Assert.Equal([0x2c8], Binds.ParsePad(["x2c8"])!);
+        Assert.True(Binds.IsBackButton("x2c8"));
+        Assert.False(Binds.IsBackButton("x132"));
+        Assert.Null(Binds.ParsePad(["x999"]));
         var t = new ComboTracker();
         t.Set("shot", Binds.ParsePad(["l4"]), exactModifiers: false);
         Assert.Equal(["shot"], t.Feed(Binds.PadCodes["l4"], true));
@@ -146,5 +153,43 @@ public class BindsTests
         Assert.True(Binds.IsSpareKey(Binds.KeyCodes["f14"]));
         Assert.False(Binds.IsSpareKey(Binds.KeyCodes["f9"]));
         Assert.NotNull(Binds.ParseKeys("f14"));
+    }
+
+    [Fact]
+    public void PaddlesAreReadFromOtherControllers()
+    {
+        Assert.Equal(BackButtons.Kind.EightBitDo, BackButtons.Of(0x2DC8, 0x6012));
+        Assert.Equal(BackButtons.Kind.EightBitDo, BackButtons.Of(0x2DC8, 0x202F));
+        Assert.Equal(BackButtons.Kind.None, BackButtons.Of(0x2DC8, 0x3106));  // Xbox mode: paddles aren't in its reports
+        var r = new byte[34];
+        r[0] = 0x04; r[8] = 0x24; r[10] = 0x01;
+        Assert.Equal(BackButtons.PL | BackButtons.PR | BackButtons.L4, BackButtons.Read(BackButtons.Kind.EightBitDo, r));
+        r[8] = 0x01;  // A
+        r[10] = 0;
+        Assert.Equal(0, BackButtons.Read(BackButtons.Kind.EightBitDo, r));
+        Assert.Equal(-1, BackButtons.Read(BackButtons.Kind.EightBitDo, new byte[9]));
+        var c = new byte[12];
+        c[1] = 0x24;
+        Assert.Equal(BackButtons.L4 | BackButtons.R4, BackButtons.Read(BackButtons.Kind.EightBitDo2C, c));
+        var sc = new byte[64];
+        sc[0] = 1; sc[2] = 1; sc[9] = 0x80; sc[10] = 0x01;
+        Assert.Equal(BackButtons.L4 | BackButtons.R4, BackButtons.Read(BackButtons.Kind.SteamController, sc));
+        var sc2 = new byte[54];
+        sc2[2] = 0x80; sc2[3] = 0x01; sc2[4] = 0x06;
+        Assert.Equal(BackButtons.L4 | BackButtons.R4 | BackButtons.L5 | BackButtons.R5, BackButtons.Read(BackButtons.Kind.SteamController2, sc2));
+        Assert.True(BackButtons.NeedsSteam(BackButtons.Kind.Deck));
+        Assert.False(BackButtons.NeedsSteam(BackButtons.Kind.EightBitDo));
+    }
+
+    [Fact]
+    public void AHandheldsMadeUpControllerIsTriedAsADeck()
+    {
+        // InputPlumber on SteamOS hands Steam a controller with the handheld's own ids that speaks the Deck's reports.
+        var ally = HidrawDevice.Parse("hidraw5", "HID_ID=0003:00000B05:00001ABE\nHID_NAME=ASUS ROG Ally Controller\n")!;
+        Assert.Equal(BackButtons.Kind.None, ally.Kind);
+        ally = ally with { Virtual = true };
+        Assert.Equal(BackButtons.Kind.Deck, ally.Kind);
+        Assert.False(ally.NeedsSteam);
+        Assert.True(HidrawDevice.Parse("hidraw3", "HID_ID=0003:000028DE:00001205\n")!.NeedsSteam);
     }
 }
