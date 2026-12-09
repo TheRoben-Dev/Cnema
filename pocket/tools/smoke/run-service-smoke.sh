@@ -59,6 +59,14 @@ case "$clip" in "$HOME/Videos/Savefile/"*.mp4) ;; *) echo "::error::the clip wen
 shot=$("$CLI" screenshot)
 echo "screenshot: $shot"
 test -s "$shot" || { echo "::error::no screenshot was saved"; cat "$XDG_DATA_HOME"/savefile-pocket/logs/service.log; exit 1; }
+# A screen capture that never answers (Game Mode on some handhelds): the screenshot comes out of the clip buffer instead.
+touch "$XDG_RUNTIME_DIR/fake-gsr-shot-hang"
+sleep 2
+shot2=$("$CLI" screenshot)
+echo "screenshot from the buffer: $shot2"
+test -s "$shot2" && [ "$shot2" != "$shot" ] || { echo "::error::no screenshot came out of the clip buffer"; cat "$XDG_DATA_HOME"/savefile-pocket/logs/service.log; exit 1; }
+grep -q "screenshots come from the clip buffer" "$XDG_DATA_HOME"/savefile-pocket/logs/service.log || { echo "::error::the buffer fallback wasn't used"; exit 1; }
+rm -f "$XDG_RUNTIME_DIR/fake-gsr-shot-hang"
 "$CLI" status --json | grep -q '"ClipsSaved": *1,' || { echo "::error::the service didn't count the clip"; "$CLI" status --json; exit 1; }
 # Settings changed while it runs: the recorder restarts with them.
 printf '{"ClipSeconds":30,"Fps":30,"Quality":"low","SaveSound":false}\n' > "$XDG_CONFIG_HOME/savefile-pocket/settings.json"

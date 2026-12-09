@@ -495,16 +495,7 @@ public sealed class ClipService : IDisposable
         await _gate.WaitAsync();
         try
         {
-            var wait = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-            _replayWait = wait;
-            if (kill(p.Id, SIGUSR1) != 0)
-            {
-                Sound(false);
-                return null;
-            }
-            var done = await Task.WhenAny(wait.Task, Task.Delay(TimeSpan.FromSeconds(30)));
-            _replayWait = null;
-            var replay = done == wait.Task ? wait.Task.Result : null;
+            var replay = await ReplayFileAsync(p);
             if (replay == null || !File.Exists(replay))
             {
                 AppLog.Warn("saving the clip failed: the recorder saved no replay");
@@ -535,6 +526,62 @@ public sealed class ClipService : IDisposable
         }
     }
 
+    /// <summary>Asks the recorder to write out its buffer; the file it wrote, or null. Call with the gate held.</summary>
+    private async Task<string?> ReplayFileAsync(Process p)
+    {
+        var wait = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _replayWait = wait;
+        if (kill(p.Id, SIGUSR1) != 0)
+        {
+            _replayWait = null;
+            return null;
+        }
+        var done = await Task.WhenAny(wait.Task, Task.Delay(TimeSpan.FromSeconds(30)));
+        _replayWait = null;
+        return done == wait.Task ? wait.Task.Result : null;
+    }
+
+    /// <summary>
+    /// A screenshot out of the clip buffer: the newest frame the recorder already has. Used when a
+    /// second capture of the screen doesn't answer, which is what happens in Game Mode on some devices.
+    /// </summary>
+    private async Task<bool> ShotFromBufferAsync(string output)
+    {
+        if (State != "recording" || _process is not { } p || MediaTools.Ffmpeg is not { } ffmpeg)
+        {
+            return false;
+        }
+        await _gate.WaitAsync();
+        string? replay = null;
+        try
+        {
+            replay = await ReplayFileAsync(p);
+            if (replay == null || !File.Exists(replay))
+            {
+                return false;
+            }
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            // The last frame: start a second before the end and keep overwriting one picture.
+            var r = await MediaTools.RunAsync(ffmpeg,
+                ["-hide_banner", "-loglevel", "error", "-y", "-sseof", "-1", "-i", replay, "-map", "0:v:0", "-update", "1", "-q:v", "1", "-f", "image2", output], cts.Token);
+            return r.ExitCode == 0 && File.Exists(output) && new FileInfo(output).Length > 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            if (replay != null)
+            {
+                TryDelete(replay);
+            }
+            _gate.Release();
+        }
+    }
+
+    private bool _shotsFromBuffer;
+
     public async Task<string?> ScreenshotAsync()
     {
         Recorder.PointAtScreen();
@@ -551,17 +598,42 @@ public sealed class ClipService : IDisposable
             Directory.CreateDirectory(dir);
             var output = ClipLibrary.FreePath(dir, $"{(game == ClipLibrary.Other ? "Screenshot" : game)} {DateTime.Now:yyyy-MM-dd HH-mm-ss}", ".jpg");
             var tmp = Path.Combine(dir, "." + Path.GetFileName(output));
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var args = Recorder.ScreenshotArguments(tmp);
-            if (info.Has("-q"))
+            var ok = false;
+            var why = "";
+            if (!_shotsFromBuffer)
             {
-                args.InsertRange(args.Count - 2, ["-q", "very_high"]);
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                var args = Recorder.ScreenshotArguments(tmp);
+                if (info.Has("-q"))
+                {
+                    args.InsertRange(args.Count - 2, ["-q", "very_high"]);
+                }
+                try
+                {
+                    var r = await MediaTools.RunAsync(info.Path, args, cts.Token);
+                    ok = r.ExitCode == 0 && File.Exists(tmp) && new FileInfo(tmp).Length > 0;
+                    why = ok ? "" : MediaTools.LastLine(r.StdErr);
+                }
+                catch (OperationCanceledException)
+                {
+                    why = "the recorder didn't answer";
+                }
             }
-            var r = await MediaTools.RunAsync(info.Path, args, cts.Token);
-            if (r.ExitCode != 0 || !File.Exists(tmp) || new FileInfo(tmp).Length == 0)
+            if (!ok)
             {
                 TryDelete(tmp);
-                AppLog.Warn("screenshot failed: " + MediaTools.LastLine(r.StdErr));
+                ok = await ShotFromBufferAsync(tmp);
+                if (ok && !_shotsFromBuffer)
+                {
+                    // Don't make every later screenshot wait for the capture that doesn't answer.
+                    _shotsFromBuffer = true;
+                    AppLog.Info($"screenshots come from the clip buffer from now on ({why})");
+                }
+            }
+            if (!ok)
+            {
+                TryDelete(tmp);
+                AppLog.Warn("screenshot failed: " + (why.Length > 0 ? why : "no picture came out of the clip buffer"));
                 Sound(false);
                 return null;
             }

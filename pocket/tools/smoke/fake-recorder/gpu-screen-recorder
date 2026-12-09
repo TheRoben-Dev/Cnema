@@ -37,7 +37,9 @@ while i < len(args):
     else: opts[k] = v
     i += 2
 if "-r" not in opts and opts.get("-o", "").lower().endswith((".jpg", ".jpeg", ".png")):
-    # Screenshot mode: one picture, then exit.
+    # Screenshot mode: one picture, then exit. With the file fake-gsr-shot-hang in XDG_RUNTIME_DIR: never answer, as seen in Game Mode on a ROG Ally.
+    if os.path.exists(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/nonexistent"), "fake-gsr-shot-hang")):
+        time.sleep(600)
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1280x800:rate=1",
                     "-frames:v", "1", opts["-o"]], check=True)
     sys.exit(0)
