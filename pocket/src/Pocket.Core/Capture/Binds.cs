@@ -44,9 +44,12 @@ public static class Binds
             && code is >= 0x100 and < 0x300 && !PadCodes.Values.Contains(code);
     }
 
-    /// <summary>A back button is out of the way enough to be a bind on its own. So are a pad's numbered extra buttons.</summary>
+    /// <summary>
+    /// A back button is out of the way enough to be a bind on its own. So is any button beyond the
+    /// standard set: an 8BitDo Ultimate sends its paddles as BTN_C and BTN_Z ("x132", "x135").
+    /// </summary>
     public static bool IsBackButton(string name) =>
-        name is "l4" or "r4" or "l5" or "r5" or "pl" or "pr" || IsExtra(name, out var code) && code >= 0x2c0;
+        name is "l4" or "r4" or "l5" or "r5" or "pl" or "pr" || IsExtra(name, out _);
 
     /// <summary>Keys nothing else uses, which may be a keyboard bind on their own: F13 to F24, Print Screen, Scroll Lock, Pause.</summary>
     public static bool IsSpareKey(int code) => code is >= 183 and <= 194 or 99 or 70 or 119;

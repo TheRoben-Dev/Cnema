@@ -143,7 +143,9 @@ public class BindsTests
         Assert.Equal("x2c8", Binds.PadName(0x2c8));
         Assert.Equal([0x2c8], Binds.ParsePad(["x2c8"])!);
         Assert.True(Binds.IsBackButton("x2c8"));
-        Assert.False(Binds.IsBackButton("x132"));
+        Assert.True(Binds.IsBackButton("x132"));  // an 8BitDo Ultimate paddle
+        Assert.True(Binds.IsBackButton("x135"));
+        Assert.Equal([0x132], Binds.ParsePad(["x132"])!);
         Assert.Null(Binds.ParsePad(["x999"]));
         var t = new ComboTracker();
         t.Set("shot", Binds.ParsePad(["l4"]), exactModifiers: false);
