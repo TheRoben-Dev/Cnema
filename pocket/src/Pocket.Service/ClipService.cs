@@ -648,6 +648,9 @@ public sealed class ClipService : IDisposable
     }
 
     private bool _shotsFromBuffer;
+    private bool _directShotsFast;
+    /// <summary>A screenshot that takes longer than this shows a later moment than the press.</summary>
+    private static readonly TimeSpan SlowShot = TimeSpan.FromSeconds(Environment.GetEnvironmentVariable("SAVEFILE_POCKET_SLOW_SHOT") is { } v && double.TryParse(v, System.Globalization.CultureInfo.InvariantCulture, out var sec) ? sec : 0.7);
     private bool _noGamescopeShots;
 
     /// <summary>
@@ -730,34 +733,76 @@ public sealed class ClipService : IDisposable
             }
             if (!ok && !_shotsFromBuffer)
             {
+                // The recorder starts a second capture for this, which takes a moment and on some setups
+                // seconds. The first time, the newest frame of the clip buffer is fetched alongside it:
+                // whichever is the picture of the press, not of a few seconds later, is kept.
+                var tmpBuffer = tmp + ".buffer.jpg";
+                var buffer = _directShotsFast ? null : ShotFromBufferAsync(tmpBuffer);
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 var args = Recorder.ScreenshotArguments(tmp);
                 if (info.Has("-q"))
                 {
                     args.InsertRange(args.Count - 2, ["-q", "very_high"]);
                 }
-                try
+                var direct = Task.Run(async () =>
                 {
-                    var r = await MediaTools.RunAsync(info.Path, args, cts.Token);
-                    ok = r.ExitCode == 0 && File.Exists(tmp) && new FileInfo(tmp).Length > 0;
-                    why = ok ? "" : MediaTools.LastLine(r.StdErr);
-                }
-                catch (OperationCanceledException)
+                    try
+                    {
+                        var r = await MediaTools.RunAsync(info.Path, args, cts.Token);
+                        return File.Exists(tmp) && new FileInfo(tmp).Length > 0 && r.ExitCode == 0 ? "" : MediaTools.LastLine(r.StdErr) is { Length: > 0 } line ? line : "no picture";
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return "the recorder didn't answer";
+                    }
+                });
+                var quick = await Task.WhenAny(direct, Task.Delay(SlowShot)) == direct;
+                var buffered = buffer != null && await buffer;
+                if (quick || !buffered)
                 {
-                    why = "the recorder didn't answer";
+                    why = await direct;
+                    ok = why.Length == 0;
+                    if (ok && quick)
+                    {
+                        _directShotsFast = true;
+                    }
+                    else if (ok && _directShotsFast)
+                    {
+                        _directShotsFast = false;  // it got slow: compare again next time
+                    }
+                    if (!ok && buffer == null)
+                    {
+                        _directShotsFast = false;
+                        buffered = await ShotFromBufferAsync(tmpBuffer);
+                    }
+                    if (!ok && buffered)
+                    {
+                        TryDelete(tmp);
+                        File.Move(tmpBuffer, tmp);
+                        ok = true;
+                        from = "the clip buffer";
+                        _shotsFromBuffer = true;
+                        AppLog.Info($"screenshots come from the clip buffer from now on ({why})");
+                    }
                 }
+                else
+                {
+                    // The buffer had the picture long before the second capture: use it, now and from here on.
+                    cts.Cancel();
+                    await direct;
+                    TryDelete(tmp);
+                    File.Move(tmpBuffer, tmp);
+                    ok = true;
+                    from = "the clip buffer";
+                    _shotsFromBuffer = true;
+                    AppLog.Info($"screenshots come from the clip buffer from now on (the recorder needed more than {SlowShot.TotalSeconds:0.#} s for one)");
+                }
+                TryDelete(tmpBuffer);
             }
-            if (!ok)
+            else if (!ok)
             {
-                TryDelete(tmp);
                 from = "the clip buffer";
                 ok = await ShotFromBufferAsync(tmp);
-                if (ok && !_shotsFromBuffer)
-                {
-                    // Don't make every later screenshot wait for the capture that doesn't answer.
-                    _shotsFromBuffer = true;
-                    AppLog.Info($"screenshots come from the clip buffer from now on ({why})");
-                }
             }
             if (!ok)
             {

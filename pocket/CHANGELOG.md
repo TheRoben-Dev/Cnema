@@ -4,6 +4,7 @@ What's new in Savefile Pocket, newest first. The app shows the same list under S
 
 ## 0.1.0
 
+- Screenshots show the moment you pressed the button. Where taking one straight from the screen is slow, the picture now comes from the clip buffer instead.
 - An extra controller button, such as an 8BitDo Ultimate paddle (shown as Button 50 and Button 53), can now be a clip or screenshot button on its own.
 - A short rumble on the controller when a clip or screenshot is saved (Settings › Buttons).
 - Select several clips or screenshots at once (a clip's menu › Select several) to favourite, send or delete them together.

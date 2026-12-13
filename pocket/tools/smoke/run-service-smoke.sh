@@ -27,7 +27,7 @@ unset DISPLAY
 "$CLI" service > "$WORK/service.out" 2>&1 &
 PID=$!
 COMP=""
-cleanup() { kill "$PID" $COMP 2>/dev/null || true; wait "$PID" 2>/dev/null || true; rm -rf "$WORK"; }
+cleanup() { kill "$PID" $COMP 2>/dev/null || true; wait "$PID" 2>/dev/null || true; [ -n "${SMOKE_KEEP_LOG:-}" ] && grep -i "screenshot" "$XDG_DATA_HOME"/savefile-pocket/logs/service.log; rm -rf "$WORK"; }
 trap cleanup EXIT
 sleep 3
 if ! "$CLI" status --json | grep -q "Waiting for the screen"; then
