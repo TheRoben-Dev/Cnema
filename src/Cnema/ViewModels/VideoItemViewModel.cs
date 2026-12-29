@@ -5,6 +5,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Cnema.ViewModels;
 
+/// <summary>What a card shows about Lightcone: sent, on its way or failed, and the words for its tip.</summary>
+public sealed record LightconeMark(Services.LightconeSendState State, string Text);
+
 public sealed partial class VideoItemViewModel : ObservableObject
 {
     public VideoEntry Entry { get; private set; }
@@ -95,6 +98,22 @@ public sealed partial class VideoItemViewModel : ObservableObject
     partial void OnHasSeenChanged(bool value) => OnPropertyChanged(nameof(ShowTags));
     public bool IsBackedUp => BackedUp?.Invoke(Entry) == true;
     public void RefreshBackup() => OnPropertyChanged(nameof(IsBackedUp));
+
+    // ---------- Lightcone ----------
+    /// <summary>Where this video is on its way to Lightcone; set by the main view model. Null: nowhere, or the feature is off.</summary>
+    public static Func<VideoEntry, LightconeMark?>? InLightcone { get; set; }
+    private LightconeMark? Lightcone => InLightcone?.Invoke(Entry);
+    public bool IsSentToLightcone => Lightcone is { State: Services.LightconeSendState.Sent };
+    public bool IsGoingToLightcone => Lightcone is { State: Services.LightconeSendState.Waiting or Services.LightconeSendState.Sending };
+    public bool IsLightconeFailed => Lightcone is { State: Services.LightconeSendState.Failed };
+    public string? LightconeText => Lightcone?.Text;
+    public void RefreshLightcone()
+    {
+        OnPropertyChanged(nameof(IsSentToLightcone));
+        OnPropertyChanged(nameof(IsGoingToLightcone));
+        OnPropertyChanged(nameof(IsLightconeFailed));
+        OnPropertyChanged(nameof(LightconeText));
+    }
     public bool HasPeople => PeopleEnabled && Entry.People.Count > 0;
     /// <summary>"with Alex, Sam and Mira".</summary>
     public string PeopleText => HasPeople ? F("with {0}", JoinNames(Entry.People)) : "";

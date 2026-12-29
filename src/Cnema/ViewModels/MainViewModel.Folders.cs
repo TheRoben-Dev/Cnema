@@ -299,6 +299,7 @@ public sealed partial class MainViewModel
             CollectionPathChanged(from, to);
             EditStore.Move(from, to);
             _backup.Moved(from, to);
+            _lightcone.Moved(from, to);
             _items.Remove(from);
         }
         foreach (var key in _items.Keys.Where(k => !_settings.Current.Folders.Any(f => Under(k, f))).ToList())

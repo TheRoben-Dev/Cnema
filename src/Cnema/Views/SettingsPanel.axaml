@@ -1382,6 +1382,67 @@
                 </Border>
               </StackPanel>
   
+              <!-- ==== Lightcone ==== -->
+              <StackPanel Spacing="12" IsVisible="{Binding IsLightconePage}">
+                <TextBlock Classes="pagehead" Text="Lightcone" IsVisible="{Binding IsSearching}" />
+                <TextBlock Classes="label" svc:Tr.Text="YOUR LIGHTCONE SERVER" />
+                <Border Classes="group">
+                  <StackPanel>
+                    <Grid Classes="row" ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2">
+                        <TextBlock svc:Tr.Text="Send clips to Lightcone" />
+                        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="Puts a Send button on your clips. They go to your own Lightcone server, where everyone with an account can watch them, and nowhere else." />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding FeatureLightcone}" />
+                    </Grid>
+                    <Border Classes="sep" />
+                    <!-- connected -->
+                    <Grid Classes="row" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.IsConnected}">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.ConnectionTitle}" TextWrapping="Wrap" />
+                        <TextBlock Classes="dim" FontSize="11" Text="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.ConnectionAddress}" TextWrapping="Wrap" />
+                      </StackPanel>
+                      <Button Grid.Column="1" Classes="soft" svc:Tr.Content="Test" Margin="8,0" IsEnabled="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.IsIdle}" Command="{Binding #Root.((vm:MainViewModel)DataContext).TestLightconeCommand}" />
+                      <Button Grid.Column="2" Classes="soft" svc:Tr.Content="Disconnect" IsEnabled="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.IsIdle}" Command="{Binding #Root.((vm:MainViewModel)DataContext).DisconnectLightconeCommand}" />
+                    </Grid>
+                    <!-- not connected -->
+                    <Grid Classes="row" IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.IsDisconnected}" IsEnabled="{Binding FeatureLightcone}">
+                      <StackPanel Spacing="10">
+                      <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Danger}" IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.NeedsConnecting}"
+                                 svc:Tr.Text="Lightcone no longer accepts Savefile's key. Get a new code to carry on; waiting clips are sent after that." />
+                      <Grid ColumnDefinitions="*,12,150">
+                        <StackPanel Spacing="4">
+                          <TextBlock FontSize="12" svc:Tr.Text="Server address" />
+                          <TextBox x:Name="LightconeAddress" Text="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.Address}" Watermark="http://192.168.1.20:8650" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="4">
+                          <TextBlock FontSize="12" svc:Tr.Text="Code" />
+                          <TextBox x:Name="LightconeCode" Text="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.Code}" Watermark="123456" />
+                        </StackPanel>
+                      </Grid>
+                      <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
+                                   svc:Tr.Text="Get the code in Lightcone: Settings › Game clips › Connect Savefile › Get a code. It works once, for 15 minutes." />
+                        <Button Grid.Column="1" Classes="accent" svc:Tr.Content="Connect" IsEnabled="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.IsIdle}" Command="{Binding #Root.((vm:MainViewModel)DataContext).ConnectLightconeCommand}" />
+                      </Grid>
+                      </StackPanel>
+                    </Grid>
+                    <Border Classes="sep" />
+                    <Grid Classes="row" ColumnDefinitions="*,Auto" IsEnabled="{Binding FeatureLightcone}">
+                      <StackPanel Spacing="2">
+                        <TextBlock svc:Tr.Text="Send new clips automatically" />
+                        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="Every clip goes to Lightcone as soon as it's saved. Titles Savefile came up with stay here, since nobody has read them yet." />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding FeatureLightconeAuto}" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+                <TextBlock FontSize="12" TextWrapping="Wrap" Margin="4,0" Text="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.Status}" IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.HasStatus}"
+                           Classes.err="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.IsError}" Classes.dim="{Binding !#Root.((vm:MainViewModel)DataContext).Lightcone.IsError}" />
+                <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Margin="4,0"
+                           svc:Tr.Text="Sent with a clip: its title, game, tags and when it was recorded. Never sent: friends, notes, transcripts, voices and text read off the screen. Deleting a clip in Savefile doesn't delete it in Lightcone." />
+              </StackPanel>
+
               <!-- ==== Accessibility ==== -->
               <StackPanel Spacing="12" IsVisible="{Binding IsAccessibilityPage}">
                 <TextBlock Classes="pagehead" svc:Tr.Text="Accessibility" IsVisible="{Binding IsSearching}" />

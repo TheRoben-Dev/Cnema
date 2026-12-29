@@ -297,6 +297,24 @@ public static partial class RecorderService
         return list;
     }
 
+    /// <summary>
+    /// The Steam app id of a copied clip, from the clip folders copied so far ("clip_1085660_20261228_211403") and the
+    /// time in the copy's name ("Destiny 2 2026-12-28 21-14-03"). Null when it isn't certain.
+    /// </summary>
+    public static int? SteamAppId(IEnumerable<string> converted, string file)
+    {
+        var stamp = StampAtEnd().Match(System.IO.Path.GetFileNameWithoutExtension(file));
+        if (!stamp.Success) return null;
+        var (date, time) = (stamp.Groups[1].Value.Replace("-", ""), stamp.Groups[2].Value.Replace("-", ""));
+        var ids = converted.Select(c => SteamClipName().Match(c))
+            .Where(m => m.Success && m.Groups[2].Value == date && m.Groups[3].Value == time)
+            .Select(m => m.Groups[1].Value).Distinct().ToList();
+        return ids.Count == 1 && int.TryParse(ids[0], out var id) ? id : null;
+    }
+
+    [GeneratedRegex(@"(\d{4}-\d{2}-\d{2}) (\d{2}-\d{2}-\d{2})$")]
+    private static partial Regex StampAtEnd();
+
     private static string SafeName(string s)
     {
         foreach (var c in System.IO.Path.GetInvalidFileNameChars().Concat(new[] { ':', '/', '\\', '?', '*', '"', '<', '>', '|' }))

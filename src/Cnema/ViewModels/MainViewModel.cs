@@ -253,6 +253,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             $"Clipping: enabled={clip.Enabled} state={Clips.State} mode={Clips.CaptureMode ?? "-"} encoder={Clips.Encoder ?? "-"} error={Clips.Error ?? "-"} detail={Clips.ErrorDetail ?? "-"}",
             $"Clip settings: {clip.Seconds}s {clip.Fps}fps height={clip.Height} {clip.BitrateMbps}Mbps codec={clip.Codec} hw={clip.HardwareEncoder} audio1={(clip.Audio1 is null ? "-" : "set")} audio2={(clip.Audio2 is null ? "-" : "set")} hotkey={clip.HotkeyText} hotkeyRefused={_hotkeyRefused} extraHotkeys={clip.ExtraHotkeys.Count} extraRefused={_refusedExtras.Count}",
             CaptureDiagnostics(),
+            LightconeDiagnostics(),
             SmartDiagnostics(),
             "",
             "--- log ---",
@@ -552,6 +553,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CutGuide.NameOf = s => Features.Voices && s.Ms >= TagMs && SureOf(s.Vec) is { } name && name != VoiceStore.MeKey ? name : null;
         MontageService.KnownBestMoment = path => Features.Highlights && _items.TryGetValue(path, out var v) && v.Entry.Smart is { BestMs: >= 0 } sm ? sm.BestMs : null;
         Player.Finished += OnPlayerFinished;
+        HookLightcone();
         VideoItemViewModel.BackedUp = e => Features.Backup && _backup.IsBackedUp(e);
         // A file renamed or moved outside the app keeps its collections and remembered edits.
         _library.EntryMoved += (from, to) => Dispatcher.UIThread.Post(() =>
@@ -559,6 +561,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             CollectionPathChanged(from, to);
             EditStore.Move(from, to);
             _backup.Moved(from, to);
+            _lightcone.Moved(from, to);
         });
         MigrateFolderMode();
         RebuildFolders();
@@ -573,6 +576,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(string.Empty);
         Player.RefreshTexts();
         Exports.RefreshTexts();
+        Lightcone.RefreshTexts();
         SettingsEditor?.RefreshTexts();
         BackgroundStateChanged?.Invoke();
     }
@@ -605,6 +609,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         LoadWrappedSongs();
         StartWrappedSeason();
         ResumeWrapped();
+        ApplyLightcone();
         await RescanAsync();
         await RunStorageCleanupAsync();
         await ImportRecordersAtLaunchAsync();
@@ -1019,6 +1024,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 _items[newPath] = item;
                 CollectionPathChanged(oldPath, newPath);
                 _backup.Moved(oldPath, newPath);
+                _lightcone.Moved(oldPath, newPath);
             }
         }
         catch (InvalidOperationException ex)
@@ -1232,6 +1238,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         QueueAutoBackup();
         var (savedText, milestone) = SavedToastText(path);
         ShowSavedToast(savedText, milestone);
+        SendSavedClip(path);
         NotifySaved(T("Clip saved"), F("Last {0} · {1}", LengthText(seconds), Path.GetFileName(path)), path);
         _ = RescanAsync();
         _ = CleanupAfterSaveAsync();
@@ -1251,6 +1258,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         _toastCts?.Cancel();
         var cts = _toastCts = new CancellationTokenSource();
+        ToastSendPath = null;
         Toast = text;
         ToastMochi = mochi;
         _ = Task.Delay(TimeSpan.FromSeconds(seconds), cts.Token).ContinueWith(_ => Dispatcher.UIThread.Post(() => Toast = null),
@@ -1275,6 +1283,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnCostsChanged();
         _ = editor.LoadDevicesAsync();
         _ = editor.LoadStorageUsageAsync();
+        Lightcone.ShowStatus("", false);
+        if (Features.Lightcone) _ = TestLightconeAsync();
     }
 
     /// <summary>From the editor's Effects panel: Settings, opened on the Editing page.</summary>
@@ -1385,6 +1395,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SavePlaytime();
         _quitting = true;
         Exports.CancelAll();
+        _ = _lightcone.StopAsync(); // what isn't finished carries on next time
         _hotkey.Dispose();
         RegisterExtraHotkeys(null);
         Clips.Dispose();

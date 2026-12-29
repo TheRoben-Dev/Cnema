@@ -2,6 +2,13 @@
 
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
+## 0.57.0
+- New: **send clips to your own Lightcone server**. Switch it on in Settings › Lightcone, type the server's address and a code from Lightcone (Settings › Game clips › Connect Savefile › Get a code), and clips get a "Send to Lightcone" button: in the right-click menu, for selected videos, in the Quick player, on the "Clip saved" message, and on the editor's Export page for the trimmed and edited version. It needs Lightcone Server 0.1.0-test.10 or newer, and it's off until you switch it on.
+- Clips are sent in the background, one at a time, and in full quality. If the connection drops or you quit Savefile, they continue where they were. A small mark on the clip shows whether it's on its way, sent or failed, and once it's there you can open it in Lightcone or copy its link.
+- "Send new clips automatically" sends every clip as soon as it's saved (off by default).
+- Lightcone gets a clip's title, game, tags and recording time. Friends, notes, transcripts, voices and text read off the screen are never sent. Savefile shows you the titles before the first send, and again whenever one names a friend.
+- Deleting a clip in Savefile doesn't delete it in Lightcone.
+
 ## 0.56.1
 - The new theme is now called **Dossier**, its real name. If you picked it in 0.56.0, Savefile keeps it on for you.
 

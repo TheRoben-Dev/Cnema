@@ -37,6 +37,9 @@ public sealed partial class MainViewModel
             case LinuxDesktop.ActionTrim when file is not null:
                 _ = OpenFileAsync(file, true);
                 break;
+            case LinuxDesktop.ActionLightcone when file is not null:
+                _ = SendFileToLightconeAsync(file);
+                break;
             case LinuxDesktop.ActionFolder when file is not null:
                 _ = LinuxDesktop.ShowInFolderAsync(file, token);
                 break;
@@ -55,13 +58,15 @@ public sealed partial class MainViewModel
             PlatformShell.Notify(title, body);
             return;
         }
-        var buttons = new[]
+        var buttons = new List<LinuxDesktop.Button>
         {
-            new LinuxDesktop.Button(LinuxDesktop.ActionDefault, T("Open")),
-            new LinuxDesktop.Button(LinuxDesktop.ActionOpen, T("Open")),
-            new LinuxDesktop.Button(LinuxDesktop.ActionTrim, T("Trim")),
-            new LinuxDesktop.Button(LinuxDesktop.ActionFolder, T("Show in folder")),
+            new(LinuxDesktop.ActionDefault, T("Open")),
+            new(LinuxDesktop.ActionOpen, T("Open")),
+            new(LinuxDesktop.ActionTrim, T("Trim")),
         };
+        // Sent by itself already: no button for it.
+        if (ShowLightcone && !SendsNewClips) buttons.Add(new(LinuxDesktop.ActionLightcone, T("Send to Lightcone")));
+        buttons.Add(new(LinuxDesktop.ActionFolder, T("Show in folder")));
         // No notification server (Steam Game Mode): the in-app message already said it, as before.
         _ = LinuxDesktop.NotifyAsync(title, body, path, buttons);
     }

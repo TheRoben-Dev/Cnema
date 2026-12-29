@@ -402,6 +402,19 @@ public partial class MainWindow : Window
     private void OnRevealItemClick(object? sender, RoutedEventArgs e) =>
         Vm?.RevealCommand.Execute((sender as Control)?.DataContext as VideoItemViewModel);
 
+    private void OnSendToLightconeClick(object? sender, RoutedEventArgs e) =>
+        Vm?.SendToLightconeCommand.Execute((sender as Control)?.DataContext as VideoItemViewModel);
+
+    private void OnOpenInLightconeClick(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is VideoItemViewModel item) Vm?.OpenInLightcone(item);
+    }
+
+    private void OnCopyLightconeLinkClick(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is VideoItemViewModel item) _ = Vm?.CopyLightconeLinkOf(item);
+    }
+
     private void OnEditItemClick(object? sender, RoutedEventArgs e) =>
         Vm?.BeginEditCommand.Execute((sender as Control)?.DataContext as VideoItemViewModel);
 
@@ -484,6 +497,12 @@ public partial class MainWindow : Window
                 case "similar":
                     mi.IsVisible = vm.ShowVisual;
                     mi.IsEnabled = vm.CanFindSimilar(item);
+                    break;
+                case "lightcone":
+                    mi.IsVisible = vm.ShowLightcone;
+                    break;
+                case "lightcone-link":
+                    mi.IsVisible = vm.HasLightconeLink(item);
                     break;
                 case "uncollect":
                     mi.IsVisible = vm.ShowCollections && vm.IsInCollectionView;

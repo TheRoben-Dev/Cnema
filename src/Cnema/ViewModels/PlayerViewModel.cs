@@ -505,10 +505,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     /// <summary>Set while the export queue is switched on: exports then run in the background, one at a time.</summary>
     public ExportQueueViewModel? Queue { get; set; }
 
-    [RelayCommand]
-    private async Task ExportAsync()
+    /// <summary>What an export will do, worked out from the editor as it is now.</summary>
+    private sealed record ExportPlan(string Source, long Start, long End, List<(long In, long Out)> Parts, TrimMode Mode, EffectsSpec Effects, IReadOnlyList<int>? Audio);
+
+    /// <summary>Null (after saying why) when there's nothing to export or nothing to export it with.</summary>
+    private ExportPlan? PlanExport(bool wholeIsFine = false)
     {
-        if (Current is null || IsExporting) return;
+        if (Current is null) return null;
         var start = (long)EffectiveIn;
         var end = (long)EffectiveOut;
         // Parts added with "Add part", plus the current selection if there is one, in time order.
@@ -516,19 +519,39 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if (parts.Count > 0 && HasRange && end - start >= 100) parts.Add((start, end));
         parts.Sort();
         if (parts.Count == 1) { (start, end) = parts[0]; parts.Clear(); }
-        if (parts.Count == 0 && end - start < 100) { ShowToast(T("Set an in and out point first (I / O).")); return; }
+        if (wholeIsFine && parts.Count == 0 && end - start < 100) { start = 0; end = (long)Duration; }
+        if (parts.Count == 0 && end - start < 100) { ShowToast(T("Set an in and out point first (I / O).")); return null; }
         if (ToolLocator.Ffmpeg is null)
         {
             ShowToast(OperatingSystem.IsMacOS() ? T("ffmpeg not found. Install with: brew install ffmpeg")
                                                 : T("ffmpeg not found. Install it and make sure it is on PATH."));
-            return;
+            return null;
         }
-
         // Effects mean re-encoding, whatever Lossless / Precise says.
         var fx = BuildEffects();
-        var withFx = !fx.IsEmpty;
-        var mode = PreciseExport || withFx ? TrimMode.Precise : TrimMode.Lossless;
-        var src = Current.Entry.Path;
+        return new ExportPlan(Current.Entry.Path, start, end, parts, PreciseExport || !fx.IsEmpty ? TrimMode.Precise : TrimMode.Lossless, fx, AudioSelection);
+    }
+
+    /// <summary>The export itself, to run now or in the queue.</summary>
+    private Func<IProgress<double>, CancellationToken, Task> WorkFor(ExportPlan plan, string target)
+    {
+        var (src, start, end, parts, mode, fx, audio) = plan;
+        if (!fx.IsEmpty)
+        {
+            var ranges = parts.Count > 0 ? parts : new List<(long, long)> { (start, end) };
+            var job = new RenderJob(src, target, ranges, audio, fx, null, SourceChapters());
+            return (progress, ct) => RenderService.RenderAsync(job, progress, ct);
+        }
+        if (parts.Count > 0) return (progress, ct) => TrimService.ExportSegmentsAsync(src, target, parts, mode, progress, ct, audio);
+        var chapters = ChaptersFor(start, end);
+        return (progress, ct) => TrimService.ExportAsync(src, target, start, end, mode, progress, ct, audio, chapters);
+    }
+
+    [RelayCommand]
+    private async Task ExportAsync()
+    {
+        if (Current is null || IsExporting || PlanExport() is not { } plan) return;
+        var (src, start, end, parts, mode, fx, _) = plan;
         var stamp = parts.Count > 0
             ? $"{parts.Count} parts"
             : $"{TrimTimeline.FormatTime(start)}-{TrimTimeline.FormatTime(end)}".Replace(':', '.');
@@ -542,24 +565,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             ShowToast(T("Pick a different file name; the source can't be overwritten."));
             return;
         }
-
-        var audio = AudioSelection;
-        Func<IProgress<double>, CancellationToken, Task> work;
-        if (withFx)
-        {
-            var ranges = parts.Count > 0 ? parts : new List<(long, long)> { (start, end) };
-            var job = new RenderJob(src, target, ranges, audio, fx, null, SourceChapters());
-            work = (progress, ct) => RenderService.RenderAsync(job, progress, ct);
-        }
-        else if (parts.Count > 0)
-            work = (progress, ct) => TrimService.ExportSegmentsAsync(src, target, parts, mode, progress, ct, audio);
-        else
-        {
-            var chapters = ChaptersFor(start, end);
-            work = (progress, ct) => TrimService.ExportAsync(src, target, start, end, mode, progress, ct, audio, chapters);
-        }
-        var detail = (parts.Count > 0 ? F("{0} parts", parts.Count) : T("Clip")) + (withFx ? " · " + P(EffectsCount, "{0} effect", "{0} effects") : "");
-        await RunExportAsync(target, detail, work, () => F("Exported {0}", Path.GetFileName(target)), reveal: false);
+        var detail = (parts.Count > 0 ? F("{0} parts", parts.Count) : T("Clip")) + (fx.IsEmpty ? "" : " · " + P(EffectsCount, "{0} effect", "{0} effects"));
+        await RunExportAsync(target, detail, WorkFor(plan, target), () => F("Exported {0}", Path.GetFileName(target)), reveal: false);
     }
 
     /// <summary>Share presets: re-encode the selection (or the whole video) for a place with limits.</summary>
@@ -594,11 +601,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     /// <summary>Runs an export here with a progress bar, or hands it to the export queue.</summary>
     private async Task RunExportAsync(
-        string target, string detail, Func<IProgress<double>, CancellationToken, Task> work, Func<string> doneText, bool reveal)
+        string target, string detail, Func<IProgress<double>, CancellationToken, Task> work, Func<string> doneText, bool reveal, bool temporary = false)
     {
         if (Queue is { } queue)
         {
-            queue.Add(target, detail, work, doneText);
+            queue.Add(target, detail, work, doneText, temporary);
             ShowToast(queue.PendingCount > 1
                 ? F("Added to the export queue ({0} to go).", queue.PendingCount)
                 : T("Exporting in the background. Keep editing if you like."));
@@ -613,7 +620,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
             var progress = new Progress<double>(p => ExportProgress = p * 100);
             await work(progress, _exportCts.Token);
             ShowToast(doneText());
-            Exported?.Invoke(target);
+            if (!temporary) Exported?.Invoke(target);
             if (reveal) PlatformShell.Reveal(target);
         }
         catch (OperationCanceledException) { ShowToast(T("Export cancelled.")); }

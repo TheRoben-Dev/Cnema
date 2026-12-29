@@ -244,20 +244,21 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     // ---------- pages ----------
-    public static LocalizedText[] PageNames { get; } = LocalizedText.List("General", "Library", "Clipping", "Editing", "Memories", "Smart features", "Backup", "Accessibility");
-    public static SettingsPage[] Pages { get; } = PageNames.Zip(new[] { "IcSettings", "IcLibrary", "IcFilm", "IcEdit", "IcStar", "IcSparkle", "IcCloud", "IcEye" },
+    public static LocalizedText[] PageNames { get; } = LocalizedText.List("General", "Library", "Clipping", "Editing", "Memories", "Smart features", "Backup", "Lightcone", "Accessibility");
+    public static SettingsPage[] Pages { get; } = PageNames.Zip(new[] { "IcSettings", "IcLibrary", "IcFilm", "IcEdit", "IcStar", "IcSparkle", "IcCloud", "IcSend", "IcEye" },
         (name, icon) => new SettingsPage(name, icon)).ToArray();
     public const int EditingPage = 3;
+    public const int LightconePage = 7;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsGeneralPage), nameof(IsLibraryPage), nameof(IsClippingPage), nameof(IsEditingPage), nameof(IsMemoriesPage),
-        nameof(IsSmartPage), nameof(IsBackupPage), nameof(IsAccessibilityPage), nameof(ShowClippingSettings), nameof(ShowClippingOffNotice))]
+        nameof(IsSmartPage), nameof(IsBackupPage), nameof(IsLightconePage), nameof(IsAccessibilityPage), nameof(ShowClippingSettings), nameof(ShowClippingOffNotice))]
     private int _page;
 
     /// <summary>Words typed in the search box: every page shows, with only the settings that match (filtered by the view).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSearching), nameof(IsGeneralPage), nameof(IsLibraryPage), nameof(IsClippingPage), nameof(IsEditingPage), nameof(IsMemoriesPage),
-        nameof(IsSmartPage), nameof(IsBackupPage), nameof(IsAccessibilityPage), nameof(ShowClippingSettings), nameof(ShowClippingOffNotice))]
+        nameof(IsSmartPage), nameof(IsBackupPage), nameof(IsLightconePage), nameof(IsAccessibilityPage), nameof(ShowClippingSettings), nameof(ShowClippingOffNotice))]
     private string _search = "";
     public bool IsSearching => Search.Trim().Length > 0;
 
@@ -269,7 +270,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool IsMemoriesPage => On(4);
     public bool IsSmartPage => On(5);
     public bool IsBackupPage => On(6);
-    public bool IsAccessibilityPage => On(7);
+    public bool IsLightconePage => On(LightconePage);
+    public bool IsAccessibilityPage => On(8);
     public bool ShowClippingSettings => IsClippingPage && FeatureClipping;
     public bool ShowClippingOffNotice => IsClippingPage && !FeatureClipping;
 
@@ -576,7 +578,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             Notes = FeatureNotes, DragOut = FeatureDragOut, DragDiscord = FeatureDragDiscord, DiscordNitro = FeatureDiscordNitro, Bin = FeatureBin, Recorders = FeatureRecorders,
             ZoomPan = FeatureZoomPan, Blur = FeatureBlur, Music = FeatureMusic, Montage = FeatureMontage, BeatFx = FeatureBeatFx,
             RecoverSessions = FeatureRecoverSessions,
-            Rewatch = FeatureRewatch, FriendShelf = FeatureFriendShelf, OnThisDay = FeatureOnThisDay, People = FeaturePeople, Milestones = FeatureMilestones, Recap = FeatureRecap, PlayAll = FeaturePlayAll, Backup = FeatureBackup, SeveralFolders = FeatureSeveralFolders,
+            Rewatch = FeatureRewatch, FriendShelf = FeatureFriendShelf, OnThisDay = FeatureOnThisDay, People = FeaturePeople, Milestones = FeatureMilestones, Recap = FeatureRecap, PlayAll = FeaturePlayAll, Backup = FeatureBackup, Lightcone = FeatureLightcone, LightconeAuto = FeatureLightconeAuto, SeveralFolders = FeatureSeveralFolders,
             Highlights = FeatureHighlights, SmartTitles = FeatureSmartTitles, AutoTitles = FeatureAutoTitles && FeatureSmartTitles,
             Speech = FeatureSpeech, Visual = FeatureVisual, Mascot = FeatureMascot, MakeRoom = FeatureMakeRoom, RewatchReminders = FeatureRewatchReminders, Badges = FeatureBadges, Playtime = FeaturePlaytime, MochiSaves = FeatureMochiSaves, MochiEmpty = FeatureMochiEmpty, MochiBadges = FeatureMochiBadges, MochiSeasonal = FeatureMochiSeasonal, MochiSleepy = FeatureMochiSleepy, MochiFollow = FeatureMochiFollow, Mochi3D = FeatureMochi3D, MochiPoke = FeatureMochiPoke, MochiBackup = FeatureMochiBackup, MochiHelper = FeatureMochiHelper,
             Splash = FeatureSplash, Laughs = FeatureLaughs, ScreenText = FeatureScreenText, Voices = FeatureVoices, VoicePoints = FeatureVoicePoints, Wrapped = FeatureWrapped,

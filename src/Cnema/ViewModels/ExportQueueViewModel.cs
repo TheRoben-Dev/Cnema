@@ -18,7 +18,7 @@ public sealed partial class ExportJobViewModel : ObservableObject
     internal CancellationTokenSource Cts { get; } = new();
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsRunning), nameof(IsFinished), nameof(IsDone), nameof(IsFailed), nameof(CanCancel))]
+    [NotifyPropertyChangedFor(nameof(IsRunning), nameof(IsFinished), nameof(IsDone), nameof(CanReveal), nameof(IsFailed), nameof(CanCancel))]
     private ExportState _state;
     [ObservableProperty] private double _progress;
     [ObservableProperty] private string _status = T("Waiting");
@@ -26,6 +26,9 @@ public sealed partial class ExportJobViewModel : ObservableObject
     public bool IsRunning => State == ExportState.Running;
     public bool IsFinished => State is ExportState.Done or ExportState.Failed or ExportState.Cancelled;
     public bool IsDone => State == ExportState.Done;
+    /// <summary>The file is only made to be sent somewhere, so there's nothing to show in a folder.</summary>
+    public bool IsTemporary { get; internal init; }
+    public bool CanReveal => IsDone && !IsTemporary;
     public bool IsFailed => State == ExportState.Failed;
     public bool CanCancel => State is ExportState.Waiting or ExportState.Running;
 
@@ -79,9 +82,10 @@ public sealed partial class ExportQueueViewModel : ObservableObject
     public bool IsTarget(string path) =>
         Jobs.Any(j => j.CanCancel && string.Equals(j.Target, path, StringComparison.OrdinalIgnoreCase));
 
-    public ExportJobViewModel Add(string target, string detail, Func<IProgress<double>, CancellationToken, Task> work, Func<string> doneText)
+    public ExportJobViewModel Add(string target, string detail, Func<IProgress<double>, CancellationToken, Task> work, Func<string> doneText,
+        bool temporary = false)
     {
-        var job = new ExportJobViewModel(target, detail, work, doneText);
+        var job = new ExportJobViewModel(target, detail, work, doneText) { IsTemporary = temporary };
         Jobs.Add(job);
         Raise();
         _ = PumpAsync();

@@ -518,6 +518,12 @@
             <Border Classes="fxcard">
               <StackPanel Spacing="8">
                 <TextBlock Classes="label" svc:Tr.Text="SHARE" />
+                <Button Classes="preset" Command="{Binding SendEditedCommand}" IsVisible="{Binding ShowLightcone}">
+                  <StackPanel Spacing="1">
+                    <TextBlock svc:Tr.Text="Send to Lightcone" FontSize="12" FontWeight="SemiBold" />
+                    <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="The trimmed and edited version, in full quality" />
+                  </StackPanel>
+                </Button>
                 <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="Converts the selection (or the whole video) and saves it next to the original." />
                 <Button Classes="preset" Command="{Binding ShareCommand}" CommandParameter="Discord10">
                   <StackPanel Spacing="1">
