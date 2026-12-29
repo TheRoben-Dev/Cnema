@@ -386,6 +386,7 @@ public sealed partial class MainViewModel
                         _items[newPath] = item;
                         CollectionPathChanged(oldPath, newPath);
                         _backup.Moved(oldPath, newPath);
+                        _lightcone.Moved(oldPath, newPath);
                     }
                     e.Title = null; e.TitleAuto = false;
                 }
@@ -430,6 +431,7 @@ public sealed partial class MainViewModel
                     _items[restored] = item;
                     CollectionPathChanged(now, restored);
                     _backup.Moved(now, restored);
+                    _lightcone.Moved(now, restored);
                 }
                 catch (Exception ex) { Log.Warn($"Undo rename of {now}: {ex.Message}"); continue; }
             }

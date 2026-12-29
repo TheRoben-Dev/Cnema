@@ -57,7 +57,7 @@
                       <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap" Classes.err="{Binding IsFailed}" Classes.dim="{Binding !IsFailed}" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="6,0,0,0">
-                      <Button Classes="ghost" Padding="6" svc:Tr.Tip="Show in folder" IsVisible="{Binding IsDone}"
+                      <Button Classes="ghost" Padding="6" svc:Tr.Tip="Show in folder" IsVisible="{Binding CanReveal}"
                               Command="{Binding #Root.((vm:MainViewModel)DataContext).Exports.RevealCommand}" CommandParameter="{Binding}">
                         <PathIcon Data="{StaticResource IcFolder}" Width="13" Height="13" />
                       </Button>
@@ -78,6 +78,60 @@
         </ScrollViewer>
         <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Margin="4,0"
                    svc:Tr.Text="Exports run one at a time while you keep working. Quitting Savefile stops them." />
+      </StackPanel>
+    </DataTemplate>
+    <!-- Clips on their way to Lightcone, shown from the Lightcone button in the library and the editor -->
+    <DataTemplate DataType="vm:LightconeViewModel" x:DataType="vm:LightconeViewModel">
+      <StackPanel Width="380" Spacing="6">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="label" svc:Tr.Text="SENDING TO LIGHTCONE" VerticalAlignment="Center" Margin="4,0,0,0" />
+          <Button Grid.Column="1" Classes="ghost" FontSize="11" svc:Tr.Content="Clear finished" Padding="8,3"
+                  IsVisible="{Binding HasFinished}" Command="{Binding #Root.((vm:MainViewModel)DataContext).ClearLightconeCommand}" />
+        </Grid>
+        <Border Classes="fxcard" Padding="10,8" IsVisible="{Binding IsDisconnected}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" svc:Tr.Text="Savefile isn't connected to Lightcone. Clips wait here until it is." />
+            <Button Grid.Column="1" Classes="soft" Margin="8,0,0,0" svc:Tr.Content="Connect…" Command="{Binding #Root.((vm:MainViewModel)DataContext).OpenLightconeSettingsCommand}" />
+          </Grid>
+        </Border>
+        <ScrollViewer MaxHeight="420">
+          <ItemsControl ItemsSource="{Binding Sends}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:LightconeSendViewModel">
+                <Border Classes="fxcard" Margin="0,0,0,6" Padding="10,8">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="3">
+                      <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                      <TextBlock Classes="dim" Text="{Binding Detail}" FontSize="11" />
+                      <ProgressBar Value="{Binding Progress, Mode=OneWay}" Height="4" MinHeight="4" CornerRadius="{DynamicResource R2}" Margin="0,3,0,1" IsVisible="{Binding IsSending}" />
+                      <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap" Classes.err="{Binding IsFailed}" Classes.dim="{Binding !IsFailed}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="6,0,0,0">
+                      <Button Classes="ghost" Padding="6" svc:Tr.Tip="Try again now" IsVisible="{Binding CanRetry}"
+                              Command="{Binding #Root.((vm:MainViewModel)DataContext).RetryLightconeCommand}" CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource IcRefresh}" Width="13" Height="13" />
+                      </Button>
+                      <Button Classes="ghost" Padding="6" svc:Tr.Tip="Open in Lightcone" IsVisible="{Binding HasLink}"
+                              Command="{Binding #Root.((vm:MainViewModel)DataContext).OpenLightconeLinkCommand}" CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource IcLink}" Width="13" Height="13" />
+                      </Button>
+                      <Button Classes="ghost" Padding="6" svc:Tr.Tip="Copy link" IsVisible="{Binding HasLink}"
+                              Command="{Binding #Root.((vm:MainViewModel)DataContext).CopyLightconeLinkCommand}" CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource IcCopy}" Width="13" Height="13" />
+                      </Button>
+                      <Button Classes="ghost" Padding="6" svc:Tr.Tip="Remove from the list (stops it if it's still being sent)" IsVisible="{Binding !IsSent}"
+                              Command="{Binding #Root.((vm:MainViewModel)DataContext).RemoveLightconeCommand}" CommandParameter="{Binding}">
+                        <PathIcon Data="{StaticResource IcClose}" Width="11" Height="11" />
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Margin="4,0"
+                   svc:Tr.Text="Clips go one at a time while you keep working. If you quit Savefile, they carry on next time." />
       </StackPanel>
     </DataTemplate>
   </Window.DataTemplates>
@@ -524,6 +578,18 @@
               <TextBlock x:Name="FriendWrappedText" Text="{Binding FriendWrappedLabel}" FontSize="13" />
             </StackPanel>
           </Button>
+          <Button Classes="soft" VerticalAlignment="Center" Margin="0,0,10,0" Padding="12,8" svc:Tr.Tip="Clips on their way to Lightcone"
+                  IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).ShowLightconeButton}">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <PathIcon Data="{StaticResource IcSend}" Width="14" Height="14" />
+              <TextBlock Text="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.ButtonText}" FontSize="13" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <ContentControl Content="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone}" />
+              </Flyout>
+            </Button.Flyout>
+          </Button>
           <Button Classes="soft" VerticalAlignment="Center" Margin="0,0,10,0" Padding="12,8"
                   IsVisible="{Binding Exports.HasJobs}" svc:Tr.Tip="Exports running in the background">
             <StackPanel Orientation="Horizontal" Spacing="7">
@@ -797,6 +863,9 @@
                         <MenuItem svc:Tr.Header="Reset thumbnail" Click="OnResetThumbnailClick" IsVisible="{Binding HasCustomThumbnail}" />
                         <Separator />
                         <MenuItem svc:Tr.Header="Show in file manager" Click="OnRevealItemClick" />
+                        <MenuItem svc:Tr.Header="Send to Lightcone" Click="OnSendToLightconeClick" Tag="lightcone" />
+                        <MenuItem svc:Tr.Header="Open in Lightcone" Click="OnOpenInLightconeClick" Tag="lightcone-link" />
+                        <MenuItem svc:Tr.Header="Copy Lightcone link" Click="OnCopyLightconeLinkClick" Tag="lightcone-link" />
                         <MenuItem svc:Tr.Header="Delete…" Click="OnDeleteItemClick" />
                       </ContextMenu>
                     </Button.ContextMenu>
@@ -873,10 +942,19 @@
                           <TextBlock Grid.Column="1" Text="{Binding Title}" ToolTip.Tip="{Binding Entry.Path}" ToolTip.ShowDelay="900" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         </Grid>
                         <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding SubtitleTip}">
-                          <PathIcon Data="{StaticResource IcNote}" Width="11" Height="11" Margin="0,0,5,0" Foreground="{DynamicResource Highlight}"
-                                    IsVisible="{Binding HasNote}" VerticalAlignment="Center" />
-                          <PathIcon Data="{StaticResource IcCloudDone}" Width="12" Height="12" Margin="0,0,5,0" Foreground="{DynamicResource TextDim}"
-                                    IsVisible="{Binding IsBackedUp}" VerticalAlignment="Center" svc:Tr.Tip="Backed up" />
+                          <StackPanel Orientation="Horizontal">
+                            <PathIcon Data="{StaticResource IcNote}" Width="11" Height="11" Margin="0,0,5,0" Foreground="{DynamicResource Highlight}"
+                                      IsVisible="{Binding HasNote}" VerticalAlignment="Center" />
+                            <PathIcon Data="{StaticResource IcCloudDone}" Width="12" Height="12" Margin="0,0,5,0" Foreground="{DynamicResource TextDim}"
+                                      IsVisible="{Binding IsBackedUp}" VerticalAlignment="Center" svc:Tr.Tip="Backed up" />
+                            <!-- Lightcone: there (dim), on its way (highlight) or failed (red) -->
+                            <PathIcon Data="{StaticResource IcSend}" Width="11" Height="11" Margin="0,0,5,0" Foreground="{DynamicResource TextDim}"
+                                      IsVisible="{Binding IsSentToLightcone}" VerticalAlignment="Center" ToolTip.Tip="{Binding LightconeText}" />
+                            <PathIcon Data="{StaticResource IcSend}" Width="11" Height="11" Margin="0,0,5,0" Foreground="{DynamicResource Highlight}"
+                                      IsVisible="{Binding IsGoingToLightcone}" VerticalAlignment="Center" ToolTip.Tip="{Binding LightconeText}" />
+                            <PathIcon Data="{StaticResource IcSend}" Width="11" Height="11" Margin="0,0,5,0" Foreground="{DynamicResource Danger}"
+                                      IsVisible="{Binding IsLightconeFailed}" VerticalAlignment="Center" ToolTip.Tip="{Binding LightconeText}" />
+                          </StackPanel>
                           <TextBlock Grid.Column="1" Classes="dim" Text="{Binding Subtitle}" FontSize="11" TextTrimming="CharacterEllipsis" />
                         </Grid>
                         <!-- Always takes its row, empty or not: the grid sizes every card like the first one, so
@@ -1007,6 +1085,9 @@
                   </MenuFlyout>
                 </Button.Flyout>
               </Button>
+              <Button Classes="ghost" svc:Tr.Tip="Send to Lightcone" IsVisible="{Binding ShowLightcone}" Command="{Binding BulkSendToLightconeCommand}">
+                <PathIcon Data="{StaticResource IcSend}" Width="15" Height="15" />
+              </Button>
               <Button Classes="ghost" svc:Tr.Tip="Delete" Command="{Binding BulkDeleteCommand}">
                 <PathIcon Data="{StaticResource IcDelete}" Width="15" Height="15" Foreground="{DynamicResource Danger}" />
               </Button>
@@ -1106,6 +1187,10 @@
                   <Button Classes="ghost" Focusable="False" Padding="6" svc:Tr.Tip="Name, tags and friends (I)"
                           Command="{Binding #Root.((vm:MainViewModel)DataContext).EditPlayingCommand}">
                     <PathIcon Data="{StaticResource IcLabel}" Width="16" Height="16" />
+                  </Button>
+                  <Button Classes="ghost" Focusable="False" Padding="6" svc:Tr.Tip="Send to Lightcone" IsVisible="{Binding ShowLightcone}"
+                          Command="{Binding #Root.((vm:MainViewModel)DataContext).SendPlayingToLightconeCommand}">
+                    <PathIcon Data="{StaticResource IcSend}" Width="16" Height="16" />
                   </Button>
                   <Button Classes="ghost" Focusable="False" Padding="6" Margin="0,0,8,0" svc:Tr.Tip="Delete (Del): to the bin for 24 hours, then the next video plays"
                           Command="{Binding #Root.((vm:MainViewModel)DataContext).DeletePlayingCommand}">
@@ -1418,7 +1503,7 @@
     <!-- ======================= TOAST ======================= -->
     <Border Classes="toast" Classes.lifted="{Binding IsSelecting}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="16,10" CornerRadius="{DynamicResource R10}"
             Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Accent}" BorderThickness="1"
-            BoxShadow="0 8 30 0 #80000000" IsHitTestVisible="False"
+            BoxShadow="0 8 30 0 #80000000" IsHitTestVisible="{Binding ToastCanSend}"
             IsVisible="{Binding Toast, Converter={x:Static ObjectConverters.IsNotNull}}">
       <StackPanel Orientation="Horizontal" Spacing="8">
         <PathIcon Data="{StaticResource IcCheck}" Width="13" Height="13" Foreground="{DynamicResource Highlight}" IsVisible="{Binding !HasToastMochi}" />
@@ -1427,6 +1512,8 @@
                       Mood="{Binding ToastMochiMood}" Hat="{Binding MochiHat}" SparkleTick="{Binding MochiSparkle}" BigCheerTick="{Binding MochiBigCheer}"
                       Still="{Binding ReducedMotion}" />
         <TextBlock Text="{Binding Toast}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <Button Classes="soft" Focusable="False" Padding="10,4" Margin="6,-4,-6,-4" FontSize="12" IsVisible="{Binding ToastCanSend}"
+                svc:Tr.Content="Send to Lightcone" Command="{Binding SendToastClipCommand}" />
       </StackPanel>
     </Border>
 
@@ -1459,6 +1546,18 @@
             <TextBlock Classes="dim" Text="{Binding Subtitle}" FontSize="12" VerticalAlignment="Center" />
           </StackPanel>
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,12,0">
+            <Button Classes="ghost" svc:Tr.Tip="Clips on their way to Lightcone"
+                    IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).ShowLightconeButton}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IcSend}" Width="15" Height="15" />
+                <TextBlock Text="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.ButtonText}" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight">
+                  <ContentControl Content="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone}" />
+                </Flyout>
+              </Button.Flyout>
+            </Button>
             <Button Classes="ghost" svc:Tr.Tip="Exports running in the background"
                     IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).Exports.HasJobs}">
               <StackPanel Orientation="Horizontal" Spacing="6">
@@ -1783,7 +1882,8 @@
             <TextBlock Text="{Binding ConfirmMessage}" TextWrapping="Wrap" FontSize="13" />
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
               <Button x:Name="ConfirmCancel" Classes="soft" svc:Tr.Content="Cancel" Command="{Binding ConfirmNoAnswerCommand}" />
-              <Button Classes="danger" Content="{Binding ConfirmYes}" Command="{Binding ConfirmYesAnswerCommand}" />
+              <Button Classes="danger" Content="{Binding ConfirmYes}" Command="{Binding ConfirmYesAnswerCommand}" IsVisible="{Binding IsConfirmDanger}" />
+              <Button Classes="accent" Content="{Binding ConfirmYes}" Command="{Binding ConfirmYesAnswerCommand}" IsVisible="{Binding !IsConfirmDanger}" />
             </StackPanel>
           </StackPanel>
         </Border>

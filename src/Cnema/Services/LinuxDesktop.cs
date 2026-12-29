@@ -22,6 +22,7 @@ public static class LinuxDesktop
     public const string ActionOpen = "open";
     public const string ActionTrim = "trim";
     public const string ActionFolder = "folder";
+    public const string ActionLightcone = "lightcone";
     public const string ActionShow = "show";
     /// <summary>A click on the notification itself.</summary>
     public const string ActionDefault = "default";

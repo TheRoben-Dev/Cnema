@@ -39,6 +39,9 @@ Savefile updates itself after that.
 - **Backup to your own server:** favourites or every video, with their tags, friends and notes, to a folder
   on any computer you can SSH into (SFTP, key or password) or to an S3-compatible server (Garage, SeaweedFS,
   MinIO), and restore on a new computer. Off by default; nothing leaves your network.
+- **Send to Lightcone:** share clips on your own Lightcone server (0.1.0-test.10 or newer), as they are or trimmed
+  and edited, by hand or as they're saved. Uploads run in the background and continue after a dropped connection
+  or a restart. Off by default; clips go only to the server you typed in, and friends, notes and transcripts are never sent.
 - **Smart, on your computer:** best moments found by sound and picture (a sparkle on the ones that stand out,
   and they lead Worth a rewatch, montages and Year in clips), smart titles from game, friends and date, and
   Smart rename for the whole library, thumbnails from a lively frame and trim suggestions for dead air at the
