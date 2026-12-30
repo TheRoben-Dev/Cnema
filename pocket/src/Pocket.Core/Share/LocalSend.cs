@@ -646,7 +646,7 @@ public static class LocalSendSender
             }
             if (e is HttpRequestException)
             {
-                throw new LocalSendException("The connection to the other device was lost. (" + e.Message + ")");
+                throw new LocalSendException("The connection to the other device was lost. (" + e.GetBaseException().Message + ")");
             }
             throw;
         }

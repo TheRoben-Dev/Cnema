@@ -77,6 +77,12 @@ LS_PID=$!; DESK_PID=
 trap 'kill $LS_PID $DESK_PID 2>/dev/null || true; rm -rf "$WORK" || true' EXIT
 [ -n "${SMOKE_LOCALSEND_MULTICAST:-}" ] || export SAVEFILE_POCKET_LOCALSEND_PEER="127.0.0.1:$LS_PORT"
 
+if [ -n "$WIN" ]; then  # the receiver itself, tried with curl, to tell its troubles from the app's
+  sleep 2; at="http://127.0.0.1:$LS_PORT/api/localsend/v2"; first=$(ls "$VIDEOS"/Savefile/Hollow*/*.mp4 | head -1)
+  python3 --version; curl -sS --noproxy 127.0.0.1 -H 'Content-Type: application/json' -d '{"files":{"probe":{"fileName":"probe.bin"}}}' "$at/prepare-upload"; echo
+  curl -sS --noproxy 127.0.0.1 -o /dev/null -w 'receiver probe: %{http_code}, %{size_upload} bytes\n' --data-binary "@$(cygpath -m "$first")" "$at/upload?sessionId=session-1&fileId=probe&token=token-probe" || true
+fi
+
 cd "$ROOT/src/Pocket.App"
 PROJECT=(--path .)
 [ "$(basename "$GODOT")" = "SavefilePocket.x86_64" ] && PROJECT=()  # exported build: project is embedded
@@ -110,6 +116,8 @@ set -e
 cp "$DATA/$([ -n "$WIN" ] && echo "Savefile Pocket" || echo savefile-pocket)/logs/app.log" "$OUT/app.log" 2>/dev/null || true
 cp "$WORK/desktop.log" "$OUT/desktop.log" 2>/dev/null || true
 if [ -n "$WIN" ]; then
+  kill -0 $LS_PID 2>/dev/null && echo "receiver: still running" || echo "receiver: gone"
+  ls -la "$LS_OUT"; echo "--- receiver log"; cat "$WORK/localsend.log"; echo "---"
   # Read from the log, without the screenshots at hand: what both apps said, and that pictures aren't blank
   # (average and spread of the brightness; a black video or window has a spread near 0).
   cat "$OUT/app.log"; tail -40 "$OUT/desktop.log" 2>/dev/null
