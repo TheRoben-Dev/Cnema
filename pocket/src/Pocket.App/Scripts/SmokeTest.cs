@@ -102,6 +102,8 @@ public partial class SmokeTest : Node
         {
             _clipsBefore = App.Library.Clips.Count();
             Tap(JoyButton.A);
+            // Encoding takes as long as the machine needs; a trim that never ends still fails the next step.
+            WaitFor("the trimmed clip", () => App.Library.Clips.Count() > _clipsBefore, 45);
         }, wait: 5.0);
         Step("trim-in-library", () =>
         {
@@ -342,9 +344,28 @@ public partial class SmokeTest : Node
         Input.ParseInputEvent(new InputEventJoypadMotion { Device = 0, Axis = JoyAxis.LeftY, AxisValue = y });
     }
 
+    private (string What, Func<bool> Done, ulong Since, double Seconds)? _until;
+
+    /// <summary>Holds the next step until something slow is done, at most <paramref name="seconds"/>.</summary>
+    private void WaitFor(string what, Func<bool> done, double seconds) => _until = (what, done, Time.GetTicksMsec(), seconds);
+
     public override void _Process(double delta)
     {
         _wait -= delta;
+        if (_until is { } u)
+        {
+            var took = (Time.GetTicksMsec() - u.Since) / 1000.0;
+            var done = u.Done();
+            if (done || took > u.Seconds)
+            {
+                GD.Print($"smoke: {u.What}: {(done ? "there" : "NOT there")} after {took:0.0} s");
+                _until = null;
+            }
+            else
+            {
+                return;
+            }
+        }
         if (_wait > 0)
         {
             return;

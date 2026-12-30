@@ -109,6 +109,14 @@ code=${PIPESTATUS[0]}
 set -e
 cp "$DATA/$([ -n "$WIN" ] && echo "Savefile Pocket" || echo savefile-pocket)/logs/app.log" "$OUT/app.log" 2>/dev/null || true
 cp "$WORK/desktop.log" "$OUT/desktop.log" 2>/dev/null || true
+if [ -n "$WIN" ]; then
+  # Read from the log, without the screenshots at hand: what both apps said, and that pictures aren't blank
+  # (average and spread of the brightness; a black video or window has a spread near 0).
+  cat "$OUT/app.log"; tail -40 "$OUT/desktop.log" 2>/dev/null
+  for f in "$OUT"/*-clips.png "$OUT"/*-player.png "$OUT"/*-trim-preview.png "$OUT"/*-shot-open.png "$OUT"/*-settings.png "$OUT"/*-desktop-clip-there.png; do
+    [ -f "$f" ] && echo "picture $(basename "$f"): $("$FFMPEG" -v error -i "$(cygpath -m "$f")" -vf "crop=iw/2:ih/2,signalstats,metadata=print:file=-" -f null - | grep -E "YMIN|YAVG|YMAX" | cut -d. -f3- | tr '\n' ' ')"
+  done
+fi
 if [ -n "${SMOKE_DESKTOP:-}" ] && ! grep -q "Savefile: Linked" "$OUT/app.log" 2>/dev/null; then
   echo "::error::the gallery never reached desktop Savefile (see app.log and desktop.log)"
   exit 1
