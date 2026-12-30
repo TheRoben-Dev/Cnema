@@ -244,7 +244,7 @@ jobs:
       - name: Package
         run: |
           version=$(build/godot/savefile-pocket version)
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "POCKET_VERSION=$version" >> "$GITHUB_ENV"   # not VERSION: MSBuild would take it for its own
           tools/release/package.sh build/godot "$version" build/release
 
       - name: Windows build (export, libmpv, ffmpeg, package)
@@ -256,7 +256,7 @@ jobs:
           tools/libmpv/bundle.sh build/libmpv/windows build/godot-windows
           ../scripts/fetch-ffmpeg.sh win-x64 build/godot-windows/tools
           rm build/godot-windows/tools/README.txt   # its words are about the main app; ours are in licenses/
-          tools/release/package-windows.sh build/godot-windows "$VERSION" build/release
+          tools/release/package-windows.sh build/godot-windows "$POCKET_VERSION" build/release
 
       - name: Install test (a fresh home, with a made-up Steam)
         run: |
@@ -268,7 +268,7 @@ jobs:
           (cd build/release && sha256sum -c SHA256SUMS)
           "$HOME/dl/SavefilePocket/install.sh" --no-setup
           app="$HOME/Applications/SavefilePocket"
-          test "$("$app/savefile-pocket" version)" = "$VERSION"
+          test "$("$app/savefile-pocket" version)" = "$POCKET_VERSION"
           test -f "$XDG_DATA_HOME/applications/dev.theroben.savefile-pocket.desktop"
           test -f "$XDG_CONFIG_HOME/systemd/user/savefile-pocket.service"
           test -s "$HOME/.steam/steam/userdata/12345/config/shortcuts.vdf"
@@ -294,10 +294,23 @@ jobs:
           name: release
           path: pocket/build/release
 
+  windows-tests:
+    name: Unit tests on Windows
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build (warnings are errors) and unit tests
+        run: |
+          dotnet build tests/Pocket.Tests -c Release
+          dotnet test tests/Pocket.Tests -c Release --no-build
+
   windows:
-    # A real Windows machine: tests, the exported gallery (alone, then together with desktop Savefile, which
+    # A real Windows machine: the exported gallery (alone, then together with desktop Savefile, which
     # records a clip for it), and the installer.
-    name: Windows (tests, exported build, with desktop Savefile, installer)
+    name: Windows (exported build, with desktop Savefile, installer)
     needs: app
     runs-on: windows-2022
     timeout-minutes: 45
@@ -314,10 +327,6 @@ jobs:
         with:
           name: release
           path: pocket/build/release
-      - name: Build (warnings are errors) and unit tests
-        run: |
-          dotnet build tests/Pocket.Tests -c Release
-          dotnet test tests/Pocket.Tests -c Release --no-build
       - name: Unpack, and build desktop Savefile (main)
         shell: bash
         run: |
@@ -366,7 +375,7 @@ jobs:
 
   publish:
     name: Publish the test build
-    needs: [app, windows]
+    needs: [app, windows-tests, windows]
     if: github.event_name == 'push' && github.ref == 'refs/heads/claude/project-thread-bopljq'
     runs-on: ubuntu-24.04
     permissions:
