@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="Savefile Pocket"
-config/description="Clips and screenshots for Linux gaming handhelds"
+config/description="Clips and screenshots for gaming handhelds"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "C#")
 run/low_processor_mode=true

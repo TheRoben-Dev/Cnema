@@ -399,7 +399,9 @@ public partial class GalleryScreen : Screen
         }
         else
         {
-            var text = Clips
+            var text = Clips && DesktopApp.Used && !App.Settings.Current.Clipping
+                ? Loc.T("No clips yet, and clipping is off. Turn it on under Settings, Clipping.")
+                : Clips
                 ? Loc.F("No clips yet. In a game, press {0} to save the last {1} seconds.", MochiTalk.ClipBind(), App.Settings.Current.ClipSeconds)
                 : Loc.F("No screenshots yet. In a game, press {0} to take one.", MochiTalk.ShotBind());
             var l = UiTheme.Label(text, 22, UiTheme.Dim, wrap: true);

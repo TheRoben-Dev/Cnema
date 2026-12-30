@@ -37,6 +37,8 @@ public sealed class ClipMeta
     public long Size { get; set; }
     public bool Exported { get; set; }
     public bool BackedUp { get; set; }
+    /// <summary>Windows: the star or title was changed while Savefile wasn't there to hear it.</summary>
+    public bool Untold { get; set; }
 }
 
 /// <summary>
@@ -146,7 +148,7 @@ public sealed class ClipLibrary
             foreach (var file in Directory.EnumerateFiles(root, "*", options))
             {
                 var ext = Path.GetExtension(file).ToLowerInvariant();
-                if (!exts.Contains(ext) || file.Contains("/" + BinFolder + "/", StringComparison.Ordinal) || Path.GetFileName(file).StartsWith('.'))
+                if (!exts.Contains(ext) || file.Contains(Path.DirectorySeparatorChar + BinFolder + Path.DirectorySeparatorChar, StringComparison.Ordinal) || Path.GetFileName(file).StartsWith('.'))
                 {
                     continue;
                 }
@@ -164,7 +166,7 @@ public sealed class ClipLibrary
                     continue;
                 }
                 var dir = Path.GetDirectoryName(file)!;
-                var game = dir.TrimEnd('/') == root.TrimEnd('/') ? GameFromName(Path.GetFileNameWithoutExtension(file)) : Path.GetFileName(dir);
+                var game = PathUtil.Same(dir, root) ? GameFromName(Path.GetFileNameWithoutExtension(file)) : Path.GetFileName(dir);
                 ClipMeta? meta;
                 lock (_gate)
                 {
@@ -213,9 +215,81 @@ public sealed class ClipLibrary
         Changed?.Invoke();
     }
 
-    public void SetFavourite(ClipItem item, bool on) => Update(item.Path, m => m.Favourite = on, i => i with { Favourite = on });
+    /// <summary>A star or title was set here (Windows: the desktop app is told, so its storage limits spare favourites).</summary>
+    public event Action? Marked;
 
-    public void SetTitle(ClipItem item, string title) => Update(item.Path, m => m.Title = title.Trim(), i => i with { Title = title.Trim() });
+    public void SetFavourite(ClipItem item, bool on)
+    {
+        Update(item.Path, m => { m.Favourite = on; m.Untold = true; }, i => i with { Favourite = on });
+        Marked?.Invoke();
+    }
+
+    public void SetTitle(ClipItem item, string title)
+    {
+        Update(item.Path, m => { m.Title = title.Trim(); m.Untold = true; }, i => i with { Title = title.Trim() });
+        Marked?.Invoke();
+    }
+
+    /// <summary>The stars and titles the desktop app hasn't heard about.</summary>
+    public List<DesktopMark> Untold()
+    {
+        lock (_gate)
+        {
+            return _items.Where(i => i.Kind == ClipKind.Clip && _index.Clips.TryGetValue(i.Path, out var m) && m.Untold)
+                .Select(i => new DesktopMark { Path = i.Path, Favourite = i.Favourite, Title = i.Title }).ToList();
+        }
+    }
+
+    /// <summary>It heard <paramref name="marks"/>; one changed again since then stays to be told.</summary>
+    public void Told(IEnumerable<DesktopMark> marks)
+    {
+        lock (_gate)
+        {
+            foreach (var t in marks)
+            {
+                if (_index.Clips.TryGetValue(t.Path, out var m) && m.Favourite == t.Favourite && m.Title == t.Title)
+                {
+                    m.Untold = false;
+                }
+            }
+        }
+        SaveIndex();
+    }
+
+    /// <summary>Takes over the desktop app's stars and titles, except where one set here is still to be told.</summary>
+    public void Adopt(IEnumerable<DesktopMark> marks)
+    {
+        var theirs = new Dictionary<string, DesktopMark>(Platform.PathComparer);
+        foreach (var m in marks)
+        {
+            theirs[m.Path] = m;
+        }
+        var changed = false;
+        lock (_gate)
+        {
+            _items = _items.Select(i =>
+            {
+                if (i.Kind != ClipKind.Clip || !theirs.TryGetValue(i.Path, out var t) || _index.Clips.TryGetValue(i.Path, out var known) && known.Untold)
+                {
+                    return i;
+                }
+                var (star, title) = (t.Favourite ?? i.Favourite, t.Title ?? i.Title);
+                if (star == i.Favourite && title == i.Title)
+                {
+                    return i;
+                }
+                changed = true;
+                var m = Meta(i.Path);
+                (m.Favourite, m.Title) = (star, title);
+                return i with { Favourite = star, Title = title };
+            }).ToList();
+        }
+        if (changed)
+        {
+            SaveIndex();
+            Changed?.Invoke();
+        }
+    }
 
     public void MarkSeen(ClipItem item)
     {

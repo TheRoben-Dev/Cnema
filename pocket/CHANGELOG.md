@@ -4,6 +4,8 @@ What's new in Savefile Pocket, newest first. The app shows the same list under S
 
 ## 0.1.0
 
+- Savefile Pocket runs on Windows. There, Savefile, the desktop app (0.58.0 or newer), does the clipping: Pocket starts it in the tray, and its clip settings, folder, stars and titles are the same in both. Without it, Pocket is a gallery for what you already have.
+- On Windows the clip and screenshot buttons work from Xbox controllers, a handheld's built-in controls and the keyboard. Back buttons need a key such as F13, set in Armoury Crate, Legion Space or the controller's own app.
 - Screenshots show the moment you pressed the button. Where taking one straight from the screen is slow, the picture now comes from the clip buffer instead.
 - An extra controller button, such as an 8BitDo Ultimate paddle (shown as Button 50 and Button 53), can now be a clip or screenshot button on its own.
 - A short rumble on the controller when a clip or screenshot is saved (Settings › Buttons).

@@ -55,6 +55,18 @@ public partial class WelcomePage : Screen
         {
             if (IsInstanceValid(bubble) && bubble.IsInsideTree())
             {
+                if (DesktopApp.Used)
+                {
+                    bubble.Say(
+                        "Hi! I'm *Mochi*. I look after your clips.",
+                        Loc.F("*Savefile*, the desktop app, remembers the last *{0} seconds* while you play. Nothing is saved until you ask.", s.ClipSeconds),
+                        Loc.F("Something great happened? Press *{0}* and it's a clip. *{1}* takes a screenshot.", MochiTalk.ClipBind(), MochiTalk.ShotBind()),
+                        App.Service.Desktop is DesktopState.Missing
+                            ? "Savefile isn't on this computer yet. *Settings*, then *Clipping*, shows you where to get it."
+                            : "You can change those buttons in *Settings*, and use keyboard shortcuts too.",
+                        "Everything stays on this device. Ready?");
+                    return;
+                }
                 bubble.Say(
                     "Hi! I'm *Mochi*. I look after your clips.",
                     Loc.F("While you play, I quietly remember the last *{0} seconds*. Nothing is saved until you ask.", s.ClipSeconds),
@@ -87,6 +99,10 @@ public partial class WelcomePage : Screen
         App.Settings.Save(App.Settings.Current with { Welcomed = true, LastSeenVersion = Pocket.Core.Updates.AppUpdater.DisplayVersion(App.Updater.CurrentVersion) });
         _mochi?.Hop(1.2f);
         App.Close(this);
+        if (DesktopApp.Used)
+        {
+            return;  // nothing to set up: Savefile records
+        }
         var (recorder, _) = Setup.Missing(App.Paths);
         if (recorder && ServiceLink.Cli(App.Updater) != null)
         {

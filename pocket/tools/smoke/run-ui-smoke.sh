@@ -9,6 +9,10 @@
 # SMOKE_DRIVER=opengl3 to test the GLX path instead of EGL (opengl3_es, the default on Linux).
 # SMOKE_LIBMPV=lib/libmpv.so.2 to require that libmpv was loaded from a path ending that way.
 # SMOKE_ONLY=<prefix> to run only the steps whose names start with it.
+# SMOKE_DESKTOP="<command>" to run it together with desktop Savefile, the way it works on Windows: the
+#   command starts that app (--background is added), and the gallery takes its clips folder and settings.
+# On Windows (Git Bash, an exported SavefilePocket.exe) the library goes into the real Videos and
+# Pictures folders, so only run it there on a machine that is thrown away afterwards.
 # SMOKE_FFMPEG=<ffmpeg> to generate the sample library with (default: ffmpeg on PATH).
 set -euo pipefail
 GODOT=$(realpath "$1")
@@ -24,18 +28,22 @@ FFMPEG=${SMOKE_FFMPEG:-ffmpeg}
 export HOME="$WORK/home" XDG_RUNTIME_DIR="$WORK/run"
 export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache"
 unset XDG_VIDEOS_DIR XDG_PICTURES_DIR
+VIDEOS="$HOME/Videos" PICTURES="$HOME/Pictures" DATA="$XDG_DATA_HOME" WIN=
+case "$(uname -s)" in MINGW*|MSYS*)
+  WIN=1; VIDEOS=$(cygpath -u "$USERPROFILE")/Videos; PICTURES=$(cygpath -u "$USERPROFILE")/Pictures; DATA=$(cygpath -u "$LOCALAPPDATA") ;;
+esac
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$OUT"
 chmod 700 "$XDG_RUNTIME_DIR"
 
 # The library: a few games, clips of different lengths and looks, some screenshots.
 clip() {  # game, name, seconds, source filter, tone
-  mkdir -p "$HOME/Videos/Savefile/$1"
+  mkdir -p "$VIDEOS/Savefile/$1"
   "$FFMPEG" -v error -f lavfi -i "$4,format=yuv420p" -f lavfi -i "sine=frequency=$5:sample_rate=48000" \
-    -t "$3" -c:v mpeg4 -q:v 5 -g 30 -c:a aac -b:a 96k -movflags +faststart "$HOME/Videos/Savefile/$1/$2.mp4"
+    -t "$3" -c:v mpeg4 -q:v 5 -g 30 -c:a aac -b:a 96k -movflags +faststart "$VIDEOS/Savefile/$1/$2.mp4"
 }
 shot() {  # game, name, source filter
-  mkdir -p "$HOME/Pictures/Savefile/$1"
-  "$FFMPEG" -v error -f lavfi -i "$3" -frames:v 1 "$HOME/Pictures/Savefile/$1/$2.png"
+  mkdir -p "$PICTURES/Savefile/$1"
+  "$FFMPEG" -v error -f lavfi -i "$3" -frames:v 1 "$PICTURES/Savefile/$1/$2.png"
 }
 clip "Hades II"        "Hades II 2026-12-06 21-14-03"        12 "testsrc2=size=1280x800:rate=30" 330
 clip "Hades II"        "Hades II 2026-12-07 19-02-44"         8 "mandelbrot=size=1280x800:rate=30" 440
@@ -55,7 +63,7 @@ cover() {  # <app id> <picture source>
   "$FFMPEG" -v error -f lavfi -i "$2" -frames:v 1 "$HOME/.local/share/Steam/appcache/librarycache/$1/0a1b2c/library_600x900.jpg"
 }
 cover 367520 "gradients=size=600x900"
-echo 367520 > "$HOME/Videos/Savefile/Hollow Knight/.steam-app"
+echo 367520 > "$VIDEOS/Savefile/Hollow Knight/.steam-app"
 cover 413150 "mandelbrot=size=600x900"
 mkdir -p "$HOME/.local/share/Steam/steamapps"
 printf '"AppState"\n{\n\t"appid"\t"413150"\n\t"name"\t"Stardew Valley"\n}\n' > "$HOME/.local/share/Steam/steamapps/appmanifest_413150.acf"
@@ -65,19 +73,46 @@ shot "Hollow Knight"   "Hollow Knight 2026-12-04 17-08-30"   "rgbtestsrc=size=12
 # A stand-in LocalSend receiver for the "Send to a device" steps.
 LS_PORT=$((20000 + RANDOM % 20000)); LS_OUT="$WORK/localsend"
 python3 "$ROOT/tools/smoke/fake-localsend.py" "$LS_PORT" "$LS_OUT" ${SMOKE_LOCALSEND_MULTICAST:+--multicast} > "$WORK/localsend.log" 2>&1 &
-LS_PID=$!
-trap 'kill $LS_PID 2>/dev/null || true; rm -rf "$WORK"' EXIT
+LS_PID=$!; DESK_PID=
+trap 'kill $LS_PID $DESK_PID 2>/dev/null || true; rm -rf "$WORK" || true' EXIT
 [ -n "${SMOKE_LOCALSEND_MULTICAST:-}" ] || export SAVEFILE_POCKET_LOCALSEND_PEER="127.0.0.1:$LS_PORT"
 
 cd "$ROOT/src/Pocket.App"
 PROJECT=(--path .)
 [ "$(basename "$GODOT")" = "SavefilePocket.x86_64" ] && PROJECT=()  # exported build: project is embedded
+[ -n "$WIN" ] && PROJECT=()
+
+# The app itself, and desktop Savefile beside it when asked for, on one screen.
+if [ -n "${SMOKE_DESKTOP:-}" ]; then
+  mkdir -p "$DATA/Cnema"
+  folder="$VIDEOS/Savefile"; [ -n "$WIN" ] && folder=$(cygpath -m "$folder")
+  printf '{"Folders":["%s"],"AutoUpdate":false,"CheckForUpdates":false,"Clip":{"Folder":"%s","AudioSettled":true}}' "$folder" "$folder" > "$DATA/Cnema/settings.json"
+  export SAVEFILE_HANDHELD_LINK=1 SAVEFILE_POCKET_DESKTOP=1
+fi
+cat > "$WORK/run.sh" <<'RUN'
+if [ -n "${SMOKE_DESKTOP:-}" ]; then
+  $SMOKE_DESKTOP --background > "$SMOKE_WORK/desktop.log" 2>&1 &
+  desk=$!
+  sleep 6
+fi
+"$@"; code=$?
+[ -n "${desk:-}" ] && kill $desk 2>/dev/null
+exit $code
+RUN
+export SMOKE_WORK="$WORK"
+SCREEN=(xvfb-run -a -s "-screen 0 1280x800x24"); [ -n "$WIN" ] && SCREEN=()
+DRIVER=opengl3_es; [ -n "$WIN" ] && DRIVER=opengl3
 set +e
-timeout 600 xvfb-run -a -s "-screen 0 1280x800x24" "$GODOT" "${PROJECT[@]}" --rendering-driver "${SMOKE_DRIVER:-opengl3_es}" \
+timeout 600 "${SCREEN[@]}" bash "$WORK/run.sh" "$GODOT" "${PROJECT[@]}" --rendering-driver "${SMOKE_DRIVER:-$DRIVER}" \
   -- --windowed --smoke "$OUT" 2>&1 | tee "$OUT/godot.log"
 code=${PIPESTATUS[0]}
 set -e
-cp "$XDG_DATA_HOME"/savefile-pocket/logs/app.log "$OUT/app.log" 2>/dev/null || true
+cp "$DATA/$([ -n "$WIN" ] && echo "Savefile Pocket" || echo savefile-pocket)/logs/app.log" "$OUT/app.log" 2>/dev/null || true
+cp "$WORK/desktop.log" "$OUT/desktop.log" 2>/dev/null || true
+if [ -n "${SMOKE_DESKTOP:-}" ] && ! grep -q "Savefile: Linked" "$OUT/app.log" 2>/dev/null; then
+  echo "::error::the gallery never reached desktop Savefile (see app.log and desktop.log)"
+  exit 1
+fi
 if grep -qE "Unhandled exception|System\.[A-Za-z.]*Exception|smoke: step .* failed" "$OUT/godot.log"; then
   echo "::error::exceptions or failed steps during the UI smoke test (see godot.log)"
   exit 1

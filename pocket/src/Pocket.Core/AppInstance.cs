@@ -26,7 +26,11 @@ public sealed class AppInstance : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly Thread _thread;
 
-    public static bool Supported => !OperatingSystem.IsWindows();
+    /// <summary>Windows 10 and later have Unix sockets too.</summary>
+    public static bool Supported => Socket.OSSupportsUnixDomainSockets;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int processId);
 
     public static string SocketPath(AppPaths paths) => Path.Combine(paths.Runtime, SocketName);
 
@@ -51,6 +55,10 @@ public sealed class AppInstance : IDisposable
         }
         try
         {
+            if (OperatingSystem.IsWindows())
+            {
+                AllowSetForegroundWindow(-1);  // only the program just started may hand the foreground on
+            }
             using var s = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             s.Connect(new UnixDomainSocketEndPoint(socketPath));
             var wait = (int)(timeout ?? TimeSpan.FromSeconds(5)).TotalMilliseconds;
@@ -73,14 +81,18 @@ public sealed class AppInstance : IDisposable
     /// </summary>
     public static AppInstance? Listen(string socketPath, Action<InstanceMessage> onMessage)
     {
-        if (OperatingSystem.IsWindows())
+        if (!Supported)
         {
             return null;
         }
         var dir = Path.GetDirectoryName(socketPath)!;
         try
         {
-            if (!Directory.Exists(dir))
+            if (OperatingSystem.IsWindows())
+            {
+                Directory.CreateDirectory(dir);  // in the user's own AppData, which other users can't open
+            }
+            else if (!Directory.Exists(dir))
             {
                 Directory.CreateDirectory(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             }
@@ -96,7 +108,10 @@ public sealed class AppInstance : IDisposable
             try
             {
                 s.Bind(new UnixDomainSocketEndPoint(socketPath));
-                File.SetUnixFileMode(socketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(socketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                }
                 s.Listen(8);
             }
             catch

@@ -113,6 +113,11 @@ public partial class SettingsScreen : Screen
         {
             var (text, color) = App.Service.Summary();
             _statusRow.SetStatus(Loc.T(text), color);
+            // Other rows come and go with Savefile (Windows).
+            if (DesktopApp.Used && App.Service.Desktop != _shownFor)
+            {
+                ShowPaneSoon();
+            }
         }
     }
 
@@ -256,6 +261,11 @@ public partial class SettingsScreen : Screen
 
     private void Clipping()
     {
+        if (DesktopApp.Used)
+        {
+            ClippingDesktop();
+            return;
+        }
         Head("Clipping", "Savefile Pocket quietly remembers the last moments of your game. Press your clip button and they become a clip.");
         var svc = App.Service;
         var (text, color) = svc.Summary();
@@ -374,16 +384,30 @@ public partial class SettingsScreen : Screen
             ShowPane();
         });
         var st = App.Service.Status;
+        if (DesktopApp.Used && st == null)
+        {
+            Note("These work once Savefile is running: it is the one listening while you play.", UiTheme.Warn);
+        }
         if (st is { KeyboardsBlocked: true })
         {
             Link("Keyboard shortcuts need one step", "Game Mode hides the keyboard from apps until you allow it once.", () => App.Push(new SetupPage()), status: Loc.T("Needed"), color: UiTheme.Warn);
         }
+        if (DesktopApp.Used)
+        {
+            if (st is { RefusedKeys.Count: > 0 })
+            {
+                Note(Loc.F("Another program already uses {0}, so it does nothing here. Pick a different shortcut.", string.Join(", ", st.RefusedKeys.Select(Binds.ShowKeys))), UiTheme.Warn);
+            }
+            Note("Controller buttons work with Xbox controllers and the built-in controls of Windows handhelds. Windows doesn't pass on back buttons (M1, M2 and the like): give them a key such as F13 in Armoury Crate, Legion Space or your controller's own app, and pick that key here under Keyboard.");
+        }
+        else
         Note("Back buttons and paddles (L4, R4, M1, M2 and the like) can be picked right here, on their own or in a combo. They work even when they are set to nothing in Steam.");
         Sub("When a clip is saved");
         Switch("Rumble", S.SaveRumble, (s, v) => s with { SaveRumble = v }, "A short rumble on the controller: two for a clip, one for a screenshot, three if it failed.");
         Switch("Play a sound", S.SaveSound, (s, v) => s with { SaveSound = v }, "A short jingle so you know it worked, without leaving the game.");
         Pick("Which sound", [("crystal", "Crystal"), ("powerup", "Power-up"), ("checkpoint", "Checkpoint"), ("fanfare", "Fanfare"), ("quest", "Quest"), ("loot", "Loot"), ("coins", "Coins")],
             S.SaveSoundStyle, (s, v) => s with { SaveSoundStyle = v }, "Press A to hear the next one.", () => SaveSound.Play(S.SaveSoundStyle, S.SaveSoundVolume));
+        if (!DesktopApp.Used)
         Pick("How loud", [("12", "Quiet"), ("30", "Medium"), ("60", "Loud"), ("100", "Full")], Nearest(S.SaveSoundVolume, 12, 30, 60, 100), (s, v) => s with { SaveSoundVolume = int.Parse(v) },
             "On top of the system volume. Applies to the screenshot sound too.", () => SaveSound.Play(S.SaveSoundStyle, S.SaveSoundVolume));
     }
@@ -392,10 +416,13 @@ public partial class SettingsScreen : Screen
     {
         Head("Sound", "What's heard in your clips.");
         Switch("Game sound", S.GameSound, (s, v) => s with { GameSound = v }, "Everything the device plays: the game, voice chat, music.");
-        Switch("Microphone", S.Microphone, (s, v) => s with { Microphone = v }, "Your own voice, from the microphone the system uses.");
+        Switch("Microphone", S.Microphone, (s, v) => s with { Microphone = v }, DesktopApp.Used ? "Your own voice. Which microphone it is can be changed in Savefile." : "Your own voice, from the microphone the system uses.");
         Switch("Keep them on separate tracks", S.SeparateTracks, (s, v) => s with { SeparateTracks = v },
             "Game sound and microphone as two tracks in the file, for editing on a computer later. Most players only play the first track.");
-        Note("The save sound may be heard at the very end of a clip, since it plays on the same speakers.");
+        if (!DesktopApp.Used)  // Savefile keeps its own sounds out of the recording
+        {
+            Note("The save sound may be heard at the very end of a clip, since it plays on the same speakers.");
+        }
         Sub("This app");
         Pick("Menu sounds", [("0", "Off"), ("20", "Quiet"), ("40", "Medium"), ("70", "Loud"), ("100", "Full")], Nearest(S.SoundVolume, 0, 20, 40, 70, 100), (s, v) => s with { SoundVolume = int.Parse(v) },
             "The little sounds of the menus, and Mochi's voice.", () => App.ApplyFeedback(S.SoundVolume, S.Haptics));
@@ -436,6 +463,11 @@ public partial class SettingsScreen : Screen
         {
         }
         Note(Loc.F("{0} clips ({1}) and {2} screenshots ({3}).", clips, Fmt.Size(clipBytes), shots, Fmt.Size(shotBytes)) + free);
+        if (DesktopApp.Used && S.DesktopExe.Length > 0)
+        {
+            Link("Clips folder", Fmt.Folder(App.Settings.ClipsDir), OpenSavefile, "This is Savefile's clips folder. Change it in Savefile, under Settings, Clipping.", status: Loc.T("Set in Savefile"), color: UiTheme.Dim);
+        }
+        else
         Link("Clips folder", Fmt.Folder(App.Settings.ClipsDir), () => App.Push(new FolderPage("Where should clips go?", App.Settings.ClipsDir, d =>
         {
             Set(s => s with { ClipsDir = d });
@@ -454,11 +486,19 @@ public partial class SettingsScreen : Screen
             (s, v) => s with { BinHours = int.Parse(v) });
         Sub("Sharing");
         Switch("I have Discord Nitro", S.DiscordNitro, (s, v) => s with { DiscordNitro = v }, "A clip's menu can make a small copy for Discord: under 10 MB, or under 50 MB with Nitro.");
+        if (DesktopApp.Used && S.DesktopExe.Length > 0)
+        {
+            Sub("Keep it tidy");
+            Note("Savefile has limits for how much room clips may take and how long they stay (Settings, Clipping, Storage). Favourites you mark here are kept there too.");
+        }
+        else
+        {
         Sub("Keep it tidy");
         Pick("Clips may take up", [("0", "No limit"), ("5", "5 GB"), ("10", "10 GB"), ("20", "20 GB"), ("50", "50 GB"), ("100", "100 GB")], Nearest(S.StorageLimitGb, 0, 5, 10, 20, 50, 100),
             (s, v) => s with { StorageLimitGb = int.Parse(v) }, "Past this, the oldest clips move to the bin when you open the gallery. Favourites always stay.");
         Pick("Keep clips for", [("0", "For ever"), ("30", "30 days"), ("90", "90 days"), ("180", "6 months"), ("365", "1 year")], Nearest(S.StorageMaxDays, 0, 30, 90, 180, 365),
             (s, v) => s with { StorageMaxDays = int.Parse(v) }, "Older clips move to the bin when you open the gallery. Favourites always stay.");
+        }
         Sub("Export");
         Note("Copies everything to a folder you choose, for example on an SD card or a shared drive, sorted by game. It only runs while this gallery is open, and waits while a game is on screen.");
         Link("Export folder", S.ExportDir.Length > 0 ? Fmt.Folder(S.ExportDir) : Loc.T("Not chosen yet"), () => App.Push(new FolderPage("Export to which folder?", S.ExportDir.Length > 0 ? S.ExportDir : App.Paths.Home, d =>
@@ -552,6 +592,11 @@ public partial class SettingsScreen : Screen
         Pick("Language", Loc.Choices, S.Language, (s, v) => s with { Language = v }, "", App.ApplyLook);
         Pick("Button labels", [("auto", "Automatic"), ("xbox", "Xbox"), ("playstation", "PlayStation"), ("nintendo", "Nintendo"), ("deck", "Steam Deck")], S.GlyphStyle,
             (s, v) => s with { GlyphStyle = v }, "Which controller's buttons the hints show.", () => Pad.GlyphStyle = S.GlyphStyle);
+        if (Platform.IsWindows)
+        {
+            Pick("Fill the screen", [("auto", "Automatic"), ("on", "On"), ("off", "Off")], S.FullScreen, (s, v) => s with { FullScreen = v },
+                "Automatic: on handhelds and in Steam's Big Picture.", App.ApplyFullScreenChoice);
+        }
         Sub("Mochi");
         Switch("Mochi", S.Mochi, (s, v) => s with { Mochi = v }, "The little mascot in the gallery.", App.ApplyLook);
         Switch("Mochi talks", S.MochiTalks, (s, v) => s with { MochiTalks = v }, "Speech bubbles about your clips. Off: Mochi stays quiet unless you press A on them.");
@@ -588,10 +633,14 @@ public partial class SettingsScreen : Screen
     private void About()
     {
         Head("About", "Savefile Pocket is Savefile for handhelds: clips and screenshots of your games, kept on your device.");
-        Link("Add to Steam", "So the gallery opens from your Steam library in Game Mode.", () =>
+        Link("Add to Steam", DesktopApp.Used ? "So the gallery opens from your Steam library and Big Picture." : "So the gallery opens from your Steam library in Game Mode.", () =>
         {
-            var cli = ServiceLink.Cli(App.Updater);
-            if (cli == null)
+            if (DesktopApp.Used && InstalledForSteam && Pocket.Core.Steam.SteamShortcuts.SteamRunning(App.Paths.Home))
+            {
+                App.Confirm("Steam has to close for a moment, so it sees the new entry. Close it and start it again?", "Restart Steam", AddAndRestartSteam);
+                return;
+            }
+            if (!InstalledForSteam)
             {
                 App.Error("This copy isn't installed from a release.");
                 return;
@@ -600,12 +649,25 @@ public partial class SettingsScreen : Screen
             {
                 App.Success("Added. Start Steam again to see Savefile Pocket in your library.");
             }
-        }, status: ServiceLink.Cli(App.Updater) != null && SteamSetup.IsAdded(App.Paths.Home, App.Updater.InstallDir) ? Loc.T("Added") : "");
+        }, status: InstalledForSteam && SteamSetup.IsAdded(App.Paths.Home, App.Updater.InstallDir) ? Loc.T("Added") : "");
         Do("Show the welcome again", () => App.Push(new WelcomePage()));
         Do("App log", () => App.Push(new LogPage()), "What the gallery did, for troubleshooting.");
-        Do("Clipping service log", () => App.Push(new LogPage("service.log")), "What the clipping service did.");
+        if (DesktopApp.Used)
+        {
+            Do("Savefile's log", () => App.Push(new LogPage(Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "Cnema", "logs", "cnema.log"))),
+                "What the desktop app did, which records your clips.");
+        }
+        else
+        {
+            Do("Clipping service log", () => App.Push(new LogPage("service.log")), "What the clipping service did.");
+        }
         Do("Quit", () => GetTree().Quit(), "Closes the gallery. Clipping keeps working.");
         Sub("Thanks");
+        if (DesktopApp.Used)
+        {
+            Note("Built with Godot (MIT). Video by mpv and FFmpeg (LGPL/GPL). Clipping by Savefile, the desktop app. Nunito typeface (SIL OFL). The full notices are in the app's folder.");
+            return;
+        }
         Note("Built with Godot (MIT). Video by mpv and FFmpeg (LGPL/GPL). Clipping by gpu-screen-recorder (GPL-3.0), which runs as its own program. Nunito typeface (SIL OFL). The full notices are in the app's folder.");
     }
 }

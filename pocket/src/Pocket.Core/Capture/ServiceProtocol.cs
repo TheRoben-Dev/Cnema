@@ -30,6 +30,8 @@ public sealed class ServiceStatus
     public bool KeyboardsBlocked { get; set; }
     public int ClipsSaved { get; set; }
     public int Pid { get; set; }
+    /// <summary>Windows: shortcuts that another program already has.</summary>
+    public List<string> RefusedKeys { get; set; } = [];
 }
 
 public static class ServiceClient

@@ -53,6 +53,10 @@ public static class Fmt
     public static string Folder(string path)
     {
         var home = Main.Instance.Paths.Home.TrimEnd('/');
+        if (OperatingSystem.IsWindows())
+        {
+            return path;  // people know C:\Users\..., not ~
+        }
         return home.Length > 1 && (path == home || path.StartsWith(home + "/", StringComparison.Ordinal)) ? "~" + path[home.Length..] : path;
     }
 }

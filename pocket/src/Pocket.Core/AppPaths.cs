@@ -31,6 +31,7 @@ public sealed class AppPaths
             Config = Path.Combine(NonEmpty(env("APPDATA")) ?? Path.Combine(Home, "AppData", "Roaming"), DisplayName);
             Cache = Path.Combine(local, "cache");
             Runtime = Path.Combine(local, "run");
+            _windows = true;
             return;
         }
         Home = NonEmpty(env("HOME")) ?? System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
@@ -49,6 +50,8 @@ public sealed class AppPaths
         var runtime = env("XDG_RUNTIME_DIR");
         Runtime = string.IsNullOrEmpty(runtime) ? Path.Combine(Path.GetTempPath(), Name + "-" + System.Environment.UserName) : Path.Combine(runtime, Name);
     }
+
+    private readonly bool _windows;
 
     public string SettingsFile => Path.Combine(Config, "settings.json");
 
@@ -81,6 +84,14 @@ public sealed class AppPaths
     /// <summary>The user's Videos (or Pictures) folder: XDG user dirs, else ~/Videos.</summary>
     public string UserDir(string xdgName, string fallback)
     {
+        if (_windows)
+        {
+            // The known folder: it may be on another drive or in OneDrive.
+            var known = OperatingSystem.IsWindows()
+                ? System.Environment.GetFolderPath(xdgName == "VIDEOS" ? System.Environment.SpecialFolder.MyVideos : System.Environment.SpecialFolder.MyPictures)
+                : "";
+            return known.Length > 0 ? known : Path.Combine(Home, fallback);
+        }
         try
         {
             var file = Path.Combine(Path.GetDirectoryName(Config)!, "user-dirs.dirs");
