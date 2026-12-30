@@ -87,7 +87,7 @@ public class CaptureTests
             B: KEY=10000000000000 0
 
             """;
-        var devices = InputDevice.Parse(text);
+        var devices = InputDevice.Parse(text.ReplaceLineEndings("\n"));  // as /proc has them, however this file was checked out
         var pad = devices.Single(d => d.IsPad);
         Assert.Equal("/dev/input/event5", pad.EventPath);
         Assert.Contains("Steam Deck", pad.Name);
