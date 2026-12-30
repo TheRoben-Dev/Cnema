@@ -49,6 +49,10 @@ try {
   Ask @{ cmd = 'release' } | Out-Null
   [W.K]::keybd_event(0x7C, 0, 0, [UIntPtr]::Zero); [W.K]::keybd_event(0x7C, 0, 2, [UIntPtr]::Zero); Start-Sleep 3
   Need ((Ask @{ cmd = 'status' }).lastFile -ne $before) 'a back button mapped to F13 takes a screenshot'
+  Ask @{ cmd = 'forget' } | Out-Null
+  $before = (Ask @{ cmd = 'status' }).lastFile
+  [W.K]::keybd_event(0x7C, 0, 0, [UIntPtr]::Zero); [W.K]::keybd_event(0x7C, 0, 2, [UIntPtr]::Zero); Start-Sleep 3
+  Need ((Ask @{ cmd = 'status' }).lastFile -eq $before) 'lets go of the shortcuts when Pocket is uninstalled'
   $s = Ask @{ cmd = 'configure'; clipping = $false }
   Need (-not $s.clipping) 'switches clipping off again'
 } finally {

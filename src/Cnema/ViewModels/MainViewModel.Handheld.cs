@@ -40,6 +40,13 @@ public sealed partial class MainViewModel
     private async Task<HandheldReply> HandheldCommandAsync(HandheldRequest r)
     {
         if (r.Cmd == "configure") return await ConfigureHandheldAsync(r);
+        if (r.Cmd == "forget") // Pocket is being uninstalled: its buttons stop here too
+        {
+            _settings.Current.Handheld = new HandheldSettings();
+            _settings.Save();
+            ApplyHandheld();
+            return HandheldStatus("ok");
+        }
         if (r.Cmd is "status" or "library") return HandheldStatus(library: r.Cmd == "library");
         if (!Handheld.Allow) return HandheldStatus("Savefile Pocket is switched off in Savefile, under Settings › Clipping.");
         switch (r.Cmd)
@@ -57,6 +64,7 @@ public sealed partial class MainViewModel
     private HandheldReply HandheldStatus(string result = "", bool library = false)
     {
         var c = _settings.Current.Clip;
+        var clipsFolder = new FolderViewModel(c.ResolvedFolder);
         return new HandheldReply
         {
             Version = UpdateService.CurrentText,
@@ -91,7 +99,7 @@ public sealed partial class MainViewModel
             SaveSound = c.Sound,
             SaveSoundStyle = c.SoundStyle,
             Marks = !library ? null : _items.Values.Select(v => v.Entry)
-                .Where(e => e.Favorite || !string.IsNullOrEmpty(e.Title))
+                .Where(e => clipsFolder.Contains(e.Path))
                 .Select(e => new HandheldMark { Path = e.Path, Favourite = e.Favorite, Title = e.Title ?? "" }).ToList(),
         };
     }

@@ -37,7 +37,7 @@ public sealed class HandheldSettings
 /// <summary>One request from Pocket. Everything but <see cref="Cmd"/> is optional; for "configure", null means "leave it".</summary>
 public sealed class HandheldRequest
 {
-    /// <summary>"status", "configure", "clip", "screenshot", "hold", "release", "library", "mark" or "show".</summary>
+    /// <summary>"status", "configure", "clip", "screenshot", "hold", "release", "library", "mark", "show" or "forget".</summary>
     public string Cmd { get; set; } = "status";
 
     // configure: the capture itself, shared with Savefile's own settings
@@ -112,7 +112,7 @@ public sealed class HandheldReply
     public bool SaveSound { get; set; }
     public string SaveSoundStyle { get; set; } = "";
 
-    /// <summary>"library" only: every clip with a star or a title.</summary>
+    /// <summary>"library" only: every video in the clips folder, with its star and title.</summary>
     public List<HandheldMark>? Marks { get; set; }
 }
 
