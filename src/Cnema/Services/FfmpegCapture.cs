@@ -47,7 +47,12 @@ public sealed class FfmpegCapture : ICaptureBackend
     public string? CaptureMode { get; private set; }
     /// <summary>Self-test hook: makes Desktop Duplication fail at once, to exercise the fallback.</summary>
     internal static bool BreakDdagrabForTest;
+    /// <summary>Self-test hook: the picture of the next capture ends after this many seconds while the sound goes on.</summary>
+    internal static int StallVideoForTest;
     private DateTime _startedAt;
+    private readonly StallWatch _stall = new();
+    /// <summary>Windows: when the lock screen or a permission prompt last had the screen.</summary>
+    private DateTime _screenTakenAt;
 
     public ClipState State { get; private set; } = ClipState.Off;
     public string? Error { get; private set; }
@@ -387,6 +392,11 @@ public sealed class FfmpegCapture : ICaptureBackend
         if (ddagrab && BreakDdagrabForTest)
             for (var i = 0; i < args.Count; i++)
                 if (args[i].StartsWith("ddagrab=")) args[i] = System.Text.RegularExpressions.Regex.Replace(args[i], @"output_idx=\d+", "output_idx=97");
+        if (StallVideoForTest > 0 && !ddagrab) // (a build machine has no Desktop Duplication, only GDI)
+        {
+            args.InsertRange(args.IndexOf("-i"), new[] { "-t", StallVideoForTest.ToString(CultureInfo.InvariantCulture) });
+            StallVideoForTest = 0;
+        }
         if (!StartSystemAudio(devices)) return;
         var psi = new ProcessStartInfo(ffmpeg)
         {
@@ -425,6 +435,7 @@ public sealed class FfmpegCapture : ICaptureBackend
         _process = p;
         try { File.WriteAllText(PidFile, p.Id.ToString(CultureInfo.InvariantCulture)); } catch { /* best effort */ }
         _startedAt = DateTime.UtcNow;
+        _stall.Reset();
         _janitor = new Timer(_ => Tidy(generation), null, 1000, 1000);
     }
 
@@ -445,6 +456,16 @@ public sealed class FfmpegCapture : ICaptureBackend
                 // The newest segment is many times its expected size: segments are not rotating.
                 ThreadPool.QueueUserWorkItem(_ => FailStuck(generation));
                 return;
+            }
+            if (OperatingSystem.IsWindows() && WindowsScreens.TakenByWindows()) _screenTakenAt = DateTime.UtcNow;
+            // When Windows takes the screen away, ffmpeg drops the picture but keeps running for the sound. New
+            // pieces only start on a picture, so the last one would grow for hours and end up in every clip.
+            // Not on the Mac: there the picture also pauses while the display sleeps, and comes back by itself.
+            if (!OperatingSystem.IsMacOS() && State == ClipState.Recording && _stall.Tick(segments.Count > 0 ? segments[^1] : null))
+            {
+                Log.Warn($"Capture ({CaptureMode}): the picture stopped while the sound went on; restarting it");
+                try { _process?.Kill(entireProcessTree: true); } catch { /* it quit by itself */ }
+                return; // OnExited starts it again
             }
             if (IsSession) return; // a session keeps every segment until it is saved
             var keep = SegmentsFor(Cfg.BufferSeconds) + 2;
@@ -516,6 +537,18 @@ public sealed class FfmpegCapture : ICaptureBackend
         // A capture that ran a couple of minutes is always worth another go; quick failures get a few
         // tries, and when Desktop Duplication keeps failing at once, the slower GDI capture takes over.
         if (ranFor > TimeSpan.FromMinutes(2)) _restarts = 0;
+        // The lock screen or a permission prompt had the screen: nothing is wrong with the capture, so this
+        // doesn't use up a try. RestartAsync waits until the desktop is back.
+        if (Cfg.Enabled && DateTime.UtcNow - _screenTakenAt < TimeSpan.FromSeconds(StallWatch.Limit + 5))
+        {
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(1000);
+                await RestartAsync(generation);
+            });
+            Set(ClipState.Starting, null);
+            return;
+        }
         var quick = ranFor < TimeSpan.FromSeconds(30);
         if (Cfg.Enabled && _restarts < MaxRestarts)
         {
@@ -565,6 +598,8 @@ public sealed class FfmpegCapture : ICaptureBackend
     /// <summary>Starts capture again after it quit by itself; a failure shows as an error instead of "Starting" forever.</summary>
     private async Task RestartAsync(int generation)
     {
+        while (OperatingSystem.IsWindows() && generation == _generation && Cfg.Enabled && WindowsScreens.TakenByWindows())
+            await Task.Delay(1000);
         await _gate.WaitAsync();
         try
         {

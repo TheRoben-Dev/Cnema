@@ -12,7 +12,7 @@ internal static class Program
         if (args.Contains(VlcBootstrap.CacheFlag)) return VlcBootstrap.WriteCache();
         if (Array.IndexOf(args, "--selftest-models") is var mi and >= 0) return ModelSelfTest(args.Skip(mi + 1).FirstOrDefault());
         if (args.Contains("--selftest-shortcuts")) return ShortcutsSelfTest();
-        if (args.Contains("--selftest-capture")) return CaptureSelfTest(args.Contains("--break-ddagrab"), args.Contains("--system-audio"));
+        if (args.Contains("--selftest-capture")) return CaptureSelfTest(args.Contains("--break-ddagrab"), args.Contains("--system-audio"), args.Contains("--stall-video"));
         if (Array.IndexOf(args, "--selftest-update") is var ui and >= 0 && ui + 1 < args.Length) return UpdateService.SelfTestInstallerUpdate(args[ui + 1]);
         // Linux: savefile status [--json], savefile <video>, savefile --edit <video> (see LaunchArgs).
         if (OperatingSystem.IsLinux() && LinuxLaunch(args) is { } exit) return exit;
@@ -72,7 +72,7 @@ internal static class Program
     /// run (software encoder, 720p30, no audio) and waits until segments arrive. With --break-ddagrab, Desktop
     /// Duplication is made to fail so the automatic switch to GDI capture is exercised too.
     /// </summary>
-    private static int CaptureSelfTest(bool breakDdagrab, bool systemAudio = false)
+    private static int CaptureSelfTest(bool breakDdagrab, bool systemAudio = false, bool stallVideo = false)
     {
         if (OperatingSystem.IsLinux()) return LinuxCaptureSelfTest(Environment.GetCommandLineArgs());
         var settings = new SettingsStore();
@@ -86,6 +86,7 @@ internal static class Program
         clip.Folder = Path.Combine(Path.GetTempPath(), "savefile-selftest-clips");
         clip.Profiles.Clear();
         FfmpegCapture.BreakDdagrabForTest = breakDdagrab;
+        if (stallVideo) clip.Audio1 = CaptureProbe.SystemAudio; // the sound is what keeps ffmpeg alive
         using var clips = new ClipService(settings);
         clips.ApplyAsync().GetAwaiter().GetResult();
         var until = DateTime.UtcNow.AddSeconds(90);
@@ -96,6 +97,25 @@ internal static class Program
         if (clips.Error is { } error) Console.WriteLine($"error: {error}");
         if (clips.ErrorDetail is { } detail) Console.WriteLine($"ffmpeg: {detail}");
         var ok = clips.State == ClipState.Recording && (!breakDdagrab || !OperatingSystem.IsWindows() || clips.CaptureMode == "gdigrab");
+        if (ok && stallVideo)
+        {
+            // The picture ends after 10 s. Capture has to notice, start again and save a clip of the right length.
+            FfmpegCapture.StallVideoForTest = 10;
+            clip.BitrateMbps++; // a changed setting restarts capture
+            var restarts = 0; // the changed setting is one, the stall is the other
+            var last = clips.State;
+            clips.Changed += () =>
+            {
+                if (last == ClipState.Recording && clips.State == ClipState.Starting) restarts++;
+                last = clips.State;
+            };
+            clips.ApplyAsync().GetAwaiter().GetResult();
+            Thread.Sleep(60_000);
+            var saved = clips.SaveClipAsync("Selftest", 10).GetAwaiter().GetResult();
+            var info = saved is null ? null : MediaProbe.InfoAsync(saved, default).GetAwaiter().GetResult();
+            Console.WriteLine($"stall: restarts={restarts} state={clips.State} clip={info?.DurationMs ?? 0} ms");
+            ok = restarts >= 2 && clips.State == ClipState.Recording && info is { DurationMs: > 8000 and < 15000 };
+        }
         if (ok && systemAudio)
         {
             // Record a little, save a clip and check it carries a sound track.

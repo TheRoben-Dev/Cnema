@@ -5,6 +5,7 @@ What changed in each Savefile (formerly Cnema) release. The app shows the entrie
 ## 0.58.0
 - Windows: Savefile now works together with **Savefile Pocket**, the controller-friendly gallery for gaming handhelds. Pocket uses this app's recording, so there is only one program capturing your screen: its buttons save clips and take screenshots, and its clip settings are the ones you have here.
 - Nothing changes if you don't use Savefile Pocket. If you do, a switch for it appears under Settings › Clipping.
+- Fixed on Windows: clips could come out many minutes long, with hardly any picture. When Windows took the screen away from Savefile (a permission prompt, the lock screen, a game changing display mode), the picture stopped but the sound kept recording. Savefile now notices within seconds and starts recording again by itself.
 - Fixed on Windows: saving Settings could now and then report your own clip shortcut as taken by another app.
 
 ## 0.57.0

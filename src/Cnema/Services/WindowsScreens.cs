@@ -47,6 +47,36 @@ public static class WindowsScreens
         }
     }
 
+    /// <summary>
+    /// The lock screen or a permission prompt (UAC) has the screen. Those run on a desktop of their own that
+    /// apps can't open, and no capture works until the normal one is back.
+    /// </summary>
+    public static bool TakenByWindows()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        var desktop = OpenInputDesktop(0, false, 0x0100 /* DESKTOP_SWITCHDESKTOP */);
+        if (desktop == IntPtr.Zero) return Marshal.GetLastWin32Error() == 5; // access denied
+        try { return !IsNormal(desktop); }
+        finally { CloseDesktop(desktop); }
+    }
+
+    /// <summary>An app running as administrator can open those desktops too, so their name decides.</summary>
+    private static bool IsNormal(IntPtr desktop)
+    {
+        var name = new char[64];
+        return !GetUserObjectInformation(desktop, 2 /* UOI_NAME */, name, name.Length * sizeof(char), out var bytes)
+               || new string(name, 0, Math.Max(0, bytes / sizeof(char) - 1)) != "Winlogon";
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
+
+    [DllImport("user32.dll")]
+    private static extern bool CloseDesktop(IntPtr desktop);
+
+    [DllImport("user32.dll", EntryPoint = "GetUserObjectInformationW", CharSet = CharSet.Unicode)]
+    private static extern bool GetUserObjectInformation(IntPtr handle, int index, [Out] char[] info, int size, out int needed);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect { public int Left, Top, Right, Bottom; }
 
