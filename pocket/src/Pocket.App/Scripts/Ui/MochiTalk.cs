@@ -50,6 +50,18 @@ public static class MochiTalk
         var status = app.Service.Status;
         if (app.Service.Known && kind == ClipKind.Clip)
         {
+            if (DesktopApp.Used && status == null)
+            {
+                switch (app.Service.Desktop)
+                {
+                    case DesktopState.Missing when !app.Library.Clips.Any():
+                        return ["On Windows I work together with *Savefile*, the desktop app: it records, and I look after your clips here.", "You don't have it yet. *Settings*, then *Clipping*, shows you where to get it."];
+                    case DesktopState.Stopped:
+                        return ["Savefile isn't running, so nothing is being recorded. Open *Settings*, then *Clipping*, to start it."];
+                    case DesktopState.TooOld:
+                        return ["Your Savefile is a bit too old to talk to me. Open it once and let it *update*, and we're set."];
+                }
+            }
             if (status == null && ServiceLink.Cli(app.Updater) != null)
             {
                 return ["The clipping service isn't running. Open *Settings*, then *Clipping*, and I'll help you start it."];
@@ -84,7 +96,9 @@ public static class MochiTalk
     }
 
     public static string[] Empty(ClipKind kind) => kind == ClipKind.Clip
-        ?
+        ? DesktopApp.Used && !Main.Instance.Settings.Current.Clipping
+        ? ["No clips yet, and *clipping is off*. Turn it on under *Settings*, then *Clipping*."]
+        :
         [
             Loc.F("No clips yet. In a game, press *{0}* and I'll save the last *{1} seconds*.", ClipBind(), Main.Instance.Settings.Current.ClipSeconds),
             "I keep watching quietly while you play, and I never slow the game down.",

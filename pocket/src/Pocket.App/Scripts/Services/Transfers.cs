@@ -98,7 +98,7 @@ public partial class Transfers : Node
                 if (!Directory.Exists(dir))
                 {
                     // A folder on a card that isn't in: don't quietly fill the internal drive instead.
-                    var parent = Path.GetDirectoryName(dir.TrimEnd('/'));
+                    var parent = Path.GetDirectoryName(PathUtil.TrimEnd(dir));
                     if (parent == null || !Directory.Exists(parent))
                     {
                         throw new DirectoryNotFoundException(Loc.F("The export folder {0} isn't there. Is the card or drive connected?", dir));
@@ -191,7 +191,10 @@ public partial class Transfers : Node
                 return;
             }
             File.WriteAllText(SecretFile, value);
-            File.SetUnixFileMode(SecretFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            if (!OperatingSystem.IsWindows())  // there it sits in the user's own AppData
+            {
+                File.SetUnixFileMode(SecretFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
         }
     }
 

@@ -8,7 +8,7 @@
     <VersionPrefix>0.1.0</VersionPrefix>
   </PropertyGroup>
   <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
-    <!-- Savefile Pocket is for Linux handhelds. -->
+    <!-- Linux is what the platform checks assume; Windows code sits behind OperatingSystem.IsWindows(). -->
     <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
       <_Parameter1>linux</_Parameter1>
     </AssemblyAttribute>

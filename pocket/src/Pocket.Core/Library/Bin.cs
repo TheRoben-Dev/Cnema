@@ -30,7 +30,7 @@ public sealed class ClipBin
     private static string BinDir(string root) => Path.Combine(root, ClipLibrary.BinFolder);
 
     private static string RootOf(string file, IEnumerable<string> roots) =>
-        roots.FirstOrDefault(r => file.StartsWith(r.TrimEnd('/') + "/", StringComparison.Ordinal)) ?? Path.GetDirectoryName(file)!;
+        roots.FirstOrDefault(r => PathUtil.IsUnder(file, r)) ?? Path.GetDirectoryName(file)!;
 
     private static BinIndex Load(string root)
     {
@@ -45,9 +45,19 @@ public sealed class ClipBin
         }
     }
 
+    private static void MakeDir(string root)
+    {
+        var dir = new DirectoryInfo(BinDir(root));
+        dir.Create();
+        if (OperatingSystem.IsWindows())
+        {
+            dir.Attributes |= FileAttributes.Hidden;  // a dot in front hides nothing here
+        }
+    }
+
     private static void Save(string root, BinIndex index)
     {
-        Directory.CreateDirectory(BinDir(root));
+        MakeDir(root);
         File.WriteAllText(Path.Combine(BinDir(root), "bin.json"), JsonSerializer.Serialize(index, PocketJson.Default.BinIndex));
     }
 
@@ -55,7 +65,7 @@ public sealed class ClipBin
     public BinEntry Delete(string file)
     {
         var root = RootOf(file, Roots);
-        Directory.CreateDirectory(BinDir(root));
+        MakeDir(root);
         var name = $"{Guid.NewGuid().ToString("N")[..8]}-{Path.GetFileName(file)}";
         File.Move(file, Path.Combine(BinDir(root), name));
         var entry = new BinEntry { File = name, From = file, DeletedUtc = DateTime.UtcNow };

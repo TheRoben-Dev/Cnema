@@ -89,6 +89,14 @@ public partial class Main : Control
         Pad.FamilyChanged += UpdateChrome;
         Paths = new AppPaths();
         AppLog.Open(Paths.LogsDir);
+        if (args.Contains("--forget"))
+        {
+            // Uninstalling on Windows: Savefile stops listening for our buttons.
+            DesktopApp.Send(new DesktopRequest { Cmd = "forget" }, 3000);
+            SetProcess(false);
+            GetTree().Quit(0);
+            return;
+        }
         // Opened again while it already runs (the Steam shortcut, the desktop icon): that one comes forward.
         if (!Smoke && AppInstance.TryForward(AppInstance.SocketPath(Paths), new InstanceMessage([])))
         {
@@ -107,7 +115,13 @@ public partial class Main : Control
         Bin = new ClipBin(Settings);
         Updater = new AppUpdater { TestChannel = Settings.Current.TestChannel || AppUpdater.CurrentAppTestBuild() != null };
         var s = Settings.Current;
-        Handheld = SteamSetup.InGameMode || args.Contains("--fullscreen") || Smoke;
+        Handheld = SteamSetup.InGameMode || args.Contains("--fullscreen") || Smoke || Platform.IsWindows && WantsFullScreen(s.FullScreen);
+        if (DesktopApp.Used && s.DesktopExe.Length == 0 && s.ClipsDir.Length == 0
+            && DesktopApp.ClipsDirFromSettings(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData)) is { } clips)
+        {
+            Settings.Save(s with { ClipsDir = clips });  // before the first contact: the folder Savefile already uses
+            s = Settings.Current;
+        }
         UiTheme.Use(s.Theme);
         Anim.Enabled = !s.ReduceMotion;
         Loc.Apply(s.Language);
@@ -198,7 +212,14 @@ public partial class Main : Control
         }
         Library.Changed += () => Callable.From(RefreshGalleries).CallDeferred();
         Service.NewCapture += () => Callable.From(Rescan).CallDeferred();
-        Settings.Changed += () => Callable.From(() => Service.Reload()).CallDeferred();
+        Settings.Changed += () =>
+        {
+            if (Service.WantsReload)
+            {
+                Callable.From(() => Service.Reload()).CallDeferred();
+            }
+        };
+        Library.Marked += () => Service.SyncMarks();
 
         if (args.FirstOrDefault(a => a.StartsWith("--open=", StringComparison.Ordinal) && a.Length > 7) is { } openPane)
         {
@@ -235,12 +256,41 @@ public partial class Main : Control
     /// <summary>Meta on controls whose tooltip only identifies them (tests): no help line for it.</summary>
     public const string NoHelp = "sp_no_help";
 
+    /// <summary>Windows: a handheld, or Steam's Big Picture, gets the whole screen unless Settings says otherwise.</summary>
+    public static bool WantsFullScreen(string choice) => choice == "on"
+        || choice != "off" && (Pad.IsHandheld || OS.GetEnvironment("SteamTenfoot") == "1" || OS.GetEnvironment("SteamGamepadUI") == "1");
+
+    /// <summary>Windows: the "Fill the screen" setting, at once.</summary>
+    public void ApplyFullScreenChoice()
+    {
+        if (Smoke)
+        {
+            return;
+        }
+        Handheld = WantsFullScreen(Settings.Current.FullScreen);
+        DisplayServer.WindowSetMode(Handheld ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed);
+        Input.MouseMode = Handheld ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
+    }
+
+    /// <summary>Windows, full screen: the pointer goes when a controller is used and is back when the mouse moves.</summary>
+    private static void FollowPointer(InputEvent e)
+    {
+        if (e is InputEventMouseMotion { Device: >= 0 } or InputEventMouseButton { Device: >= 0 })
+        {
+            Input.MouseMode = Input.MouseModeEnum.Visible;
+        }
+        else if (e is InputEventJoypadButton { Pressed: true })
+        {
+            Input.MouseMode = Input.MouseModeEnum.Hidden;
+        }
+    }
+
     private void ComeForward()
     {
         var w = GetWindow();
         if (w.Mode == Window.ModeEnum.Minimized)
         {
-            w.Mode = Window.ModeEnum.Windowed;
+            w.Mode = Handheld ? Window.ModeEnum.Fullscreen : Window.ModeEnum.Windowed;
         }
         w.GrabFocus();
         Rescan();
@@ -372,6 +422,10 @@ public partial class Main : Control
     public void Tidy()
     {
         var s = Settings.Current;
+        if (DesktopApp.Used && s.DesktopExe.Length > 0)
+        {
+            return;  // Savefile looks after its own clips folder, with limits of its own
+        }
         if (s.StorageLimitGb <= 0 && s.StorageMaxDays <= 0)
         {
             return;
@@ -678,6 +732,10 @@ public partial class Main : Control
 
     public override void _Input(InputEvent e)
     {
+        if (Handheld && Platform.IsWindows)
+        {
+            FollowPointer(e);
+        }
         if (e is InputEventJoypadButton or InputEventJoypadMotion && !_appFocused)
         {
             GetViewport().SetInputAsHandled();

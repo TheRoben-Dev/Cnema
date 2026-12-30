@@ -1,5 +1,6 @@
 using Godot;
 using Pocket.App.Ui;
+using Pocket.Core;
 
 namespace Pocket.App.Screens;
 
@@ -18,7 +19,7 @@ public partial class FolderPage : CardPage
     {
         _title = title;
         _picked = picked;
-        _dir = Directory.Exists(start) ? start : Directory.Exists(Path.GetDirectoryName(start.TrimEnd('/')) ?? "") ? Path.GetDirectoryName(start.TrimEnd('/'))! : App.Paths.Home;
+        _dir = Directory.Exists(start) ? start : Directory.Exists(Path.GetDirectoryName(PathUtil.TrimEnd(start)) ?? "") ? Path.GetDirectoryName(PathUtil.TrimEnd(start))! : App.Paths.Home;
     }
 
     protected override float CardWidth => 760;
@@ -27,6 +28,27 @@ public partial class FolderPage : CardPage
     private IEnumerable<(string Label, string Path)> Places()
     {
         yield return (Loc.T("Home"), App.Paths.Home);
+        if (OperatingSystem.IsWindows())
+        {
+            foreach (var drive in DriveInfo.GetDrives())
+            {
+                string name;
+                try
+                {
+                    if (!drive.IsReady)
+                    {
+                        continue;
+                    }
+                    name = drive.VolumeLabel;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    continue;
+                }
+                yield return ((drive.Name.TrimEnd('\\') + " " + name).Trim(), drive.Name);
+            }
+            yield break;
+        }
         var user = System.Environment.UserName;
         foreach (var root in new[] { $"/run/media/{user}", "/run/media", $"/media/{user}", "/mnt" })
         {
@@ -76,14 +98,14 @@ public partial class FolderPage : CardPage
         }, UiTheme.AccentText);
         Add("+  " + Loc.T("New folder here"), () => App.Push(new TextEntryPage("New folder", "", name =>
         {
-            name = name.Trim().Replace("/", "");
+            name = new string(name.Where(c => !Path.GetInvalidFileNameChars().Contains(c)).ToArray()).Trim();
             if (name.Length > 0 && App.Guard(() => Directory.CreateDirectory(Path.Combine(_dir, name))))
             {
                 _dir = Path.Combine(_dir, name);
                 Rebuild();
             }
         })));
-        var parent = Path.GetDirectoryName(_dir.TrimEnd('/'));
+        var parent = Path.GetDirectoryName(PathUtil.TrimEnd(_dir));
         if (!string.IsNullOrEmpty(parent))
         {
             Add("↑  " + Loc.T("Up to") + " " + Fmt.Folder(parent), () => Go(parent));
@@ -91,7 +113,7 @@ public partial class FolderPage : CardPage
         List<string> subs = [];
         try
         {
-            subs = Directory.EnumerateDirectories(_dir).Where(d => !Path.GetFileName(d).StartsWith('.')).OrderBy(d => d, StringComparer.CurrentCultureIgnoreCase).Take(300).ToList();
+            subs = Directory.EnumerateDirectories(_dir).Where(d => Path.GetFileName(d)[0] is not ('.' or '$')).OrderBy(d => d, StringComparer.CurrentCultureIgnoreCase).Take(300).ToList();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

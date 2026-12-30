@@ -47,6 +47,7 @@ public partial class BindPage : CardPage
     {
         var col = MakeCard(_title, _keys
             ? "Press the keys together, then let go. Use at least one of Ctrl, Shift, Alt or Super, plus one more key. F13 to F24 and Print Screen work on their own."
+            : DesktopApp.Used ? "Hold the buttons together, then let go. Use two or more, so it never fires by accident."
             : "Hold the buttons together, then let go. Two or more buttons work best, so it never fires by accident. A back button or paddle works on its own, even when it is set to nothing in Steam.");
         var plate = new PanelContainer();
         var box = UiTheme.Box(UiTheme.Spec.Light ? UiTheme.PanelHi : UiTheme.Bg, 0, 16);
@@ -59,7 +60,7 @@ public partial class BindPage : CardPage
         _hint = UiTheme.Label(_keys ? "Waiting for keys… (Esc on its own cancels)" : "Waiting for buttons… (B on its own cancels)", UiTheme.SmallSize + 1, UiTheme.Dim, wrap: true);
         _hint.HorizontalAlignment = HorizontalAlignment.Center;
         col.AddChild(_hint);
-        if (!_keys)
+        if (!_keys && !DesktopApp.Used)
         {
             _heard = UiTheme.Label("", UiTheme.SmallSize, UiTheme.Dim, wrap: true);
             _heard.HorizontalAlignment = HorizontalAlignment.Center;
@@ -67,7 +68,7 @@ public partial class BindPage : CardPage
         }
         _openedMs = Time.GetTicksMsec();
         App.Service.PauseBinds(true);
-        if (!_keys)
+        if (!_keys && !DesktopApp.Used)
         {
             _raw = new EvdevListener((pad, code, pressed) =>
             {
@@ -236,10 +237,18 @@ public partial class BindPage : CardPage
             {
                 problem = "Use Ctrl, Shift, Alt or Super together with one more key.";
             }
+            else if (DesktopApp.Used && codes.Count(c => !Binds.IsModifier(c)) > 1)
+            {
+                problem = "Windows takes one key besides Ctrl, Shift, Alt and Super.";
+            }
             else
             {
                 combo = [.. Binds.FormatKeys(codes).Split('+')];
             }
+        }
+        else if (DesktopApp.Used && combo.Count < 2)
+        {
+            problem = "One button on its own would fire all the time. Hold two or more.";
         }
         else if (combo.Count < 2 && !Binds.IsBackButton(combo[0]))
         {

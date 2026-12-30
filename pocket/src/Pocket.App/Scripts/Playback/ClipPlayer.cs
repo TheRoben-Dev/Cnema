@@ -57,7 +57,9 @@ public partial class ClipPlayer : Node
         // No GPU (Mesa drawing on the CPU: a virtual machine, a test screen): mpv's own software
         // renderer. Sharing a texture with the page's renderer came out black every few runs there.
         var adapter = RenderingServer.GetVideoAdapterName();
-        var cpu = adapter.Contains("llvmpipe", StringComparison.OrdinalIgnoreCase) || adapter.Contains("softpipe", StringComparison.OrdinalIgnoreCase);
+        var cpu = adapter.Contains("llvmpipe", StringComparison.OrdinalIgnoreCase) || adapter.Contains("softpipe", StringComparison.OrdinalIgnoreCase)
+                  // Windows without a usable OpenGL driver: Godot draws through ANGLE, which mpv is not set up for.
+                  || OperatingSystem.IsWindows() && adapter.Contains("ANGLE", StringComparison.OrdinalIgnoreCase);
         var forced = OS.GetEnvironment("SAVEFILE_POCKET_VIDEO_SW");
         _software = OS.GetCmdlineUserArgs().Contains("--video-sw") || forced == "1"
                     || DisplayServer.GetName() == "headless" || cpu && forced != "0";

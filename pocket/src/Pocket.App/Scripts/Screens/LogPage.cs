@@ -20,7 +20,7 @@ public partial class LogPage : Screen
     {
         var col = Column(4);
         AddChild(Scroller(col));
-        col.AddChild(UiTheme.Heading(_name == null ? "App log" : "Clipping service log", UiTheme.TitleSize));
+        col.AddChild(UiTheme.Heading(_name == null ? "App log" : DesktopApp.Used ? "Savefile's log" : "Clipping service log", UiTheme.TitleSize));
         col.AddChild(UiTheme.Label(LogFile ?? "The log isn't open.", UiTheme.SmallSize, UiTheme.Dim, wrap: true));
         var lines = ReadTail();
         var rows = new List<Control>();

@@ -35,6 +35,26 @@ public static class PathUtil
         }
     }
 
+    /// <summary>A folder without the slash at its end (a drive or the root keeps it), whichever slash this OS writes.</summary>
+    public static string TrimEnd(string dir)
+    {
+        var t = dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return t.Length == 0 || t.EndsWith(':') ? dir : t;
+    }
+
+    /// <summary>True when <paramref name="path"/> is somewhere below <paramref name="dir"/>.</summary>
+    public static bool IsUnder(string path, string dir)
+    {
+        var d = TrimEnd(dir);
+        if (!Path.EndsInDirectorySeparator(d))
+        {
+            d += Path.DirectorySeparatorChar;
+        }
+        return path.Length > d.Length && path.StartsWith(d, Platform.PathComparison);
+    }
+
+    public static bool Same(string a, string b) => string.Equals(TrimEnd(a), TrimEnd(b), Platform.PathComparison);
+
     /// <summary>
     /// Resolves <paramref name="relative"/> under <paramref name="root"/> ignoring case per segment
     /// (Windows games on a Linux file system: "Data" vs "data", "SkyrimSE.exe" vs "skyrimse.exe").

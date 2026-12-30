@@ -20,6 +20,8 @@ public sealed record PocketSettings
     public int Fps { get; set; } = 60;
     /// <summary>"medium", "high" or "ultra": the recorder's bitrate for the screen's size.</summary>
     public string Quality { get; set; } = "high";
+    /// <summary>Windows: the clips' bitrate, as the desktop app counts it (it stands in for <see cref="Quality"/> there).</summary>
+    public int BitrateMbps { get; set; } = 12;
     /// <summary>0 = the screen's own size, else the height to scale down to (720, 1080).</summary>
     public int Height { get; set; }
     /// <summary>"h264" plays everywhere (Discord, phones); "hevc" and "av1" are smaller.</summary>
@@ -51,6 +53,12 @@ public sealed record PocketSettings
     public List<string> ShotPad { get; set; } = ["select", "l3"];
     public string ShotKeys { get; set; } = "ctrl+shift+f8";
 
+    // ---- Windows: clipping is done by the desktop app, Savefile ----
+    /// <summary>Start Savefile (in the tray) when the gallery opens and it isn't running.</summary>
+    public bool StartDesktop { get; set; } = true;
+    /// <summary>The Savefile that answered last, to find it again.</summary>
+    public string DesktopExe { get; set; } = "";
+
     // ---- folders ----
     /// <summary>Empty = ~/Videos/Savefile.</summary>
     public string ClipsDir { get; set; } = "";
@@ -78,6 +86,8 @@ public sealed record PocketSettings
     public string BackupHostKey { get; set; } = "";
 
     // ---- the gallery ----
+    /// <summary>Windows: "auto" (on handhelds and in Steam's Big Picture), "on" or "off".</summary>
+    public string FullScreen { get; set; } = "auto";
     /// <summary>"system", "dark" or "light".</summary>
     public string Theme { get; set; } = "dark";
     /// <summary>"auto", "en" or "sv".</summary>

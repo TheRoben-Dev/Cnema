@@ -38,11 +38,15 @@ public static class MediaTools
 
     public static string? Find(string program)
     {
+        if (OperatingSystem.IsWindows() && !program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            program += ".exe";
+        }
         if (ToolsDir is { } t && File.Exists(Path.Combine(t, program)))
         {
             return Path.Combine(t, program);
         }
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
             var f = Path.Combine(dir, program);
             if (File.Exists(f))
@@ -59,7 +63,7 @@ public static class MediaTools
 
     public static async Task<Result> RunAsync(string exe, IEnumerable<string> args, CancellationToken ct = default, Action<string>? onErrLine = null, bool lowPriority = false)
     {
-        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true };
+        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true };
         foreach (var a in args)
         {
             psi.ArgumentList.Add(a);

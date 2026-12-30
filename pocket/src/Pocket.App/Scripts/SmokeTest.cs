@@ -102,6 +102,8 @@ public partial class SmokeTest : Node
         {
             _clipsBefore = App.Library.Clips.Count();
             Tap(JoyButton.A);
+            // Encoding takes as long as the machine needs; a trim that never ends still fails the next step.
+            WaitFor("the trimmed clip", () => App.Library.Clips.Count() > _clipsBefore, 45);
         }, wait: 5.0);
         Step("trim-in-library", () =>
         {
@@ -168,13 +170,16 @@ public partial class SmokeTest : Node
             Joy(JoyButton.RightStick, false);
             Input.FlushBufferedEvents();
         }, wait: 2.0, tab: "Settings");
-        Step("bind-back", () => App.Push(new BindPage("Save a screenshot", keys: false, _ => { })), wait: 1.2, top: typeof(BindPage));
-        Step("bind-back-done", () =>
+        if (!DesktopApp.Used)  // Windows has no raw devices to read a back button from
         {
-            var page = (BindPage)App.TopOrNull!;
-            page.RawForTest(Pocket.Core.Binds.PadCodes["l4"], true);
-            page.RawForTest(Pocket.Core.Binds.PadCodes["l4"], false);
-        }, wait: 2.0, tab: "Settings");  // the page only closes when the bind was accepted
+            Step("bind-back", () => App.Push(new BindPage("Save a screenshot", keys: false, _ => { })), wait: 1.2, top: typeof(BindPage));
+            Step("bind-back-done", () =>
+            {
+                var page = (BindPage)App.TopOrNull!;
+                page.RawForTest(Pocket.Core.Binds.PadCodes["l4"], true);
+                page.RawForTest(Pocket.Core.Binds.PadCodes["l4"], false);
+            }, wait: 2.0, tab: "Settings");  // the page only closes when the bind was accepted
+        }
         Step("bind-keys", () => App.Push(new BindPage("Save a clip", keys: true, _ => { })), wait: 1.2, top: typeof(BindPage));
         Step("bind-keys-done", () =>
         {
@@ -200,8 +205,11 @@ public partial class SmokeTest : Node
         Step("send", () => App.Push(new SendPage([App.Library.Clips.First()])), wait: 2.5, top: typeof(SendPage));
         Step("send-go", () => Tap(JoyButton.A), wait: 3.0);
         Step("send-closed", () => BackTo<SettingsScreen>(), wait: 0.8);
-        Step("setup", () => App.Push(new SetupPage()), wait: 1.2, top: typeof(SetupPage));
-        Step("setup-closed", () => Tap(JoyButton.B), wait: 0.8, tab: "Settings");
+        if (!DesktopApp.Used)
+        {
+            Step("setup", () => App.Push(new SetupPage()), wait: 1.2, top: typeof(SetupPage));
+            Step("setup-closed", () => Tap(JoyButton.B), wait: 0.8, tab: "Settings");
+        }
         Step("changelog", () => App.ShowChangelog(), wait: 1.2, top: typeof(ChangelogPage));
         Step("changelog-closed", () => Tap(JoyButton.B), wait: 0.8, tab: "Settings");
         Step("folders", () => App.Push(new FolderPage("Export folder", App.Paths.Home, _ => { })), wait: 1.2, top: typeof(FolderPage));
@@ -246,6 +254,48 @@ public partial class SmokeTest : Node
         }, wait: 2.0, tab: "Settings");
         Step("swedish-clips", () => Tap(JoyButton.RightShoulder), wait: 2.5, tab: "Clips");
         Step("swedish-menu", () => Tap(JoyButton.Y), wait: 1.0, top: typeof(ChoicePage));
+
+        // Together with desktop Savefile (SMOKE_DESKTOP): it is switched on from here, records, and what it saves shows up.
+        if (OS.GetEnvironment("SMOKE_DESKTOP").Length > 0)
+        {
+            Step("desktop-on", () =>
+            {
+                BackTo<GalleryScreen>();
+                _clipsBefore = App.Library.Clips.Count();
+                App.Settings.Save(App.Settings.Current with { Language = "en", Clipping = true, ClipSeconds = 15, Height = 720, Fps = 30 });
+                Loc.Apply("en");
+                App.ApplyLook();
+            }, wait: 18.0, tab: "Clips");
+            Step("desktop-clip", () =>
+            {
+                if (App.Service.Status is not { State: "recording" } s)
+                {
+                    throw new InvalidOperationException($"Savefile isn't recording: {App.Service.Desktop}, {App.Service.Status}");
+                }
+                _ = App.Service.Command("clip");
+            }, wait: 10.0, tab: "Clips");
+            Step("desktop-clip-there", () =>
+            {
+                var made = App.Library.Clips.Count() - _clipsBefore;
+                if (made != 1)
+                {
+                    throw new InvalidOperationException($"Savefile's clip: {made} new ones in the gallery, expected 1");
+                }
+                _clipsBefore = App.Library.Screenshots.Count();
+                if (OperatingSystem.IsWindows())
+                {
+                    _ = App.Service.Command("screenshot");
+                }
+            }, wait: 5.0, tab: "Clips");
+            Step("desktop-shot-there", () =>
+            {
+                if (OperatingSystem.IsWindows() && App.Library.Screenshots.Count() - _clipsBefore != 1)
+                {
+                    throw new InvalidOperationException("Savefile's screenshot isn't in the gallery");
+                }
+                Tap(JoyButton.LeftShoulder);
+            }, wait: 2.0, tab: "Settings");
+        }
     }
 
     private int _clipsBefore;
@@ -294,9 +344,28 @@ public partial class SmokeTest : Node
         Input.ParseInputEvent(new InputEventJoypadMotion { Device = 0, Axis = JoyAxis.LeftY, AxisValue = y });
     }
 
+    private (string What, Func<bool> Done, ulong Since, double Seconds)? _until;
+
+    /// <summary>Holds the next step until something slow is done, at most <paramref name="seconds"/>.</summary>
+    private void WaitFor(string what, Func<bool> done, double seconds) => _until = (what, done, Time.GetTicksMsec(), seconds);
+
     public override void _Process(double delta)
     {
         _wait -= delta;
+        if (_until is { } u)
+        {
+            var took = (Time.GetTicksMsec() - u.Since) / 1000.0;
+            var done = u.Done();
+            if (done || took > u.Seconds)
+            {
+                GD.Print($"smoke: {u.What}: {(done ? "there" : "NOT there")} after {took:0.0} s");
+                _until = null;
+            }
+            else
+            {
+                return;
+            }
+        }
         if (_wait > 0)
         {
             return;

@@ -22,8 +22,8 @@ public sealed record AppRelease(Version Version, string Tag, string TarballUrl, 
 public sealed record UpdatePackage(string Asset, string Folder, string Binary, string Launcher, bool Zip)
 {
     public static readonly UpdatePackage Linux = new("SavefilePocket-linux-x86_64.tar.gz", "SavefilePocket", "SavefilePocket.x86_64", "savefile-pocket", false);
-    // Savefile Pocket is Linux only; these exist so the shared update code keeps one shape.
-    public static readonly UpdatePackage Windows = new("SavefilePocket-windows-x86_64.zip", "SavefilePocket", "SavefilePocket.exe", "savefile-pocket-cli.exe", true);
+    // Windows has no service or command line program: a release copy is told by the libmpv beside it.
+    public static readonly UpdatePackage Windows = new("SavefilePocket-windows-x86_64.zip", "SavefilePocket", "SavefilePocket.exe", "libmpv-2.dll", true);
     public static readonly UpdatePackage MacOS = new("SavefilePocket-macos-universal.zip", "SavefilePocket.app", "Contents/MacOS/SavefilePocket", "Contents/MacOS/savefile-pocket-cli", true);
 
     /// <summary>The package for the OS SavefilePocket runs on.</summary>
@@ -129,7 +129,7 @@ public sealed class AppUpdater
             {
                 var readme = Path.Combine(PreviousDir, Package == UpdatePackage.MacOS ? "Contents/Resources/README.txt" : "README.txt");
                 var first = File.ReadLines(readme).FirstOrDefault() ?? "";
-                var rest = first.StartsWith("SavefilePocket ", StringComparison.Ordinal) ? first["SavefilePocket ".Length..] : null;
+                var rest = first.StartsWith("Savefile Pocket ", StringComparison.Ordinal) ? first["Savefile Pocket ".Length..] : null;
                 return ParseVersion(rest) is { } v ? DisplayVersion(v) : null;
             }
             catch (IOException)

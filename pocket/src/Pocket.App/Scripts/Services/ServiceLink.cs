@@ -40,7 +40,14 @@ public partial class ServiceLink : Node
         if (_clock >= 2 && !_asking)
         {
             _clock = 0;
-            Ask("status");
+            if (DesktopApp.Used)
+            {
+                AskDesktop();
+            }
+            else
+            {
+                Ask("status");
+            }
         }
     }
 
@@ -65,6 +72,11 @@ public partial class ServiceLink : Node
         {
             return;
         }
+        Take(status, false);
+    }
+
+    private void Take(ServiceStatus? status, bool changed)
+    {
         var before = Signature(Status);
         Status = status;
         Known = true;
@@ -77,17 +89,17 @@ public partial class ServiceLink : Node
             _saved = status.ClipsSaved;
             _lastFile = status.LastFile;
         }
-        if (before != Signature(status))
+        if (changed || before != Signature(status))
         {
             Changed?.Invoke();
         }
     }
 
     private static string Signature(ServiceStatus? s) =>
-        s == null ? "-" : $"{s.State}|{s.Error}|{s.Detail}|{s.Game}|{s.Pads}|{s.Keyboards}|{s.KeyboardsBlocked}|{s.Recorder}";
+        s == null ? "-" : $"{s.State}|{s.Error}|{s.Detail}|{s.Game}|{s.Pads}|{s.Keyboards}|{s.KeyboardsBlocked}|{s.Recorder}|{string.Join(',', s.RefusedKeys)}";
 
     /// <summary>Sends a command (clip, screenshot, reload) and returns the answer, or null when the service isn't there.</summary>
-    public Task<ServiceStatus?> Command(string cmd, int timeoutMs = 20000) => Task.Run(() =>
+    public Task<ServiceStatus?> Command(string cmd, int timeoutMs = 20000) => DesktopApp.Used ? DesktopCommand(cmd, timeoutMs) : Task.Run(() =>
     {
         try
         {
@@ -102,6 +114,11 @@ public partial class ServiceLink : Node
     /// <summary>The settings changed: the service picks them up now rather than at its next look.</summary>
     public async void Reload()
     {
+        if (DesktopApp.Used)
+        {
+            SendSettings();
+            return;
+        }
         await Command("reload", 2000);
         Poke();
     }
@@ -109,6 +126,11 @@ public partial class ServiceLink : Node
     /// <summary>While a bind is being recorded in Settings, the service ignores the buttons.</summary>
     public void PauseBinds(bool paused)
     {
+        if (DesktopApp.Used)
+        {
+            _ = DesktopCommand(paused ? "hold" : "release", 3000);
+            return;
+        }
         var file = Path.Combine(_paths.Runtime, "binds-paused");
         try
         {
@@ -141,6 +163,11 @@ public partial class ServiceLink : Node
     /// </summary>
     public void EnsureRunning(AppUpdater updater)
     {
+        if (DesktopApp.Used)
+        {
+            EnsureDesktop(updater);
+            return;
+        }
         if (Cli(updater) is not { } cli)
         {
             return;  // a development build: the service is started by hand
@@ -172,6 +199,10 @@ public partial class ServiceLink : Node
 
     public void RestartAfterUpdate()
     {
+        if (DesktopApp.Used)
+        {
+            return;  // Savefile is an app of its own, with its own updates
+        }
         try
         {
             Setup.RestartService();
@@ -192,12 +223,13 @@ public partial class ServiceLink : Node
         }
         if (s == null)
         {
-            return ("Clipping is off", UiTheme.Dim);
+            return DesktopApp.Used ? DesktopSummary() : ("Clipping is off", UiTheme.Dim);
         }
         return s.State switch
         {
             "recording" => ("Ready to clip", UiTheme.Good),
             "starting" => ("Starting…", UiTheme.Warn),
+            "blocked" => ("Switched off in Savefile", UiTheme.Warn),
             "setup" => ("Needs one more step", UiTheme.Warn),
             "missing" => ("Recorder missing", UiTheme.Bad),
             "error" => ("Clipping has a problem", UiTheme.Bad),
