@@ -119,6 +119,12 @@ jobs:
           dist/Cnema/Cnema --selftest-capture
           dist/Cnema/Cnema --selftest-capture --break-ddagrab
           dist/Cnema/Cnema --selftest-capture --system-audio
+      # Savefile Pocket (the handheld gallery) asks this app for clips and screenshots on Windows.
+      - name: Test the Savefile Pocket link (clip, screenshot, shortcuts, settings)
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts\ci\test-handheld.ps1
       # The Windows installer: the same app folder as the zip, installed for just me or for everyone.
       - name: Build the Windows installer
         if: matrix.rid == 'win-x64'

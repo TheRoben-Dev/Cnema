@@ -35,6 +35,8 @@ public sealed class AppSettings
     /// <summary>Stay alive in the tray / menu bar when the window is closed.</summary>
     public bool KeepInBackground { get; set; }
     public ClipSettings Clip { get; set; } = new();
+    /// <summary>What Savefile Pocket set up here (Windows); empty until it connects.</summary>
+    public HandheldSettings Handheld { get; set; } = new();
     public bool CheckForUpdates { get; set; } = true;
     /// <summary>How many clips the hotkey has saved, for milestone messages.</summary>
     public int ClipsSaved { get; set; }
@@ -426,6 +428,15 @@ public sealed class ClipSettings
     {
         var c = (ClipSettings)MemberwiseClone();
         c.Camera = null;
+        return c;
+    }
+
+    /// <summary>These settings, lighter on a battery: at most 30 frames a second and 60 % of the bitrate.</summary>
+    public ClipSettings Lighter()
+    {
+        var c = (ClipSettings)MemberwiseClone();
+        c.Fps = Math.Min(Fps, 30);
+        c.BitrateMbps = Math.Max(2, BitrateMbps * 6 / 10);
         return c;
     }
 

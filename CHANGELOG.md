@@ -2,6 +2,11 @@
 
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
+## 0.58.0
+- Windows: Savefile now works together with **Savefile Pocket**, the controller-friendly gallery for gaming handhelds. Pocket uses this app's recording, so there is only one program capturing your screen: its buttons save clips and take screenshots, and its clip settings are the ones you have here.
+- Nothing changes if you don't use Savefile Pocket. If you do, a switch for it appears under Settings › Clipping.
+- Fixed on Windows: saving Settings could now and then report your own clip shortcut as taken by another app.
+
 ## 0.57.0
 - New: **send clips to your own Lightcone server**. Switch it on in Settings › Lightcone, type the server's address and a code from Lightcone (Settings › Game clips › Connect Savefile › Get a code), and clips get a "Send to Lightcone" button: in the right-click menu, for selected videos, in the Quick player, on the "Clip saved" message, and on the editor's Export page for the trimmed and edited version. It needs Lightcone Server 0.1.0-test.10 or newer, and it's off until you switch it on.
 - Clips are sent in the background, one at a time, and in full quality. If the connection drops or you quit Savefile, they continue where they were. A small mark on the clip shows whether it's on its way, sent or failed, and once it's there you can open it in Lightcone or copy its link.

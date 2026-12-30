@@ -237,6 +237,9 @@ public partial class App : Application
         _instance.StatusProvider = () => DesktopStatus.From(clips, settings.Current.Clip, DateTimeOffset.UtcNow).ToJson();
         _instance.Listen();
         _vm.WindowWanted += ShowWindow;
+        // Savefile Pocket, the handheld gallery, uses this app's capture on Windows. (On Linux it brings its own service.)
+        _vm.HandheldShowWanted += ShowWindow;
+        if (OperatingSystem.IsWindows() || Environment.GetEnvironmentVariable("SAVEFILE_HANDHELD_LINK") == "1") _vm.StartHandheldLink();
 
         // macOS: clicking the Dock icon of the running app brings the window back.
         if (this.TryGetFeature<IActivatableLifetime>() is { } activatable)
