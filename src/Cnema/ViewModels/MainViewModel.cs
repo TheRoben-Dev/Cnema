@@ -745,6 +745,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _items[e.Path].RefreshAll();
             _library.SaveCache();
         }
+        if (_pendingMarks.Remove(e.Path, out var mark))
+        {
+            ApplyMark(e, mark);
+            _items[e.Path].RefreshAll();
+            _library.SaveCache();
+        }
         // A new clip with a recorder's made-up name: a smart title, once its game and friends are on it.
         if (Features.AutoTitles && _items.TryGetValue(e.Path, out var fresh) && fresh.Entry.Title is null) AutoTitle(fresh);
         if (!_refreshTimer.IsEnabled) _refreshTimer.Start();
@@ -1149,6 +1155,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _hotkeyRefused = false;
             RegisterExtraHotkeys(null);
         }
+        ApplyHandheld();
         RaiseClipState();
         await Clips.ApplyAsync();
     }
@@ -1210,14 +1217,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private Task SaveClipAsync() => SaveClipCoreAsync(null);
 
     /// <summary>Saves the last <paramref name="seconds"/> (the clip length setting when null).</summary>
-    private async Task SaveClipCoreAsync(int? seconds)
+    private async Task<bool> SaveClipCoreAsync(int? seconds)
     {
         if (Clips.AddBookmark() is { } at)
         {
             // During a session the hotkey marks the moment instead of cutting a separate clip.
             if (_settings.Current.Clip.Sound) PlatformShell.PlayConfirmSound(_settings.Current.Clip.SoundStyle);
             ShowToast(F("Bookmark added at {0}", Controls.TrimTimeline.FormatTime(at.TotalMilliseconds)));
-            return;
+            return true;
         }
         // Ask now, while the game is still in front; saving takes a moment.
         var game = _settings.Current.Clip.TagWithGame ? PlatformShell.FrontmostAppName() : null;
@@ -1229,11 +1236,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             // The folder watcher may already have added the clip; tag it now in that case.
             if (_items.TryGetValue(path, out var existing)) Upsert(existing.Entry);
         }
+        return path is not null;
     }
 
     private void OnClipSaved(string path, int seconds)
     {
         if (_settings.Current.Clip.Sound) PlatformShell.PlayConfirmSound(_settings.Current.Clip.SoundStyle);
+        OnHandheldClipSaved(path);
         QueueSquad(path);
         QueueAutoBackup();
         var (savedText, milestone) = SavedToastText(path);
@@ -1397,6 +1406,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Exports.CancelAll();
         _ = _lightcone.StopAsync(); // what isn't finished carries on next time
         _hotkey.Dispose();
+        DisposeHandheld();
         RegisterExtraHotkeys(null);
         Clips.Dispose();
         _scanCts?.Cancel();

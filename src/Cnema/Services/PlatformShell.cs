@@ -164,11 +164,15 @@ public static class PlatformShell
     /// directly, so the OS sound scheme ("No Sounds" on Windows, alert sounds off on macOS) can't silence it;
     /// only the volume does. Never blocks and never throws.
     /// </summary>
-    public static void PlayConfirmSound(string? id = null)
+    public static void PlayConfirmSound(string? id = null) => PlaySaveSound(SaveSoundPath(id));
+
+    /// <summary>The camera click of a screenshot (sounds/shot.wav).</summary>
+    public static void PlayShotSound() => PlaySaveSound(Path.Combine(Path.GetDirectoryName(SaveSoundPath(null))!, "shot.wav"));
+
+    private static void PlaySaveSound(string file)
     {
         try
         {
-            var file = SaveSoundPath(id);
             if (!File.Exists(file))
             {
                 Log.Warn($"Save sound missing at {file}; using the system sound");
@@ -312,7 +316,7 @@ public static class PlatformShell
 
     private static readonly string[] NotGames =
     {
-        "cnema", "finder", "explorer", "dock", "loginwindow", "systemuiserver", "windowserver", "desktop",
+        "cnema", "savefile pocket", "finder", "explorer", "dock", "loginwindow", "systemuiserver", "windowserver", "desktop",
         "searchhost", "shellexperiencehost", "startmenuexperiencehost", "gnome-shell", "plasmashell", "xfdesktop",
     };
 

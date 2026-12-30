@@ -107,6 +107,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public static Choice[] AudioBitrates { get; } =
         new[] { 96, 128, 160, 192, 256 }.Select(k => new Choice($"{k} kbps", k)).ToArray();
     public static IReadOnlyList<string> Keys => GlobalHotkey.Keys;
+    /// <summary>Savefile Pocket has connected on this computer, so its switch is shown.</summary>
+    public bool HandheldLinked { get; }
+    [ObservableProperty] private bool _handheldAllow;
     public static Choice[] KeepDaysOptions { get; } =
     {
         new("Keep everything", 0), new("7 days", 7), new("14 days", 14), new("30 days", 30),
@@ -381,6 +384,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _codecWanted = c.Codec;
         _screenIndex = Math.Max(0, c.Screen);
         _notify = c.Notify;
+        HandheldLinked = settings.Handheld.Linked;
+        _handheldAllow = settings.Handheld.Allow;
         _sound = c.Sound;
         _soundStyle = Math.Max(0, Array.FindIndex(PlatformShell.SaveSounds, s => s.Id == c.SoundStyle));
         _tagWithGame = c.TagWithGame;
@@ -558,6 +563,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         c.CameraCorner = CornerIds[CameraCorner.Value];
         c.CameraSize = CameraSize.Value;
         c.Notify = Notify;
+        settings.Handheld.Allow = HandheldAllow;
         c.Sound = Sound;
         c.SoundStyle = PlatformShell.SaveSounds[Math.Clamp(SoundStyle, 0, PlatformShell.SaveSounds.Length - 1)].Id;
         c.TagWithGame = TagWithGame;

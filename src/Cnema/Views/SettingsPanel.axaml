@@ -430,6 +430,16 @@
                                  svc:Tr.Text="Another hotkey can save a different length, say a short one for a quick play and a long one for a whole round. The buffer keeps the longest." />
                       <Button Grid.Column="1" Classes="soft" svc:Tr.Content="Add hotkey" Command="{Binding AddHotkeyCommand}" Margin="10,0,0,0" />
                     </Grid>
+                    <StackPanel IsVisible="{Binding HandheldLinked}">
+                      <Border Classes="sep" />
+                      <Grid Classes="row" ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                          <TextBlock svc:Tr.Text="Savefile Pocket can clip and take screenshots" />
+                          <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="The handheld edition uses this app's recording. Its buttons and shortcuts are set in Savefile Pocket." />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding HandheldAllow}" />
+                      </Grid>
+                    </StackPanel>
                     <Border Classes="sep" />
                     <Grid Classes="row" ColumnDefinitions="*,Auto">
                       <StackPanel Spacing="2">

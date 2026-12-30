@@ -30,7 +30,7 @@ public sealed class GlobalHotkey : IDisposable
         try
         {
             if (OperatingSystem.IsMacOS()) return RegisterMac(ctrl, alt, shift, meta, key);
-            if (OperatingSystem.IsWindows()) return RegisterWindows(ctrl, alt, shift, meta, key);
+            if (OperatingSystem.IsWindows()) return RegisterWindows(ctrl, alt, shift, meta, IsFunctionKey(key, out var n) ? (uint)(0x70 + n - 1) : key[0]);
             return RegisterX11(ctrl, alt, shift, meta, key);
         }
         catch (Exception ex)
@@ -38,6 +38,13 @@ public sealed class GlobalHotkey : IDisposable
             Log.Warn($"Hotkey registration failed: {ex.Message}");
             return false;
         }
+    }
+
+    /// <summary>Windows: any virtual key, for the shortcuts Savefile Pocket sets (F13 to F24 for back buttons, say).</summary>
+    public bool RegisterVirtualKey(bool ctrl, bool alt, bool shift, bool meta, uint key)
+    {
+        Unregister();
+        return OperatingSystem.IsWindows() && RegisterWindows(ctrl, alt, shift, meta, key);
     }
 
     public void Unregister()
@@ -133,9 +140,8 @@ public sealed class GlobalHotkey : IDisposable
     [DllImport("user32.dll")] private static extern bool PostThreadMessageW(uint threadId, uint msg, UIntPtr w, IntPtr l);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
 
-    private bool RegisterWindows(bool ctrl, bool alt, bool shift, bool meta, string key)
+    private bool RegisterWindows(bool ctrl, bool alt, bool shift, bool meta, uint vk)
     {
-        uint vk = IsFunctionKey(key, out var n) ? (uint)(0x70 + n - 1) : key[0];
         uint mods = (alt ? 1u : 0) | (ctrl ? 2u : 0) | (shift ? 4u : 0) | (meta ? 8u : 0) | 0x4000 /* no repeat */;
         var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         uint threadId = 0;
@@ -155,7 +161,12 @@ public sealed class GlobalHotkey : IDisposable
         }) { IsBackground = true, Name = "Cnema hotkey" };
         thread.Start();
         if (!ready.Task.GetAwaiter().GetResult()) return false;
-        _unregister = () => PostThreadMessageW(threadId, 0x0012 /* WM_QUIT */, UIntPtr.Zero, IntPtr.Zero);
+        _unregister = () =>
+        {
+            // Wait until the thread let go of the key, or registering it again right away is refused as "taken".
+            PostThreadMessageW(threadId, 0x0012 /* WM_QUIT */, UIntPtr.Zero, IntPtr.Zero);
+            if (Environment.CurrentManagedThreadId != thread.ManagedThreadId) thread.Join(1000);
+        };
         return true;
     }
 

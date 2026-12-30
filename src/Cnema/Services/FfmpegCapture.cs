@@ -63,7 +63,9 @@ public sealed class FfmpegCapture : ICaptureBackend
 
     /// <summary>The app in front, when a per-game profile exists for it; set by the view model.</summary>
     public string? ActiveGame { get; set; }
-    private ClipSettings Cfg => _settings.Current.Clip.For(ActiveGame);
+    /// <summary>On battery with Savefile Pocket's "Lighter on battery" on: record at a lower rate. Set by the view model.</summary>
+    internal static volatile bool Lighter;
+    private ClipSettings Cfg => _settings.Current.Clip.For(ActiveGame) is var c && Lighter ? c.Lighter() : c;
 
     // ---------- session recording ----------
     // A session is the same rolling buffer with pruning switched off: every segment since the start
