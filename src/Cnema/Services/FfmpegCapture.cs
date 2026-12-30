@@ -759,6 +759,9 @@ public sealed class FfmpegCapture : ICaptureBackend
                 Log.Warn($"Saving the clip failed: {r.StdErr}");
                 return null;
             }
+            // Too long means the buffer's pieces weren't what they should be: put the clip right, or keep it as it is.
+            try { await ClipLength.EnsureAsync(ffmpeg, partial, length, OutputFps(Cfg), Encoder ?? "libx264", Cfg.BitrateMbps); }
+            catch (Exception ex) { Log.Warn($"Checking the clip's length failed: {ex.Message}"); }
             File.Move(partial, output, overwrite: false);
             ClipSaved?.Invoke(output, length);
             return output;
@@ -773,6 +776,9 @@ public sealed class FfmpegCapture : ICaptureBackend
             _gate.Release();
         }
     }
+
+    /// <summary>The constant frame rate the capture writes.</summary>
+    private static int OutputFps(ClipSettings s) => s.Fps is 30 or 60 ? s.Fps : 60;
 
     private static int SegmentsFor(int seconds) => (int)Math.Ceiling(Math.Max(5, seconds) / (double)SegmentSeconds);
 
@@ -794,7 +800,7 @@ public sealed class FfmpegCapture : ICaptureBackend
     public static List<string> BuildArguments(ClipSettings s, string encoder, bool ddagrab,
         CaptureDevices? devices, string bufferDir, string? x11Display, ScreenArea? gdiArea = null)
     {
-        var fps = s.Fps is 30 or 60 ? s.Fps : 60;
+        var fps = OutputFps(s);
         var inv = CultureInfo.InvariantCulture;
         var a = new List<string> { "-hide_banner", "-loglevel", "warning", "-nostats", "-y" };
         var filters = new List<string>();
