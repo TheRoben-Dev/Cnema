@@ -331,11 +331,12 @@ jobs:
         shell: bash
         run: |
           (cd build/release && sha256sum -c SHA256SUMS)
-          mkdir -p build/windows && unzip -q build/release/SavefilePocket-windows-x86_64.zip -d build/windows
+          mkdir -p build/windows && /c/Windows/System32/tar.exe -xf build/release/SavefilePocket-windows-x86_64.zip -C build/windows   # no unzip here
           ls -la build/windows/SavefilePocket
           cd ../desktop
-          VersionSuffix= dotnet publish src/Cnema/Cnema.csproj -c Release -r win-x64 --self-contained -o "$RUNNER_TEMP/desktop-savefile"
-          scripts/fetch-ffmpeg.sh win-x64 "$RUNNER_TEMP/desktop-savefile/tools"
+          out="$(cygpath -m "$RUNNER_TEMP")/desktop-savefile"
+          VersionSuffix= dotnet publish src/Cnema/Cnema.csproj -c Release -r win-x64 --self-contained -o "$out"
+          scripts/fetch-ffmpeg.sh win-x64 "$out/tools"
       - name: The gallery starts by itself (no desktop Savefile, no screen)
         shell: pwsh
         run: |
@@ -353,6 +354,7 @@ jobs:
           export SMOKE_DESKTOP="$(cygpath -u "$RUNNER_TEMP")/desktop-savefile/Cnema.exe"
           tools/smoke/run-ui-smoke.sh build/windows/SavefilePocket/SavefilePocket.exe "$(cygpath -u "$RUNNER_TEMP")/shots-windows"
       - name: Installer
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
