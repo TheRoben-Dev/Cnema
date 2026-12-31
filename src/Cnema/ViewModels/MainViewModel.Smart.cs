@@ -241,7 +241,7 @@ public sealed partial class MainViewModel
                             await RefreshSmartThumbsAsync(new[] { item }, ct);
                     }
                     if (++done % 10 == 0) { _library.SaveCache(); UpdateHighlightMarks(); OnCostsChanged(); }
-                    if (DateTime.UtcNow - since > TimeSpan.FromSeconds(30) && SortIndex == 5) { since = DateTime.UtcNow; RefreshView(); }
+                    if (DateTime.UtcNow - since > TimeSpan.FromSeconds(30) && Sort == SortMode.BestMoments) { since = DateTime.UtcNow; RefreshView(); }
                     // Breathe between videos: this is background work.
                     await Task.Delay(150, ct);
                 }
@@ -257,7 +257,7 @@ public sealed partial class MainViewModel
             _library.SaveCache();
             UpdateHighlightMarks();
             if (done > 0) RefreshMemories();
-            if (SortIndex == 5) RefreshView();
+            if (Sort == SortMode.BestMoments) RefreshView();
         }
     }
 

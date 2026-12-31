@@ -36,6 +36,12 @@ public partial class MainWindow : Window
             FriendMontageLabel.IsVisible = roomy;
             FriendWrappedText.IsVisible = roomy;
             FriendVoiceText.IsVisible = roomy;
+            // Near the smallest window size, the sort menu and the buttons after it used to run off the edge.
+            var tight = e.NewSize.Width < 860;
+            PlayAllLabel.IsVisible = !tight;
+            FilterLabel.IsVisible = !tight;
+            SearchPane.Width = tight ? 160 : 260;
+            SortBox.MinWidth = tight ? 120 : 170;
         };
         SetUpDragOut();
         FrameEdit.RegionChanged += (tag, area) => Vm?.Player.MoveFrameRegion(tag, area);
