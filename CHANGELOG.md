@@ -2,6 +2,10 @@
 
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
+## 0.59.1
+- Fixed: clips often started without sound until you paused and resumed them. Closing a video or switching to another fades its sound out, and the next clip could start with that mute still on.
+- Fixed: a clip now always starts at the volume you set.
+
 ## 0.59.0
 - New ways to sort the library: **Clip age** and **Game**. Clip age goes by when a clip was recorded: it reads the date in the file name (Savefile, OBS, ShadowPlay, Steam and others put it there), so a clip you copied or trimmed later still lands in the right place. Without a date in the name, it uses the file's own date.
 - Every sort order can be turned around with the new arrow beside the sort menu: oldest first, shortest first, smallest first, Z to A. Clips with nothing to sort by, such as ones you never played, always come last.
