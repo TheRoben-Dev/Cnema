@@ -3,6 +3,8 @@
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
 ## 0.59.1
+- Fixed: the clips no longer jump back to the top after you drag one into Discord or another app and return to Savefile.
+- Fixed: double-clicking the Settings button, or clicking again while Settings was still opening, closed Settings straight away, so it looked like it never opened. The same goes for a clip's edit window.
 - Fixed: clips often started without sound until you paused and resumed them. Closing a video or switching to another fades its sound out, and the next clip could start with that mute still on.
 - Fixed: a clip now always starts at the volume you set.
 

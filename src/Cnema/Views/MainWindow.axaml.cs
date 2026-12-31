@@ -47,6 +47,13 @@ public partial class MainWindow : Window
         FrameEdit.RegionChanged += (tag, area) => Vm?.Player.MoveFrameRegion(tag, area);
         FrameEdit.RegionPicked += tag => Vm?.Player.PickFrameRegion(tag);
 
+        // Coming back to the window (after dropping a clip into Discord, say) gives the last clicked card its focus
+        // back. That card may have been put away for reuse since, far above the list, and scrolling to it went to the
+        // top. So only the keyboard scrolls to what it moves to (BringIntoViewOnFocusChange is off in the XAML).
+        GridScroller.AddHandler(GotFocusEvent, (_, e) =>
+        {
+            if (e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional) (e.Source as Control)?.BringIntoView();
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
         GridScroller.ScrollChanged += (_, e) => { if (e.OffsetDelta.Y != 0) VideoItemViewModel.NoteScrolled(); };
         VideoGrid.ElementPrepared += (_, e) => (e.Element.DataContext as VideoItemViewModel)?.AcquireThumbnail();
         VideoGrid.ElementClearing += (_, e) =>
@@ -83,14 +90,8 @@ public partial class MainWindow : Window
         // Our content covers the title bar, so the OS no longer drags the window for us.
         AddHandler(PointerPressedEvent, OnTitleBarPointerPressed, RoutingStrategies.Bubble, handledEventsToo: false);
 
-        SettingsScrim.PointerPressed += (_, e) =>
-        {
-            if (ReferenceEquals(e.Source, SettingsScrim)) Vm?.CancelSettingsCommand.Execute(null);
-        };
-        EditScrim.PointerPressed += (_, e) =>
-        {
-            if (ReferenceEquals(e.Source, EditScrim)) Vm?.CancelEditCommand.Execute(null);
-        };
+        CloseOnScrimPress(SettingsScrim, () => Vm?.CancelSettingsCommand.Execute(null));
+        CloseOnScrimPress(EditScrim, () => Vm?.CancelEditCommand.Execute(null));
         EditTagInput.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter) return;
@@ -254,6 +255,29 @@ public partial class MainWindow : Window
         {
             ExtendClientAreaToDecorationsHint = false;
         }
+    }
+
+    /// <summary>
+    /// A press on the dimmed area around a dialog closes it, but not the second click of a double-click on the
+    /// button that opened it: that one lands on the dimmed area too, and used to close the dialog straight away.
+    /// </summary>
+    private static void CloseOnScrimPress(Border scrim, Action close)
+    {
+        long? shownAt = null;
+        scrim.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != IsVisibleProperty) return;
+            shownAt = null;
+            // The first time, the dialog is built now and clicks queue up meanwhile. Background runs after those
+            // clicks, so the clock starts once the dialog is really there.
+            if (scrim.IsVisible)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => shownAt = Environment.TickCount64, Avalonia.Threading.DispatcherPriority.Background);
+        };
+        scrim.PointerPressed += (_, e) =>
+        {
+            if (!ReferenceEquals(e.Source, scrim) || e.ClickCount > 1) return;
+            if (shownAt is { } at && Environment.TickCount64 - at > 400) close();
+        };
     }
 
     private const double TitleBarHeight = 52;

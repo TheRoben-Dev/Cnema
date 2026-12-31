@@ -666,7 +666,7 @@
 
         <Panel>
           <!-- Grid of cards (virtualized) -->
-          <ScrollViewer x:Name="GridScroller" HorizontalScrollBarVisibility="Disabled">
+          <ScrollViewer x:Name="GridScroller" HorizontalScrollBarVisibility="Disabled" BringIntoViewOnFocusChange="False">
             <StackPanel Classes="gridstack">
             <!-- On this day: a clip from this date in an earlier year (Settings, Features, On this day) -->
             <!-- December to mid-January: the year's look back is ready (Settings, Features, Year in clips) -->
