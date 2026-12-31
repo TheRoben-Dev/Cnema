@@ -24,7 +24,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public ClipService Clips { get; }
 
-    public static LocalizedText[] SortModes { get; } = LocalizedText.List("Name", "Recently modified", "Recently played", "Longest", "Largest", "Best moments");
+    /// <summary>The sort menu, in the order of <see cref="ClipSort.Menu"/>.</summary>
+    public static LocalizedText[] SortModes { get; } = LocalizedText.List(ClipSort.Menu.Select(ClipSort.Label).ToArray());
 
     public ObservableCollection<FolderViewModel> Folders { get; } = new();
     public ObservableCollection<FolderViewModel> Tags { get; } = new();
@@ -542,7 +543,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 UpdateBackgroundHold();
         };
         Exports.Finished += OnExportFinished;
-        _sortIndex = Math.Clamp(settings.Current.SortIndex, 0, SortModes.Length - 1);
+        _sortIndex = Math.Max(0, Array.IndexOf(ClipSort.Menu, (SortMode)settings.Current.SortIndex));
 
         _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _refreshTimer.Tick += (_, _) => { _refreshTimer.Stop(); RefreshView(); };
@@ -804,9 +805,35 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
     partial void OnSortIndexChanged(int value)
     {
-        _settings.Current.SortIndex = value;
+        // A list rebuilding itself can report "nothing picked" for a moment.
+        if (value < 0) return;
+        _settings.Current.SortIndex = (int)Sort;
+        // Each way of sorting starts out the way round people expect (newest, longest, A to Z).
+        _settings.Current.SortReversed = false;
         _settings.Save();
+        RaiseSortDirection();
         RefreshView();
+    }
+
+    /// <summary>How the library is sorted right now.</summary>
+    private SortMode Sort => ClipSort.Menu[Math.Clamp(SortIndex, 0, ClipSort.Menu.Length - 1)];
+    /// <summary>Which way the arrow beside the sort menu points: up for A to Z, oldest, shortest and smallest first.</summary>
+    public bool SortAscending => ClipSort.IsAscending(Sort, _settings.Current.SortReversed);
+    public string SortDirectionTip => F("{0} (click to turn around)", T(ClipSort.Direction(Sort, _settings.Current.SortReversed)));
+
+    [RelayCommand]
+    private void ReverseSort()
+    {
+        _settings.Current.SortReversed = !_settings.Current.SortReversed;
+        _settings.Save();
+        RaiseSortDirection();
+        RefreshView();
+    }
+
+    private void RaiseSortDirection()
+    {
+        OnPropertyChanged(nameof(SortAscending));
+        OnPropertyChanged(nameof(SortDirectionTip));
     }
     partial void OnIsScanningChanged(bool value)
     {
@@ -856,15 +883,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                   (screen && ScreenMatches(v.Entry, t))));
         }
         q = ApplyFilters(q);
-        q = SortIndex switch
-        {
-            1 => q.OrderByDescending(v => v.Entry.ModifiedUtc),
-            2 => q.OrderByDescending(v => v.Entry.LastPlayedUtc ?? DateTime.MinValue).ThenByDescending(v => v.Entry.ModifiedUtc),
-            3 => q.OrderByDescending(v => v.Entry.DurationMs),
-            4 => q.OrderByDescending(v => v.Entry.Size),
-            5 => q.OrderByDescending(v => v.Entry.Smart?.Excitement ?? -1).ThenByDescending(v => v.Entry.ModifiedUtc),
-            _ => q.OrderBy(v => v.Title, StringComparer.CurrentCultureIgnoreCase),
-        };
+        q = ClipSort.Order(q, Sort, _settings.Current.SortReversed, v => v.Entry, v => v.Title, GameOf);
         var list = q.ToList();
         // Then the videos that only look like the words (visual search), best first.
         var seen = search.Length > 0 ? SeenMatches(ApplyFilters(pool), search) : new();
@@ -1102,7 +1121,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsPlayerOpen = false;
         watched?.RefreshAll();
         _library.SaveCache();
-        if (SortIndex == 2) RefreshView();
+        if (Sort == SortMode.LastPlayed) RefreshView();
     }
 
     [RelayCommand]

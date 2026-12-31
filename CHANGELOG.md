@@ -2,6 +2,13 @@
 
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
+## 0.59.0
+- New ways to sort the library: **Clip age** and **Game**. Clip age goes by when a clip was recorded: it reads the date in the file name (Savefile, OBS, ShadowPlay, Steam and others put it there), so a clip you copied or trimmed later still lands in the right place. Without a date in the name, it uses the file's own date.
+- Every sort order can be turned around with the new arrow beside the sort menu: oldest first, shortest first, smallest first, Z to A. Clips with nothing to sort by, such as ones you never played, always come last.
+- The sort menu's names are clearer: Last played, Length, File size and Date modified. The one you had picked stays picked.
+- In a small window, the sort menu and the buttons beside it no longer run off the edge.
+- The date in the Quick player is now the day the clip was recorded, too.
+
 ## 0.58.0
 - Windows: Savefile now works together with **Savefile Pocket**, the controller-friendly gallery for gaming handhelds. Pocket uses this app's recording, so there is only one program capturing your screen: its buttons save clips and take screenshots, and its clip settings are the ones you have here.
 - Nothing changes if you don't use Savefile Pocket. If you do, a switch for it appears under Settings › Clipping.

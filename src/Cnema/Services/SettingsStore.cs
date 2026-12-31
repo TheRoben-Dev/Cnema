@@ -20,7 +20,10 @@ public sealed class AppSettings
     public List<string> MochiSaid { get; set; } = new();
     /// <summary>"Merge your folders into one?" was closed for good.</summary>
     public bool MergeSuggestionClosed { get; set; }
+    /// <summary>How the library is sorted: a <see cref="SortMode"/>, by number.</summary>
     public int SortIndex { get; set; }
+    /// <summary>The sort order is turned around (oldest first, shortest first, Z to A).</summary>
+    public bool SortReversed { get; set; }
     public bool PreciseExport { get; set; }
     public int Volume { get; set; } = 80;
     /// <summary>The player clock shows the frame (m:ss f12) instead of tenths of a second.</summary>

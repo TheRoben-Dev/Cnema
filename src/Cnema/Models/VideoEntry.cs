@@ -45,6 +45,23 @@ public sealed class VideoEntry
     [System.Text.Json.Serialization.JsonIgnore]
     public string FileName => System.IO.Path.GetFileName(Path);
 
+    private (string Path, DateTime Modified, DateTime Recorded)? _recorded;
+    /// <summary>
+    /// When it was recorded: the date in the file name when there is one (copying or trimming a clip can give the
+    /// file a new date, the name keeps the real one), otherwise the file's own date.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DateTime RecordedUtc
+    {
+        get
+        {
+            if (_recorded is { } r && r.Path == Path && r.Modified == ModifiedUtc) return r.Recorded;
+            var found = Cnema.Services.ClipDate.Of(FileName, ModifiedUtc);
+            _recorded = (Path, ModifiedUtc, found);
+            return found;
+        }
+    }
+
     /// <summary>Things the user set (as opposed to what a scan can rediscover).</summary>
     public void CopyUserDataFrom(VideoEntry other)
     {

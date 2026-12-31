@@ -145,7 +145,7 @@ public sealed partial class VideoItemViewModel : ObservableObject
     {
         get
         {
-            var date = Entry.ModifiedUtc.ToLocalTime();
+            var date = Entry.RecordedUtc.ToLocalTime();
             var when = date.ToString(date.Year == DateTime.Now.Year ? "dddd d MMMM" : "d MMMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
             return HasPeople ? $"{when} · {PeopleText}" : when;
         }

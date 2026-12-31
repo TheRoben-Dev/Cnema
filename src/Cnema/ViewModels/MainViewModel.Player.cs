@@ -142,6 +142,6 @@ public sealed partial class MainViewModel
         IsMiniPlayerOpen = false;
         watched?.RefreshAll();
         _library.SaveCache();
-        if (SortIndex == 2) RefreshView();
+        if (Sort == SortMode.LastPlayed) RefreshView();
     }
 }
