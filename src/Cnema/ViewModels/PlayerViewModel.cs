@@ -71,14 +71,16 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
                     }
                     p.Mute = true;
                     Thread.Sleep(40); // let the silent buffers reach the speakers
+
+                    // Undo the fade before Stop, not after: Stop throws the sound output away, and without one
+                    // libVLC ignores volume changes, yet it starts the next video's output with the last mute
+                    // it saw. That left clips silent until paused and resumed. Paused, nothing can be heard.
+                    p.SetPause(true);
+                    for (var i = 0; i < 40 && p.State == VLCState.Playing; i++) Thread.Sleep(5);
+                    if (p.State == VLCState.Paused) { p.Mute = false; p.Volume = volume; }
                 }
-                p.Stop();
             }
-            finally
-            {
-                // The next video gets its volume back from ApplyAudio when it starts playing.
-                try { p.Mute = muted; p.Volume = volume; } catch { /* stopped player; Playing restores it */ }
-            }
+            finally { p.Stop(); }
         });
         task.ContinueWith(_ => Ui(() => { if (Interlocked.Decrement(ref _stops) == 0) IsStopping = false; }),
             TaskScheduler.Default);
@@ -248,7 +250,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         // event handler can deadlock, so everything is marshalled to the UI thread.
         _player.TimeChanged += (_, e) => Ui(() => OnTime(e.Time));
         _player.LengthChanged += (_, e) => Ui(() => Duration = e.Length);
-        _player.Playing += (_, _) => Ui(() => { IsPlaying = true; ApplyAudio(); LoadAudioTracks(); });
+        _player.Playing += (_, _) => Ui(() => { IsPlaying = true; SettleAudio(); LoadAudioTracks(); });
         _player.Paused += (_, _) => Ui(() => IsPlaying = false);
         _player.Stopped += (_, _) => Ui(() => IsPlaying = false);
         _player.EndReached += (_, _) => Ui(OnEndReached);
@@ -302,6 +304,43 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if (_player is null) return;
         _player.Volume = Volume;
         _player.Mute = IsMuted;
+    }
+
+    private DispatcherTimer? _audioTimer;
+    private int _audioWaits, _audioTries, _audioGood;
+
+    /// <summary>
+    /// Applies the volume and mute to a video that just started, and keeps at it until they took. "Playing" comes
+    /// before libVLC has made the sound output, and until it exists libVLC drops volume and mute without a word.
+    /// </summary>
+    private void SettleAudio()
+    {
+        _audioWaits = _audioTries = _audioGood = 0;
+        ApplyAudio();
+        _audioTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(20), DispatcherPriority.Normal, (_, _) => CheckAudio());
+        _audioTimer.Start();
+    }
+
+    private void CheckAudio()
+    {
+        if (_player is null || !_active) { _audioTimer?.Stop(); return; }
+        if (IsStopping) return; // a fade-out owns the volume
+        var volume = _player.Volume;
+        if (volume < 0)
+        {
+            // No sound output yet. A video without sound never gets one: give up after 10 s.
+            if (++_audioWaits > 500) _audioTimer?.Stop();
+            return;
+        }
+        if (volume == Volume && _player.Mute == IsMuted)
+        {
+            if (++_audioGood >= 3) _audioTimer?.Stop();
+            return;
+        }
+        _audioGood = 0;
+        // Some outputs cap the volume and never report the asked-for one: don't argue with them forever.
+        if (++_audioTries > 25) { _audioTimer?.Stop(); return; }
+        ApplyAudio();
     }
 
     private void OnTime(long t)
