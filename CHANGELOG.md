@@ -2,6 +2,10 @@
 
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
+## 0.59.1
+- Fixed: the clips no longer jump back to the top after you drag one into Discord or another app and return to Savefile.
+- Fixed: double-clicking the Settings button, or clicking again while Settings was still opening, closed Settings straight away, so it looked like it never opened. The same goes for a clip's edit window.
+
 ## 0.59.0
 - New ways to sort the library: **Clip age** and **Game**. Clip age goes by when a clip was recorded: it reads the date in the file name (Savefile, OBS, ShadowPlay, Steam and others put it there), so a clip you copied or trimmed later still lands in the right place. Without a date in the name, it uses the file's own date.
 - Every sort order can be turned around with the new arrow beside the sort menu: oldest first, shortest first, smallest first, Z to A. Clips with nothing to sort by, such as ones you never played, always come last.
