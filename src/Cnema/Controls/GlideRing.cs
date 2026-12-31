@@ -10,7 +10,8 @@ namespace Cnema.Controls;
 /// One shared highlight that glides from card to card instead of each card lighting up on its own, like a
 /// console menu cursor: a flat accent tint and a crisp accent border round the card under the pointer (or the
 /// one with keyboard focus). It follows its card every frame while it moves, so it stays attached while the
-/// grid scrolls, and it is clipped to the list the card is in. With Reduced motion it jumps instead of gliding.
+/// grid scrolls, and it is clipped to the list the card is in. The gaps between cards count as still being on the
+/// last card, so crossing one never breaks the glide. With Reduced motion it jumps instead of gliding.
 /// Lives in an overlay over the library and never takes a click.
 /// </summary>
 public sealed class GlideRing : Control
@@ -26,7 +27,16 @@ public sealed class GlideRing : Control
     /// <summary>Card classes the ring goes to.</summary>
     private const string CardClass = "card";
 
+    /// <summary>How far outside its card the pointer may be, in a gap, with the ring still holding on to it.</summary>
+    private const double GapReach = 20;
+    /// <summary>How long the ring waits on its card once the pointer has gone elsewhere, before it fades (seconds).</summary>
+    private const double Linger = 0.12;
+
     private Control? _target;
+    private bool _leaving;
+    private double _leftFor;
+    /// <summary>Where the pointer is, in the window; null when it's outside, or when the keyboard moved the ring last.</summary>
+    private Point? _pointer;
     private Rect _shown;
     private Rect _clip;
     private double _alpha;
@@ -75,12 +85,45 @@ public sealed class GlideRing : Control
     private void OnPointer(object? sender, PointerEventArgs e)
     {
         if (!IsEffectivelyVisible) return;
-        // What's under the pointer, not the event's source (a card's child may have captured it).
-        var hit = _top?.InputHitTest(e.GetPosition(_top)) as Visual;
-        MoveTo(CardOf(hit));
+        _pointer = e.GetPosition(_top);
+        FollowPointer();
     }
 
-    private void OnLeft(object? sender, PointerEventArgs e) => MoveTo(null);
+    private void FollowPointer()
+    {
+        if (_top is null || _pointer is not { } at) return;
+        // What's under the pointer, not the event's source (a card's child may have captured it).
+        var hit = _top.InputHitTest(at) as Visual;
+        if (CardOf(hit) is { } card) MoveTo(card);
+        else if (_target is not null && !InGap(hit)) Leave();
+        else _leaving = false;
+    }
+
+    /// <summary>
+    /// The pointer is in the gap beside the ring's card, on its way to the next one. Only the list behind the card
+    /// counts: a panel or menu over it is somewhere else.
+    /// </summary>
+    private bool InGap(Visual? hit) =>
+        _target is not null && hit is not null && hit.IsVisualAncestorOf(_target)
+        && PointerHere() is { } p && Measure(_target) is { } m
+        && m.Clip.Contains(p) && m.Rect.Inflate(GapReach).Contains(p);
+
+    /// <summary>The pointer in this control's space.</summary>
+    private Point? PointerHere() => _pointer is { } at ? _top?.TranslatePoint(at, this) : null;
+
+    private void OnLeft(object? sender, PointerEventArgs e)
+    {
+        _pointer = null;
+        Leave();
+    }
+
+    private void Leave()
+    {
+        if (_target is null || _leaving) return;
+        _leaving = true;
+        _leftFor = 0;
+        Kick();
+    }
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -94,14 +137,16 @@ public sealed class GlideRing : Control
     private void OnFocus(object? sender, GotFocusEventArgs e)
     {
         if (e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional && CardOf(e.Source) is { } card)
+        {
+            _pointer = null;
             MoveTo(card);
+        }
     }
 
-    private void MoveTo(Control? card)
+    private void MoveTo(Control card)
     {
+        _leaving = false;
         if (card == _target) return;
-        // Arriving from nowhere: start right on the card (fading in), don't fly in from the last place.
-        if (_target is null && card is not null && Measure(card) is { } r) _shown = r.Rect;
         _target = card;
         Kick();
     }
@@ -129,15 +174,30 @@ public sealed class GlideRing : Control
 
     private void Tick(TimeSpan now)
     {
-        var dt = _last is { } l ? Math.Clamp((now - l).TotalSeconds, 0, 0.05) : 1 / 60.0;
+        var dt = _last is { } l ? Math.Clamp((now - l).TotalSeconds, 0, 1 / 30.0) : 1 / 60.0;
         _last = now;
+        if (_leaving && (_leftFor += dt) >= Linger)
+        {
+            _target = null;
+            _leaving = false;
+        }
+        // The list scrolled under a still pointer, or was refreshed and gave this card another video: go to the
+        // card that's under the pointer now, and wait where we are until that's known instead of chasing this one.
+        var strayed = false;
+        if (!_leaving && PointerHere() is { } p && _target is not null && Measure(_target) is { } was && !was.Rect.Contains(p))
+        {
+            FollowPointer();
+            strayed = _target is not null && Measure(_target) is { } next && !next.Rect.Inflate(GapReach).Contains(p);
+        }
         var wantAlpha = 0.0;
-        if (_target is not null && Measure(_target) is { } m)
+        // A card scrolled out of its list (or handed back for reuse, parked far away) hides the ring where it is.
+        if (_target is not null && Measure(_target) is { } m && m.Rect.Intersects(m.Clip))
         {
             wantAlpha = 1;
             _clip = m.Clip;
-            if (Snap) _shown = m.Rect;
-            else
+            // Arriving from nowhere: start right on the card (fading in), don't fly in from the last place.
+            if (Snap || _alpha <= 0.01) _shown = m.Rect;
+            else if (!strayed)
             {
                 // Critically damped-ish ease: quick to set off, soft on arrival.
                 var k = 1 - Math.Exp(-dt * 22);
@@ -146,7 +206,7 @@ public sealed class GlideRing : Control
                     _shown.Width + (m.Rect.Width - _shown.Width) * k, _shown.Height + (m.Rect.Height - _shown.Height) * k);
             }
         }
-        else if (_target is not null) _target = null;
+        else if (_target is { } gone && (!gone.IsEffectivelyVisible || gone.GetVisualRoot() is null)) _target = null;
 
         _alpha += (wantAlpha - _alpha) * (Snap ? 1 : 1 - Math.Exp(-dt * 16));
         _press = Math.Max(0, _press - dt * 5);

@@ -8,6 +8,7 @@ What changed in each Savefile (formerly Cnema) release. The app shows the entrie
 - The sort menu's names are clearer: Last played, Length, File size and Date modified. The one you had picked stays picked.
 - In a small window, the sort menu and the buttons beside it no longer run off the edge.
 - The date in the Quick player is now the day the clip was recorded, too.
+- Fixed: the highlight that follows the pointer now always glides from clip to clip. It used to jump whenever the pointer crossed the gap between two clips. It also stays under the pointer while you scroll and when the library refreshes.
 
 ## 0.58.0
 - Windows: Savefile now works together with **Savefile Pocket**, the controller-friendly gallery for gaming handhelds. Pocket uses this app's recording, so there is only one program capturing your screen: its buttons save clips and take screenshots, and its clip settings are the ones you have here.
