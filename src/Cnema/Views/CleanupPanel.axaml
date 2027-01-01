@@ -5,6 +5,7 @@
              xmlns:vm="using:Cnema.ViewModels"
              xmlns:c="using:Cnema.Controls"
              xmlns:svc="using:Cnema.Services"
+             xmlns:v="using:Cnema.Views"
              x:Class="Cnema.Views.CleanupPanel"
              x:DataType="vm:MainViewModel"
              x:Name="Root">
@@ -20,6 +21,7 @@
               <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" MaxWidth="560" Text="{Binding Summary}" />
             </StackPanel>
           </StackPanel>
+          <v:TickAllBar DockPanel.Dock="Top" DataContext="{Binding Ticks}" />
           <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,14">
             <Grid ColumnDefinitions="*,Auto">
             <Button Classes="ghost" HorizontalAlignment="Left" svc:Tr.Content="Merge folders into one…"

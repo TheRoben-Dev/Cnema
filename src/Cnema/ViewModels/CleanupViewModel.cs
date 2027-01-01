@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Cnema.ViewModels;
 
-public sealed partial class CleanupRow : ObservableObject
+public sealed partial class CleanupRow : ObservableObject, ITickRow
 {
     public VideoItemViewModel? Item { get; init; }
     public string Title { get; init; } = "";
@@ -14,6 +14,9 @@ public sealed partial class CleanupRow : ObservableObject
     public bool IsKept { get; init; }
     /// <summary>Copies of one video share a group; -1 for broken or empty files.</summary>
     public int Group { get; init; } = -1;
+    public bool CanTick => Item is not null;
+    /// <summary>The one of its group that "Select all" leaves, so a video never loses its last copy.</summary>
+    public bool IsKeeper { get; set; }
     [ObservableProperty] private bool _isChecked;
 }
 
@@ -22,12 +25,15 @@ public sealed partial class CleanupViewModel : ObservableObject
 {
     private readonly CancellationTokenSource _cts = new();
     public ObservableCollection<CleanupRow> Rows { get; } = new();
+    public TickAll Ticks { get; }
     [ObservableProperty] private bool _isScanning = true;
     [ObservableProperty] private string _summary = T("Looking for duplicates and broken or empty files…");
     [ObservableProperty] private string _removeText = T("Move to trash");
     [ObservableProperty] private bool _canRemove;
 
     public IEnumerable<CleanupRow> Checked => Rows.Where(r => r.IsChecked && r.Item is not null);
+
+    public CleanupViewModel() => Ticks = new TickAll(Rows, T("Keeps one of each video"));
 
     public void Cancel() => _cts.Cancel();
 
@@ -65,7 +71,10 @@ public sealed partial class CleanupViewModel : ObservableObject
                 CleanupReason.Unreadable => T("Can't be played"),
                 _ => T("Shorter than 2 seconds"),
             }));
-        foreach (var r in Rows) r.PropertyChanged += (_, _) => Recount(trash);
+        foreach (var group in Rows.Where(r => r.Group >= 0 && r.CanTick).GroupBy(r => r.Group))
+            (group.FirstOrDefault(r => r.IsKept) ?? group.First()).IsKeeper = true;
+        Ticks.Changed += () => Recount(trash);
+        Ticks.Watch();
         var dupes = found.Count(f => f.Reason == CleanupReason.Duplicate && f.Suggested);
         var junk = found.Count(f => f.Reason is not (CleanupReason.Duplicate or CleanupReason.LookAlike));
         var alike = found.Count(f => f.Reason == CleanupReason.LookAlike) - found.Where(f => f.Reason == CleanupReason.LookAlike).Select(f => f.Group).Distinct().Count();

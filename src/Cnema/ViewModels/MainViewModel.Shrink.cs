@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Cnema.ViewModels;
 
 /// <summary>One video in Make room: how big it is now, about how big it would be, and how it went.</summary>
-public sealed partial class ShrinkRow : ObservableObject
+public sealed partial class ShrinkRow : ObservableObject, ITickRow
 {
     public VideoItemViewModel Item { get; }
     public string Name => Item.Title;
@@ -14,7 +14,9 @@ public sealed partial class ShrinkRow : ObservableObject
     public long Bytes { get; }
     public long GuessBytes => (long)(Bytes * ShrinkService.Guess);
     [ObservableProperty] private bool _isChecked;
-    [ObservableProperty] private string _state = "";
+    /// <summary>How it went; empty until it has had its turn.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanTick))] private string _state = "";
+    public bool CanTick => State.Length == 0;
     [ObservableProperty] private double _progress = -1;
     public bool IsWorking => Progress >= 0;
     partial void OnProgressChanged(double value) => OnPropertyChanged(nameof(IsWorking));
@@ -32,6 +34,7 @@ public sealed partial class ShrinkRow : ObservableObject
 public sealed partial class ShrinkViewModel : ObservableObject
 {
     public ObservableCollection<ShrinkRow> Rows { get; }
+    public TickAll Ticks { get; }
     public bool HasRows => Rows.Count > 0;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle))] private bool _isBusy;
     public bool IsIdle => !IsBusy;
@@ -47,17 +50,13 @@ public sealed partial class ShrinkViewModel : ObservableObject
     public ShrinkViewModel(List<ShrinkRow> rows)
     {
         Rows = new ObservableCollection<ShrinkRow>(rows);
-        foreach (var r in rows) r.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ShrinkRow.IsChecked)) OnPropertyChanged(nameof(Total)); };
+        Ticks = new TickAll(Rows);
+        Ticks.Changed += () => OnPropertyChanged(nameof(Total));
         Intro = rows.Count == 0
             ? T("Nothing to do. Make room looks for videos over 150 MB that aren't favourites, are over a month old and haven't been watched in three months.")
             : P(rows.Count, "{0} video is big, not a favourite and hasn't been watched in three months or more.",
                   "{0:N0} videos are big, not favourites and haven't been watched in three months or more.")
               + " " + T("Savefile can encode them again as HEVC: they look the same and take about half the space. Each original waits in the bin for 24 hours, in case.");
-    }
-
-    public void CheckAll(bool on)
-    {
-        foreach (var r in Rows) r.IsChecked = on;
     }
 }
 
@@ -87,9 +86,6 @@ public sealed partial class MainViewModel
         if (Shrink is { IsBusy: true } s) { s.Cts?.Cancel(); return; }
         Shrink = null;
     }
-
-    [RelayCommand] private void ShrinkCheckAll() => Shrink?.CheckAll(true);
-    [RelayCommand] private void ShrinkCheckNone() => Shrink?.CheckAll(false);
 
     /// <summary>Shows the confirmation first; "Try one first" and the confirmed run come here too.</summary>
     [RelayCommand]

@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Cnema.ViewModels;
 
 /// <summary>One watched folder in "Merge into one folder": what it holds and what happens to it.</summary>
-public sealed partial class MergeRow : ObservableObject
+public sealed partial class MergeRow : ObservableObject, ITickRow
 {
     public string Path { get; init; } = "";
     public string Name { get; init; } = "";
@@ -12,7 +12,8 @@ public sealed partial class MergeRow : ObservableObject
     /// <summary>Where its videos go ("Savefile Clips/OBS"), or why they stay.</summary>
     [ObservableProperty] private string _note = "";
     /// <summary>False for a drive that isn't plugged in, or a folder holding the library folder.</summary>
-    [ObservableProperty] private bool _canMerge;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanTick))] private bool _canMerge;
+    public bool CanTick => CanMerge;
     [ObservableProperty] private bool _isChecked;
     /// <summary>Inside the library folder already: nothing moves, the extra entry just goes.</summary>
     public bool IsInside { get; init; }
@@ -27,6 +28,7 @@ public sealed partial class MergeRow : ObservableObject
 public sealed partial class FolderMergeViewModel : ObservableObject
 {
     public List<MergeRow> Rows { get; }
+    public TickAll Ticks { get; }
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(TargetText))] private string _target;
     public string TargetText => F("Everything goes into {0}, each folder as a subfolder there. Names that clash get a number.", Target);
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle))] private bool _isBusy;
@@ -42,6 +44,7 @@ public sealed partial class FolderMergeViewModel : ObservableObject
     {
         _target = target;
         Rows = rows;
+        Ticks = new TickAll(rows);
         _canUndo = canUndo;
     }
 }
