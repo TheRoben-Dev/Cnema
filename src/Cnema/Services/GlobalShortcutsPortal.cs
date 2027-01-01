@@ -19,6 +19,7 @@ public static class GlobalShortcutsPortal
     public const string Bookmark = "bookmark";
     public const string ToggleSession = "toggle-session";
     public const string ToggleClipping = "toggle-clipping";
+    public const string Screenshot = "screenshot";
 
     private static Connection? _connection;
     private static string? _session;
@@ -50,10 +51,10 @@ public static class GlobalShortcutsPortal
     }
 
     /// <summary>Binds the shortcuts once per run; later calls return the first attempt.</summary>
-    public static Task BindOnceAsync(string saveClipTrigger) =>
-        _binding ??= Task.Run(() => BindAsync(saveClipTrigger));
+    public static Task BindOnceAsync(string saveClipTrigger, string screenshotTrigger) =>
+        _binding ??= Task.Run(() => BindAsync(saveClipTrigger, screenshotTrigger));
 
-    private static async Task BindAsync(string saveClipTrigger)
+    private static async Task BindAsync(string saveClipTrigger, string screenshotTrigger)
     {
         try
         {
@@ -110,6 +111,7 @@ public static class GlobalShortcutsPortal
                 foreach (var (id, description, trigger) in new[]
                          {
                              (SaveClip, T("Save a clip (or a bookmark during a session)"), saveClipTrigger),
+                             (Screenshot, T("Take a screenshot"), screenshotTrigger),
                              (Bookmark, T("Add a bookmark to the session"), ""),
                              (ToggleSession, T("Start or stop a session recording"), ""),
                              (ToggleClipping, T("Switch clipping on or off"), ""),

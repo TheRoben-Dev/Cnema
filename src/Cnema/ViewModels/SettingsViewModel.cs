@@ -408,6 +408,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _featureMiniPlayer = f.MiniPlayer;
         _featureChapters = f.Chapters;
         LoadEditing(settings);
+        LoadControls(settings);
         var a = settings.Accessibility;
         _uiScale = UiScales.OrderBy(o => Math.Abs(o.Value - a.UiScale * 100)).First();
         _highContrast = a.HighContrast;
@@ -534,6 +535,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             .Prepend(ClipSettings.FormatHotkey(HotkeyCtrl, HotkeyAlt, HotkeyShift, HotkeyMeta, HotkeyKey)).ToList();
         if (combos.Distinct().Count() != combos.Count)
             return T("Two save-clip hotkeys use the same keys. Give each one its own.");
+        if (ControlsProblem(ClipEnabled ? combos : new List<string>()) is { } problem) return problem;
         // Every check comes before the first change, so a refused save leaves the settings as they were.
         if (UsesArchive && ArchiveFolder.Trim().Length > 0)
         {
@@ -589,7 +591,9 @@ public sealed partial class SettingsViewModel : ObservableObject
             Speech = FeatureSpeech, Visual = FeatureVisual, Mascot = FeatureMascot, MakeRoom = FeatureMakeRoom, RewatchReminders = FeatureRewatchReminders, Badges = FeatureBadges, Playtime = FeaturePlaytime, MochiSaves = FeatureMochiSaves, MochiEmpty = FeatureMochiEmpty, MochiBadges = FeatureMochiBadges, MochiSeasonal = FeatureMochiSeasonal, MochiSleepy = FeatureMochiSleepy, MochiFollow = FeatureMochiFollow, Mochi3D = FeatureMochi3D, MochiPoke = FeatureMochiPoke, MochiBackup = FeatureMochiBackup, MochiHelper = FeatureMochiHelper,
             Splash = FeatureSplash, Laughs = FeatureLaughs, ScreenText = FeatureScreenText, Voices = FeatureVoices, VoicePoints = FeatureVoicePoints, Wrapped = FeatureWrapped,
             SmartThumbs = FeatureSmartThumbs, TrimSuggestions = FeatureTrimSuggestions, SmartCrop = FeatureSmartCrop, SmartCuts = FeatureSmartCuts,
+            KeyboardBrowse = FeatureKeyboardBrowse, Screenshots = FeatureScreenshots, Controller = FeatureController,
         };
+        WriteControls(settings);
         WriteEditing(settings);
         // Switching a module off switches off what it was doing, not only its buttons.
         if (!FeatureClipping) c.Enabled = false;

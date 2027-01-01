@@ -34,6 +34,10 @@ public sealed partial class MainViewModel
             case RemoteAction.ToggleClipping:
                 ToggleClippingCommand.Execute(null);
                 break;
+            case RemoteAction.Screenshot:
+                if (Features.Screenshots) _ = TakeScreenshotAsync();
+                else ShowToast(T("Screenshots are switched off, under Settings › Clipping."));
+                break;
         }
     }
 
@@ -54,13 +58,16 @@ public sealed partial class MainViewModel
                     GlobalShortcutsPortal.Bookmark => RemoteAction.Bookmark,
                     GlobalShortcutsPortal.ToggleSession => RemoteAction.ToggleSession,
                     GlobalShortcutsPortal.ToggleClipping => RemoteAction.ToggleClipping,
+                    GlobalShortcutsPortal.Screenshot => RemoteAction.Screenshot,
                     _ => (RemoteAction?)null,
                 };
                 if (action is { } a) RunRemoteAction(a);
             });
         }
         var trigger = GlobalShortcutsPortal.Trigger(clip.HotkeyCtrl, clip.HotkeyAlt, clip.HotkeyShift, clip.HotkeyMeta, clip.HotkeyKey);
-        _ = GlobalShortcutsPortal.BindOnceAsync(trigger).ContinueWith(_ => Dispatcher.UIThread.Post(RaiseClipState));
+        var s = Shots;
+        var shot = Features.Screenshots ? GlobalShortcutsPortal.Trigger(s.Ctrl, s.Alt, s.Shift, s.Meta, s.Key) : "";
+        _ = GlobalShortcutsPortal.BindOnceAsync(trigger, shot).ContinueWith(_ => Dispatcher.UIThread.Post(RaiseClipState));
     }
 
     /// <summary>The capture backend and shortcut state, for the diagnostics.</summary>

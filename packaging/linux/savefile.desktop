@@ -14,7 +14,7 @@ Keywords=clip;replay;record;screen;video;game;
 MimeType=video/mp4;video/x-matroska;video/webm;
 StartupWMClass=Cnema
 StartupNotify=true
-Actions=SaveClip;ToggleSession;
+Actions=SaveClip;ToggleSession;Screenshot;
 
 [Desktop Action SaveClip]
 Name=Save a clip
@@ -25,3 +25,8 @@ Exec=savefile --save-clip
 Name=Start or stop a session
 Name[sv]=Starta eller stoppa en session
 Exec=savefile --toggle-session
+
+[Desktop Action Screenshot]
+Name=Take a screenshot
+Name[sv]=Ta en skärmbild
+Exec=savefile --screenshot

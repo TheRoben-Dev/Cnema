@@ -27,6 +27,7 @@ public sealed partial class MainViewModel
         VideoItemViewModel.PeopleEnabled = Features.People;
         PlayerViewModel.TrimSuggestions = Features.TrimSuggestions;
         OnPropertyChanged(nameof(ShowBinNav));
+        OnPropertyChanged(nameof(ShowShotsNav));
         Player.RefreshTrimSuggestion();
         SmartCrop.Enabled = Features.SmartCrop;
         CutGuide.Enabled = Features.SmartCuts;

@@ -21,6 +21,13 @@ its own licence. None of them are modified.
   metadata and clip export. You can replace it with any other ffmpeg build.
 - Source: https://ffmpeg.org/download.html and the build scripts in the repository above.
 
+## SDL 3 (controllers, macOS and Windows builds)
+
+- What: the `SDL3` native library, used only to hear controller buttons and to rumble.
+- From: the `ppy.SDL3-CS` NuGet package (https://github.com/ppy/SDL3-CS, MIT licence); only the native library is used.
+- Licence: zlib. Copyright (C) 1997-2026 Sam Lantinga.
+- Source: https://github.com/libsdl-org/SDL
+
 ## whisper.cpp (speech, for voice search and captions)
 
 - What: `whisper` and `ggml` native libraries, in the `runtimes/` folder, used through Whisper.net.

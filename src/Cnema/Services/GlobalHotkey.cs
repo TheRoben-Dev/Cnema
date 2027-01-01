@@ -11,7 +11,7 @@ public sealed class GlobalHotkey : IDisposable
 {
     public static IReadOnlyList<string> Keys { get; } =
         Enumerable.Range('A', 26).Select(c => ((char)c).ToString())
-            .Concat(Enumerable.Range(1, 12).Select(n => "F" + n)).ToList();
+            .Concat(Enumerable.Range(1, OperatingSystem.IsMacOS() ? 20 : 24).Select(n => "F" + n)).ToList(); // F13 and up: what back buttons are often mapped to
 
     private static int _lastId;
     private readonly Action _pressed;
@@ -83,10 +83,10 @@ public sealed class GlobalHotkey : IDisposable
     [DllImport(Carbon)] private static extern int GetEventParameter(IntPtr eventRef, uint name, uint desiredType,
         IntPtr actualType, nuint bufferSize, IntPtr actualSize, out EventHotKeyID data);
 
-    // ANSI virtual key codes (Events.h), indexed A..Z, then F1..F12.
+    // ANSI virtual key codes (Events.h), indexed A..Z, then F1..F20.
     private static readonly uint[] MacLetters =
         { 0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6 };
-    private static readonly uint[] MacFunction = { 122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111 };
+    private static readonly uint[] MacFunction = { 122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90 };
 
     private CarbonHandler? _macHandler; // keeps the delegate alive while native code holds it
 

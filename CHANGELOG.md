@@ -2,6 +2,14 @@
 
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
+## 0.60.0
+- New: **browse your clips with the keyboard**. The arrow keys move the highlight from clip to clip, Space or Enter opens the one it's on, and Esc brings you back to it. Home, End, Page Up and Page Down work too, and Down or Enter in the search box goes straight to the first result. The switch is under Settings › Library.
+- New: **controller buttons** save clips and take screenshots while you play, as on Savefile Pocket. Pick your own combos (Select + R3 and Select + L3 to start with), or one back button, and feel a short rumble when it worked. Savefile only listens, so the game still gets every press. It's off until you switch it on under Settings › Clipping › Controller.
+- New: **screenshots**. Ctrl + Shift + F8 takes a picture of the whole screen, with clipping on or off. They're sorted into a folder per game, and the new Screenshots page in the sidebar shows them, with a viewer, copy and delete (through the bin). The hotkey, the folder and the click sound are under Settings › Clipping › Screenshots.
+- Hotkeys can now use F13 and up, the keys back buttons are often mapped to.
+- Linux: `savefile --screenshot` takes one from a system shortcut or a script.
+- Fixed on Linux: on X11, Settings could show the notes for Wayland, and clipping could pick the wrong way to record after a settings change.
+
 ## 0.59.1
 - Fixed: the clips no longer jump back to the top after you drag one into Discord or another app and return to Savefile.
 - Fixed: double-clicking the Settings button, or clicking again while Settings was still opening, closed Settings straight away, so it looked like it never opened. The same goes for a clip's edit window.

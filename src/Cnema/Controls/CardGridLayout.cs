@@ -20,6 +20,14 @@ public sealed class CardGridLayout : VirtualizingLayout
     public double MinItemWidth { get => GetValue(MinItemWidthProperty); set => SetValue(MinItemWidthProperty, value); }
     public double Spacing { get => GetValue(SpacingProperty); set => SetValue(SpacingProperty, value); }
 
+    /// <summary>Cards per row, as last laid out (this layout serves one grid).</summary>
+    public int Columns { get; private set; } = 1;
+    private double _itemWidth, _itemHeight;
+
+    /// <summary>Where card <paramref name="index"/> sits in the grid, built or not; null before the first layout.</summary>
+    public Rect? RectOf(int index) => _itemHeight <= 0 || index < 0 ? null
+        : new Rect(index % Columns * (_itemWidth + Spacing), index / Columns * (_itemHeight + Spacing), _itemWidth, _itemHeight);
+
     private sealed class State
     {
         public readonly Dictionary<int, Layoutable> Realized = new();
@@ -101,6 +109,7 @@ public sealed class CardGridLayout : VirtualizingLayout
             itemH = Math.Ceiling(measured);
         }
         st.ItemHeight = itemH;
+        (Columns, _itemWidth, _itemHeight) = (cols, itemW, itemH);
         return new Size(width, rows * itemH + (rows - 1) * gap);
     }
 

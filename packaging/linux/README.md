@@ -32,6 +32,7 @@ savefile --save-clip
 savefile --bookmark
 savefile --toggle-session
 savefile --toggle-clipping
+savefile --screenshot
 ```
 
 ## Desktop integration

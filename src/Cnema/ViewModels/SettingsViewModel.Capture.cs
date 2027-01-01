@@ -65,7 +65,7 @@ public sealed partial class SettingsViewModel
             : T("On Wayland, apps can't catch keys while a game has focus. Set the shortcut in your system's keyboard settings and have it run one of these commands:");
 
     public static string HotkeyCommands =>
-        "savefile --save-clip\nsavefile --bookmark\nsavefile --toggle-session\nsavefile --toggle-clipping";
+        "savefile --save-clip\nsavefile --bookmark\nsavefile --toggle-session\nsavefile --toggle-clipping\nsavefile --screenshot";
 
     // ---------- packaged installs ----------
 

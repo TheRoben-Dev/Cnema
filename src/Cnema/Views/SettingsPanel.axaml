@@ -199,6 +199,14 @@
                     <Border Classes="sep" />
                     <Grid Classes="row" ColumnDefinitions="*,Auto">
                       <StackPanel Spacing="2">
+                        <TextBlock svc:Tr.Text="Browse clips with the keyboard" />
+                        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="The arrow keys move the highlight from clip to clip, and Space or Enter opens the one it's on." />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding FeatureKeyboardBrowse}" />
+                    </Grid>
+                    <Border Classes="sep" />
+                    <Grid Classes="row" ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2">
                         <TextBlock svc:Tr.Text="Unwatched dots" />
                         <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="A dot next to videos you haven't opened yet, and an Unwatched filter." />
                       </StackPanel>
@@ -645,6 +653,107 @@
                                  svc:Tr.Text="While that game is in front, clips use its length, bitrate and format. The name is the one clips get tagged with; part of it is enough." />
                       <Button Grid.Column="1" Classes="soft" svc:Tr.Content="Add profile" Command="{Binding AddProfileCommand}" Margin="10,0,0,0" />
                     </Grid>
+                  </StackPanel>
+                </Border>
+                </StackPanel>
+                <StackPanel Spacing="12" IsVisible="{Binding IsClippingPage}">
+                <TextBlock Classes="label" svc:Tr.Text="SCREENSHOTS" Margin="0,8,0,0" />
+                <Border Classes="group">
+                  <StackPanel>
+                    <Grid Classes="row" ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2">
+                        <TextBlock svc:Tr.Text="Screenshots" />
+                        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="A hotkey takes a picture of the whole screen while Savefile runs, with clipping on or off. They're sorted by game, and the sidebar gets a page for them." />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding FeatureScreenshots}" />
+                    </Grid>
+                    <StackPanel IsVisible="{Binding FeatureScreenshots}">
+                      <Border Classes="sep" />
+                      <Grid Classes="row" ColumnDefinitions="*,Auto">
+                        <TextBlock svc:Tr.Text="Screenshot hotkey" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <ToggleButton Classes="mod" IsChecked="{Binding ShotCtrl}" Content="{Binding CtrlLabel}" />
+                        <ToggleButton Classes="mod" IsChecked="{Binding ShotAlt}" Content="{Binding AltLabel}" />
+                        <ToggleButton Classes="mod" IsChecked="{Binding ShotShift}" Content="{Binding ShiftLabel}" />
+                        <ToggleButton Classes="mod" IsChecked="{Binding ShotMeta}" Content="{Binding MetaLabel}" />
+                        <ComboBox Classes="field" Width="74" ItemsSource="{x:Static vm:SettingsViewModel.Keys}" SelectedItem="{Binding ShotKey}" />
+                        </StackPanel>
+                      </Grid>
+                      <TextBlock Margin="14,0,14,10" FontSize="11" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" IsVisible="{Binding ShotKeyRefused}"
+                                 svc:Tr.Text="Another app already uses this hotkey, so it doesn't work here. Pick another one." />
+                      <StackPanel Spacing="6" Margin="14,0,14,10" IsVisible="{x:Static vm:SettingsViewModel.HotkeyNeedsDesktop}">
+                        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Text="{Binding HotkeyHint}" />
+                        <SelectableTextBlock Classes="mono" FontSize="11" IsVisible="{Binding ShowHotkeyCommands}" Text="savefile --screenshot" />
+                      </StackPanel>
+                      <Border Classes="sep" />
+                      <Grid Classes="row" ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                          <TextBlock svc:Tr.Text="Save screenshots to" />
+                          <TextBlock Classes="dim mono" FontSize="11" Text="{Binding ShotFolder}" TextTrimming="PathSegmentEllipsis" MaxWidth="360" HorizontalAlignment="Left" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="soft" svc:Tr.Content="Choose…" Command="{Binding BrowseShotFolderCommand}" />
+                      </Grid>
+                      <Border Classes="sep" />
+                      <Grid Classes="row" ColumnDefinitions="*,Auto">
+                        <TextBlock svc:Tr.Text="Play a camera click" />
+                        <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding ShotSound}" />
+                      </Grid>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+
+                <TextBlock Classes="label" svc:Tr.Text="CONTROLLER" Margin="0,8,0,0" />
+                <Border Classes="group">
+                  <StackPanel>
+                    <Grid Classes="row" ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2">
+                        <TextBlock svc:Tr.Text="Controller buttons" />
+                        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="Save clips and take screenshots with buttons held together, or with a back button. Savefile only listens: the game still gets every press." />
+                        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Text="{Binding PadStatus}" IsVisible="{Binding FeatureController}" />
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding FeatureController}" />
+                    </Grid>
+                    <StackPanel IsVisible="{Binding FeatureController}">
+                      <Border Classes="sep" />
+                      <Grid Classes="row" ColumnDefinitions="*,Auto,Auto,Auto">
+                        <TextBlock svc:Tr.Text="Save a clip" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding ClipComboText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0" />
+                        <Panel Grid.Column="2">
+                          <Button Classes="soft" svc:Tr.Content="Change" IsVisible="{Binding !IsPickingClip}" Command="{Binding PickComboCommand}" CommandParameter="clip" />
+                          <Button Classes="soft" svc:Tr.Content="Cancel" IsVisible="{Binding IsPickingClip}" Command="{Binding PickComboCommand}" CommandParameter="clip" />
+                        </Panel>
+                        <Button Grid.Column="3" Classes="ghost" Margin="6,0,0,0" svc:Tr.Tip="Clear these buttons" IsEnabled="{Binding CanClearClip}" Command="{Binding ClearComboCommand}" CommandParameter="clip">
+                          <PathIcon Data="{StaticResource IcClose}" Width="12" Height="12" />
+                        </Button>
+                      </Grid>
+                      <Border Classes="sep" />
+                      <Grid Classes="row" ColumnDefinitions="*,Auto,Auto,Auto" IsVisible="{Binding FeatureScreenshots}">
+                        <TextBlock svc:Tr.Text="Take a screenshot" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{Binding ShotComboText}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0" />
+                        <Panel Grid.Column="2">
+                          <Button Classes="soft" svc:Tr.Content="Change" IsVisible="{Binding !IsPickingShot}" Command="{Binding PickComboCommand}" CommandParameter="shot" />
+                          <Button Classes="soft" svc:Tr.Content="Cancel" IsVisible="{Binding IsPickingShot}" Command="{Binding PickComboCommand}" CommandParameter="shot" />
+                        </Panel>
+                        <Button Grid.Column="3" Classes="ghost" Margin="6,0,0,0" svc:Tr.Tip="Clear these buttons" IsEnabled="{Binding CanClearShot}" Command="{Binding ClearComboCommand}" CommandParameter="shot">
+                          <PathIcon Data="{StaticResource IcClose}" Width="12" Height="12" />
+                        </Button>
+                      </Grid>
+                      <TextBlock Margin="14,0,14,10" FontSize="11" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" IsVisible="{Binding HasPadHint}" Text="{Binding PadHint}" />
+                      <Border Classes="sep" />
+                      <Grid Classes="row" ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                          <TextBlock svc:Tr.Text="Rumble when it worked" />
+                          <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="Twice for a clip, once for a screenshot, three times if it failed." />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding PadRumble}" />
+                      </Grid>
+                      <Border Classes="sep" />
+                      <Grid Classes="row" ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   svc:Tr.Text="A back button that isn't noticed can be mapped to F13 or higher in the controller's own app, and picked as a hotkey above." />
+                        <Button Grid.Column="1" Classes="soft" svc:Tr.Content="Use the defaults" Command="{Binding DefaultCombosCommand}" Margin="10,0,0,0" />
+                      </Grid>
+                    </StackPanel>
                   </StackPanel>
                 </Border>
                 </StackPanel>

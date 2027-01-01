@@ -372,9 +372,18 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+              <!-- Settings, Clipping, Screenshots -->
+              <Button x:Name="ShotsNav" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,8" Margin="0,2,0,0"
+                      IsVisible="{Binding ShowShotsNav}" Command="{Binding OpenShotsCommand}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <PathIcon Width="15" Height="15" Margin="0,0,10,0" Foreground="{DynamicResource TextDim}" Data="{StaticResource IcImage}" />
+                  <TextBlock Grid.Column="1" svc:Tr.Text="Screenshots" FontSize="13" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="dim" Text="{Binding ShotCountText}" FontSize="11" VerticalAlignment="Center" />
+                </Grid>
+              </Button>
               <!-- Savefile's bin: every delete goes here first (Settings, Features, Savefile bin) -->
               <Button x:Name="BinNav" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,8" Margin="0,2,0,0"
-                      IsVisible="{Binding ShowBinNav}" Command="{Binding OpenBinCommand}" svc:Tr.Tip="Deleted videos wait here for 24 hours">
+                      IsVisible="{Binding ShowBinNav}" Command="{Binding OpenBinCommand}" svc:Tr.Tip="Deleted videos and screenshots wait here for 24 hours">
                 <Grid ColumnDefinitions="Auto,*,Auto">
                   <PathIcon Width="15" Height="15" Margin="0,0,10,0" Foreground="{DynamicResource TextDim}" Data="{StaticResource IcDelete}" />
                   <TextBlock Grid.Column="1" svc:Tr.Text="Bin" FontSize="13" VerticalAlignment="Center" />
@@ -1407,6 +1416,10 @@
     </Border>
 
     <!-- ======================= DELETE CONFIRMATION ======================= -->
+    <Border x:Name="ShotsScrim" Background="{DynamicResource Scrim}" IsVisible="{Binding IsShowingShots}">
+      <c:LazyView x:Name="ShotsLazy" Of="{x:Type v:ScreenshotsPanel}" />
+    </Border>
+
     <!-- ======================= THE BIN ======================= -->
     <Border x:Name="BinScrim" Background="{DynamicResource Scrim}" IsVisible="{Binding IsShowingBin}">
       <c:LazyView x:Name="BinLazy" Of="{x:Type v:BinPanel}" />

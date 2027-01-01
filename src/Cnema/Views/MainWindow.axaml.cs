@@ -44,6 +44,7 @@ public partial class MainWindow : Window
             SortBox.MinWidth = tight ? 120 : 170;
         };
         SetUpDragOut();
+        SetUpGridKeys();
         FrameEdit.RegionChanged += (tag, area) => Vm?.Player.MoveFrameRegion(tag, area);
         FrameEdit.RegionPicked += tag => Vm?.Player.PickFrameRegion(tag);
 
@@ -91,6 +92,7 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnTitleBarPointerPressed, RoutingStrategies.Bubble, handledEventsToo: false);
 
         CloseOnScrimPress(SettingsScrim, () => Vm?.CancelSettingsCommand.Execute(null));
+        CloseOnScrimPress(ShotsScrim, () => Vm?.CloseShotsCommand.Execute(null));
         CloseOnScrimPress(EditScrim, () => Vm?.CancelEditCommand.Execute(null));
         EditTagInput.KeyDown += (_, e) =>
         {
@@ -193,6 +195,7 @@ public partial class MainWindow : Window
         vm.PickSettingsFile = PickSettingsFileAsync;
         ApplyAppearance();
         vm.CopyText = async text => { if (Clipboard is { } clipboard) await clipboard.SetTextAsync(text); };
+        vm.CopyPicture = CopyPictureAsync;
         vm.PickFolder = PickFolderAsync;
         vm.PickFile = PickMediaFileAsync;
         vm.PickAnyFile = PickAnyFileAsync;
@@ -278,6 +281,18 @@ public partial class MainWindow : Window
             if (!ReferenceEquals(e.Source, scrim) || e.ClickCount > 1) return;
             if (shownAt is { } at && Environment.TickCount64 - at > 400) close();
         };
+    }
+
+    /// <summary>The picture itself (for a chat box or an image editor) and its file (for a folder), whichever is pasted.</summary>
+    private async Task CopyPictureAsync(string path)
+    {
+        if (Clipboard is not { } clipboard) return;
+        var item = new DataTransferItem();
+        item.SetBitmap(await Task.Run(() => new Avalonia.Media.Imaging.Bitmap(path)));
+        if (await StorageProvider.TryGetFileFromPathAsync(path) is { } file) item.SetFile(file);
+        var data = new DataTransfer();
+        data.Add(item);
+        await clipboard.SetDataAsync(data);
     }
 
     private const double TitleBarHeight = 52;
@@ -564,7 +579,14 @@ public partial class MainWindow : Window
     private bool HandleMiniPlayerKey(MainViewModel vm, KeyEventArgs e)
     {
         var p = vm.Player;
-        if (e.Key == Key.Escape) { vm.CloseMiniPlayerCommand.Execute(null); return true; }
+        if (_openKeyHeld == e.Key) return true; // still held from opening this clip
+        if (e.Key == Key.Escape)
+        {
+            var watched = p.Current;
+            vm.CloseMiniPlayerCommand.Execute(null);
+            ReturnToGrid(vm, watched);
+            return true;
+        }
         if (e.KeyModifiers == KeyModifiers.None && e.Key is Key.Delete or Key.Back) { vm.DeletePlayingCommand.Execute(null); return true; }
         if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.I) { vm.EditPlayingCommand.Execute(null); return true; }
         if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.F) { ToggleQuickFavorite(); return true; }
@@ -811,6 +833,11 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (vm.IsShowingShots && !vm.IsSettingsOpen)
+        {
+            if (ShotsLazy.Child is ScreenshotsPanel shots && shots.HandleKey(e)) e.Handled = true;
+            return;
+        }
         if (vm.IsShowingBin)
         {
             if (e.Key == Key.Escape) { vm.CloseBinCommand.Execute(null); e.Handled = true; }
@@ -895,7 +922,9 @@ public partial class MainWindow : Window
         }
         if (vm.IsSettingsOpen)
         {
-            if (e.Key == Key.Escape) { vm.CancelSettingsCommand.Execute(null); e.Handled = true; }
+            // While a controller combo is being picked, Esc only stops that.
+            if (e.Key == Key.Escape && vm.SettingsEditor!.CancelPick()) e.Handled = true;
+            else if (e.Key == Key.Escape) { vm.CancelSettingsCommand.Execute(null); e.Handled = true; }
             else if (e.Key == Key.Tab && e.KeyModifiers.HasFlag(KeyModifiers.Control) && vm.SettingsEditor is { } page)
             {
                 page.CyclePage(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
@@ -906,6 +935,11 @@ public partial class MainWindow : Window
         if (e.Source is TextBox box)
         {
             // Esc leaves a text box; in the search box it also clears the search.
+            if (ReferenceEquals(box, SearchBox) && e.Key is Key.Down or Key.Enter && e.KeyModifiers == KeyModifiers.None && EnterGridFromSearch(vm))
+            {
+                e.Handled = true;
+                return;
+            }
             if (e.Key == Key.Escape)
             {
                 if (ReferenceEquals(box, SearchBox)) vm.SearchText = "";
@@ -943,6 +977,11 @@ public partial class MainWindow : Window
         }
         if (!vm.IsPlayerOpen)
         {
+            if (!vm.IsMiniPlayerOpen && HandleGridKey(vm, e))
+            {
+                e.Handled = true;
+                return;
+            }
             e.Handled = true;
             switch (Shortcuts.Match(e, Shortcuts.Library))
             {
