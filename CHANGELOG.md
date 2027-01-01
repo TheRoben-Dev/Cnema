@@ -18,6 +18,11 @@ What changed in each Savefile (formerly Cnema) release. The app shows the entrie
 - Fixed on Linux: on X11, Settings could show the notes for Wayland, and clipping could pick the wrong way to record after a settings change.
 - Fixed on macOS and Linux: opening a clip or running a `savefile` command right after another one could be ignored.
 
+## 0.59.2
+- **Select all** in Smart rename: one tick at the top of the list selects every suggestion, and another clears them. It also shows how many are selected.
+- The same tick is in Clean up, Make room and Merge folders. In Clean up it always leaves one copy of each video.
+- Smart rename: videos you've just renamed are switched off in the list, so you can do the rest in a second round without renaming them again. Undo puts back the latest round.
+
 ## 0.59.1
 - Fixed: the clips no longer jump back to the top after you drag one into Discord or another app and return to Savefile.
 - Fixed: double-clicking the Settings button, or clicking again while Settings was still opening, closed Settings straight away, so it looked like it never opened. The same goes for a clip's edit window.

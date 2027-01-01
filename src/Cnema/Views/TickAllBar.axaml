@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cnema.ViewModels"
+             xmlns:svc="using:Cnema.Services"
+             x:Class="Cnema.Views.TickAllBar"
+             x:DataType="vm:TickAll"
+             IsVisible="{Binding IsVisible}">
+  <!-- lines up with the tick boxes in the rows below (a row's padding is 10) -->
+  <Grid ColumnDefinitions="Auto,*,Auto" Margin="34,0,34,6">
+    <CheckBox IsChecked="{Binding State, Mode=OneWay}" Command="{Binding ToggleCommand}" svc:Tr.Content="Select all" FontSize="12" VerticalAlignment="Center" MinWidth="0" />
+    <TextBlock Grid.Column="1" Classes="dim" Text="{Binding Hint}" IsVisible="{Binding HasHint}" FontSize="11" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis" />
+    <TextBlock Grid.Column="2" Classes="dim" Text="{Binding Count}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0" />
+  </Grid>
+</UserControl>
