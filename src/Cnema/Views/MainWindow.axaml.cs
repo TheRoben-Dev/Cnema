@@ -45,6 +45,13 @@ public partial class MainWindow : Window
         };
         SetUpDragOut();
         SetUpGridKeys();
+        // Screenshots takes the clips' place; any row in the sidebar's lists brings them back, the one picked before too.
+        foreach (var list in new[] { FolderList, CollectionList, FriendList, TagList })
+            list.AddHandler(TappedEvent, (_, e) =>
+            {
+                if (e.Source is Visual v && v.FindAncestorOfType<ListBoxItem>() is not null && v.FindAncestorOfType<Button>(includeSelf: true) is null)
+                    Vm?.CloseShotsCommand.Execute(null);
+            }, RoutingStrategies.Bubble, handledEventsToo: true);
         FrameEdit.RegionChanged += (tag, area) => Vm?.Player.MoveFrameRegion(tag, area);
         FrameEdit.RegionPicked += tag => Vm?.Player.PickFrameRegion(tag);
 
@@ -92,7 +99,6 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnTitleBarPointerPressed, RoutingStrategies.Bubble, handledEventsToo: false);
 
         CloseOnScrimPress(SettingsScrim, () => Vm?.CancelSettingsCommand.Execute(null));
-        CloseOnScrimPress(ShotsScrim, () => Vm?.CloseShotsCommand.Execute(null));
         CloseOnScrimPress(EditScrim, () => Vm?.CancelEditCommand.Execute(null));
         EditTagInput.KeyDown += (_, e) =>
         {
@@ -833,11 +839,6 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (vm.IsShowingShots && !vm.IsSettingsOpen)
-        {
-            if (ShotsLazy.Child is ScreenshotsPanel shots && shots.HandleKey(e)) e.Handled = true;
-            return;
-        }
         if (vm.IsShowingBin)
         {
             if (e.Key == Key.Escape) { vm.CloseBinCommand.Execute(null); e.Handled = true; }
@@ -898,7 +899,7 @@ public partial class MainWindow : Window
             if (e.Key == Key.Escape) { vm.CloseBackupCommand.Execute(null); e.Handled = true; }
             return;
         }
-        if (vm.IsSelecting && !vm.IsPlayerOpen && e.Source is not TextBox)
+        if (vm.IsSelecting && !vm.IsPlayerOpen && !vm.IsShowingShots && e.Source is not TextBox)
         {
             if (e.Key == Key.Escape) { vm.ToggleSelectModeCommand.Execute(null); e.Handled = true; return; }
             if (e.Key == Key.A && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
@@ -977,7 +978,7 @@ public partial class MainWindow : Window
         }
         if (!vm.IsPlayerOpen)
         {
-            if (!vm.IsMiniPlayerOpen && HandleGridKey(vm, e))
+            if (!vm.IsMiniPlayerOpen && (vm.IsShowingShots ? HandleShotsKey(vm, e) : HandleGridKey(vm, e)))
             {
                 e.Handled = true;
                 return;
@@ -985,10 +986,13 @@ public partial class MainWindow : Window
             e.Handled = true;
             switch (Shortcuts.Match(e, Shortcuts.Library))
             {
-                case "search": SearchBox.Focus(); break;
+                case "search":
+                    vm.CloseShotsCommand.Execute(null); // the search box is on the clips' page
+                    SearchBox.Focus();
+                    break;
                 case "settings": vm.OpenSettingsCommand.Execute(null); break;
                 case "refresh": vm.RescanCommand.Execute(null); break;
-                case "select": vm.ToggleSelectModeCommand.Execute(null); break;
+                case "select" when !vm.IsShowingShots: vm.ToggleSelectModeCommand.Execute(null); break;
                 default: e.Handled = false; break;
             }
             return;

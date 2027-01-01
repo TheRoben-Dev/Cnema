@@ -42,6 +42,17 @@ public partial class MainWindow
     private static bool UsesArrows(object? source) => source is Visual v && v.GetSelfAndVisualAncestors()
         .Any(a => a is ListBox or ComboBox or ComboBoxItem or Slider or TextBox or MenuBase or MenuItem or TabStrip or FlyoutPresenter);
 
+    private bool HandleShotsKey(MainViewModel vm, KeyEventArgs e)
+    {
+        if ((e.Source as Visual)?.FindAncestorOfType<ListBox>(includeSelf: true) is not null && e.Key != Key.Right)
+        {
+            // Moving along the sidebar's lists picks clips to show.
+            if (e.Key is Key.Up or Key.Down or Key.Home or Key.End or Key.PageUp or Key.PageDown or Key.Space or Key.Enter) vm.CloseShotsCommand.Execute(null);
+            return false;
+        }
+        return ShotsLazy.Child is ScreenshotsPanel shots && shots.HandleKey(e);
+    }
+
     private bool HandleGridKey(MainViewModel vm, KeyEventArgs e)
     {
         if (!vm.Features.KeyboardBrowse || e.KeyModifiers != KeyModifiers.None) return false;

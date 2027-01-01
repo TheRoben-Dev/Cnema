@@ -9,6 +9,7 @@ What changed in each Savefile (formerly Cnema) release. The app shows the entrie
 - Hotkeys can now use F13 and up, the keys back buttons are often mapped to.
 - Linux: `savefile --screenshot` takes one from a system shortcut or a script.
 - Fixed on Linux: on X11, Settings could show the notes for Wayland, and clipping could pick the wrong way to record after a settings change.
+- Fixed on macOS and Linux: opening a clip or running a `savefile` command right after another one could be ignored.
 
 ## 0.59.1
 - Fixed: the clips no longer jump back to the top after you drag one into Discord or another app and return to Savefile.

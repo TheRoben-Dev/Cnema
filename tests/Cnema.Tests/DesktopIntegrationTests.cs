@@ -198,6 +198,20 @@ public class SingleInstanceDesktopTests
         Assert.Equal("/videos/å clip.mp4", path);
         Assert.True(edit);
     }
+
+    /// <summary>A message that came while the one before it was still being handled used to get lost between two listeners.</summary>
+    [LinuxFact]
+    public async Task MessagesRightAfterEachOtherAllArrive()
+    {
+        using var server = new SingleInstance(_pipe);
+        var got = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        server.OpenRequested += (p, _) => { Thread.Sleep(150); got.Enqueue(p); };
+        server.Listen();
+        await Task.Delay(200);
+        foreach (var p in new[] { "/1", "/2", "/3" }) Assert.True(SingleInstance.SendOpen(p, false, _pipe));
+        for (var i = 0; i < 100 && got.Count < 3; i++) await Task.Delay(50);
+        Assert.Equal(new[] { "/1", "/2", "/3" }, got);
+    }
 }
 
 /// <summary>The desktop integration (and its Unix paths) is Linux only; elsewhere these tests show as skipped.</summary>

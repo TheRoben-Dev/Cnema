@@ -23,6 +23,10 @@ public partial class ScreenshotsPanel : UserControl
         AvaloniaXamlLoader.Load(this);
         _grid = this.FindControl<ItemsRepeater>("ShotGrid")!;
         _scroll = this.FindControl<ScrollViewer>("ShotScroll")!;
+        // Under the Windows caption buttons, like the library's.
+        if (OperatingSystem.IsWindows())
+            foreach (var bar in new[] { this.FindControl<Grid>("Toolbar")!, this.FindControl<Grid>("ViewerBar")! })
+                bar.Margin = new Thickness(bar.Margin.Left, bar.Margin.Top, 150, bar.Margin.Bottom);
         _grid.ElementPrepared += (_, e) => _ = (e.Element.DataContext as ShotViewModel)?.ShowThumbAsync();
         _grid.ElementClearing += (_, e) => (e.Element.DataContext as ShotViewModel)?.DropThumb();
     }
@@ -40,6 +44,8 @@ public partial class ScreenshotsPanel : UserControl
             return true;
         }
         if (!plain) return false;
+        // A button the keyboard is on (in the sidebar, say) keeps the keys that press it.
+        if (e.Key is Key.Space or Key.Enter && Focused is null && e.Source is Button) return false;
         if (vm.OpenShot is { } open)
         {
             switch (e.Key)

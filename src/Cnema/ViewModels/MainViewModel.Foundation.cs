@@ -28,6 +28,7 @@ public sealed partial class MainViewModel
         PlayerViewModel.TrimSuggestions = Features.TrimSuggestions;
         OnPropertyChanged(nameof(ShowBinNav));
         OnPropertyChanged(nameof(ShowShotsNav));
+        if (!ShowShotsNav) CloseShots();
         Player.RefreshTrimSuggestion();
         SmartCrop.Enabled = Features.SmartCrop;
         CutGuide.Enabled = Features.SmartCuts;

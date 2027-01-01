@@ -22,21 +22,19 @@
       <Setter Property="Background" Value="Transparent" />
     </Style>
   </UserControl.Styles>
-  <Border Margin="36,30" MaxWidth="1320" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-          CornerRadius="{DynamicResource R16}" BoxShadow="{DynamicResource DialogShadow}" ClipToBounds="True">
     <Panel>
       <!-- ==== the grid ==== -->
       <DockPanel IsVisible="{Binding !IsViewingShot}">
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="28,22,20,14">
-          <StackPanel Spacing="3">
-            <TextBlock svc:Tr.Text="Screenshots" FontSize="19" FontWeight="Bold" />
-            <TextBlock Classes="dim mono" FontSize="11" Text="{Binding ShotsFolderText}" TextTrimming="PathSegmentEllipsis" />
+        <!-- The same page head as the library's, which its name gives it the looks of -->
+        <Grid x:Name="Toolbar" DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="28,0" Background="Transparent">
+          <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,14,0">
+            <TextBlock Classes="ngdata ngon" Text="{Binding DossierKicker}" Margin="0,0,0,1" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="display pagetitle" svc:Tr.Text="Screenshots" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="dim ngoff" FontSize="12" Text="{Binding ShotsFolderText}" TextTrimming="PathSegmentEllipsis" />
+            <TextBlock Classes="ngdata ngon" Text="{Binding ShotsFolderText}" TextTrimming="PathSegmentEllipsis" />
           </StackPanel>
-          <Button Grid.Column="1" Classes="soft" VerticalAlignment="Center" Margin="12,0,0,0" svc:Tr.Content="Take a screenshot" Command="{Binding TakeShotNowCommand}" />
-          <Button Grid.Column="2" Classes="soft" VerticalAlignment="Center" Margin="6,0,6,0" svc:Tr.Content="Open folder" Command="{Binding OpenShotsFolderCommand}" />
-          <Button Grid.Column="3" Classes="ghost" Padding="6" VerticalAlignment="Center" svc:Tr.Tip="Close (Esc)" Command="{Binding CloseShotsCommand}">
-            <PathIcon Data="{StaticResource IcClose}" Width="13" Height="13" />
-          </Button>
+          <Button Grid.Column="1" Classes="soft" VerticalAlignment="Center" svc:Tr.Content="Take a screenshot" Command="{Binding TakeShotNowCommand}" />
+          <Button Grid.Column="2" Classes="soft" VerticalAlignment="Center" Margin="8,0,0,0" svc:Tr.Content="Open folder" Command="{Binding OpenShotsFolderCommand}" />
         </Grid>
         <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding ShotGames}" IsVisible="{Binding ShowShotGames}" Margin="28,0,20,8">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -94,7 +92,7 @@
 
       <!-- ==== one picture ==== -->
       <DockPanel IsVisible="{Binding IsViewingShot}">
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" Margin="16,12,16,12">
+        <Grid DockPanel.Dock="Top" x:Name="ViewerBar" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="20,12" Background="Transparent">
           <Button Classes="ghost" Padding="8" svc:Tr.Tip="Back to all screenshots (Esc)" Command="{Binding CloseShotCommand}">
             <PathIcon Data="{StaticResource IcChevronLeft}" Width="14" Height="14" />
           </Button>
@@ -110,9 +108,6 @@
           <Button Grid.Column="4" Classes="ghost" Padding="8" svc:Tr.Tip="Delete (Del)" Command="{Binding DeleteShotCommand}">
             <PathIcon Data="{StaticResource IcDelete}" Width="15" Height="15" />
           </Button>
-          <Button Grid.Column="5" Classes="ghost" Padding="8" svc:Tr.Tip="Close" Command="{Binding CloseShotsCommand}">
-            <PathIcon Data="{StaticResource IcClose}" Width="13" Height="13" />
-          </Button>
         </Grid>
         <Panel Background="{DynamicResource Bg0}">
           <Image Source="{Binding OpenShotImage}" Stretch="Uniform" StretchDirection="DownOnly" Margin="12" RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -125,5 +120,4 @@
         </Panel>
       </DockPanel>
     </Panel>
-  </Border>
 </UserControl>
