@@ -5,6 +5,7 @@
              xmlns:vm="using:Cnema.ViewModels"
              xmlns:c="using:Cnema.Controls"
              xmlns:svc="using:Cnema.Services"
+             xmlns:v="using:Cnema.Views"
              x:Class="Cnema.Views.ShrinkPanel"
              x:DataType="vm:MainViewModel"
              x:Name="Root">
@@ -20,10 +21,7 @@
             </Button>
           </Grid>
           <TextBlock DockPanel.Dock="Top" Classes="dim" FontSize="12" TextWrapping="Wrap" Margin="24,0,24,10" Text="{Binding Intro}" />
-          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="24,0,24,8" IsVisible="{Binding HasRows}" IsEnabled="{Binding IsIdle}">
-            <Button Classes="ghost" Padding="8,3" FontSize="12" svc:Tr.Content="Tick all" Command="{Binding #Root.((vm:MainViewModel)DataContext).ShrinkCheckAllCommand}" />
-            <Button Classes="ghost" Padding="8,3" FontSize="12" svc:Tr.Content="Tick none" Command="{Binding #Root.((vm:MainViewModel)DataContext).ShrinkCheckNoneCommand}" />
-          </StackPanel>
+          <v:TickAllBar DockPanel.Dock="Top" DataContext="{Binding Ticks}" IsEnabled="{Binding #Root.((vm:MainViewModel)DataContext).Shrink.IsIdle}" />
           <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,12" IsVisible="{Binding HasRows}">
             <StackPanel Spacing="8">
               <TextBlock Classes="dim" Text="{Binding Total}" FontSize="12" TextWrapping="Wrap" />

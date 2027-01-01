@@ -399,6 +399,8 @@ public sealed partial class MainViewModel
             }
             else { e.Title = title; e.TitleAuto = false; }
             undo.Items.Add(new[] { e.Path, oldPath, oldTitle });
+            row.IsChecked = false;
+            row.CanTick = false;
             item.RefreshAll();
             await Task.Yield();
         }
@@ -437,6 +439,7 @@ public sealed partial class MainViewModel
             }
             e.Title = title; e.TitleAuto = false;
             item.RefreshAll();
+            if (r.Rows.Find(row => ReferenceEquals(row.Item, item)) is { } undone) undone.CanTick = true;
             back++;
         }
         _library.SaveCache();

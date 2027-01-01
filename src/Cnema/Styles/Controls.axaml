@@ -742,6 +742,9 @@
     <Setter Property="Padding" Value="10,8" />
     <Setter Property="Margin" Value="0,2" />
   </Style>
+  <Style Selector="Border.cleanrow.done">
+    <Setter Property="Opacity" Value="0.45" />
+  </Style>
   <Style Selector="Border.cleanrow.kept">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{DynamicResource Line}" />

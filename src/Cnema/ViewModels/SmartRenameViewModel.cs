@@ -3,12 +3,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Cnema.ViewModels;
 
 /// <summary>One video in "Smart rename": its name now and the suggested one (which can be edited).</summary>
-public sealed partial class SmartRenameRow : ObservableObject
+public sealed partial class SmartRenameRow : ObservableObject, ITickRow
 {
     public VideoItemViewModel Item { get; }
     public string OldTitle { get; }
     [ObservableProperty] private string _newTitle;
     [ObservableProperty] private bool _isChecked;
+    /// <summary>Off once it has been renamed, so a second round leaves it alone; Undo turns it on again.</summary>
+    [ObservableProperty] private bool _canTick = true;
 
     public SmartRenameRow(VideoItemViewModel item, string suggestion)
     {
@@ -22,6 +24,7 @@ public sealed partial class SmartRenameRow : ObservableObject
 public sealed partial class SmartRenameViewModel : ObservableObject
 {
     public List<SmartRenameRow> Rows { get; }
+    public TickAll Ticks { get; }
     public bool HasRows => Rows.Count > 0;
     /// <summary>Also rename the files (default: only the name shown in Savefile).</summary>
     [ObservableProperty] private bool _renameFiles;
@@ -38,11 +41,7 @@ public sealed partial class SmartRenameViewModel : ObservableObject
     public SmartRenameViewModel(List<SmartRenameRow> rows, bool canUndo)
     {
         Rows = rows;
+        Ticks = new TickAll(rows);
         _canUndo = canUndo;
-    }
-
-    public void CheckAll(bool on)
-    {
-        foreach (var r in Rows) r.IsChecked = on;
     }
 }
