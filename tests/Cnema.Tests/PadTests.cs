@@ -78,7 +78,7 @@ public class PadBindsTests
             B: KEY=402000000 3803078f800d001 feffffdfffefffff fffffffffffffffe
 
             """;
-        var found = Assert.Single(InputDevice.Parse(devices));
+        var found = Assert.Single(InputDevice.Parse(devices.ReplaceLineEndings("\n")));
         Assert.Equal("/dev/input/event5", found.EventPath);
         Assert.True(found.CanRumble);
     }
