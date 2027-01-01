@@ -317,6 +317,8 @@ public sealed class FeatureSettings
     public bool Lightcone { get; set; }
     /// <summary>Every newly saved clip is sent to Lightcone by itself.</summary>
     public bool LightconeAuto { get; set; }
+    /// <summary>Clips sent by themselves are only for the person who sends them.</summary>
+    public bool LightconeAutoPrivate { get; set; }
     /// <summary>Best moments: Savefile listens to and watches each video (at idle priority) to find what stands out.</summary>
     public bool Highlights { get; set; } = true;
     /// <summary>Smart titles: names from the game, who was there and when, suggested in Edit and for the whole library.</summary>

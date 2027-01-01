@@ -27,6 +27,7 @@ public partial class ScreenshotsPanel : UserControl
         if (OperatingSystem.IsWindows())
             foreach (var bar in new[] { this.FindControl<Grid>("Toolbar")!, this.FindControl<Grid>("ViewerBar")! })
                 bar.Margin = new Thickness(bar.Margin.Left, bar.Margin.Top, 150, bar.Margin.Bottom);
+        AddHandler(ContextRequestedEvent, OnMenuRequested, RoutingStrategies.Tunnel);
         _grid.ElementPrepared += (_, e) => _ = (e.Element.DataContext as ShotViewModel)?.ShowThumbAsync();
         _grid.ElementClearing += (_, e) => (e.Element.DataContext as ShotViewModel)?.DropThumb();
     }
@@ -117,5 +118,29 @@ public partial class ScreenshotsPanel : UserControl
     private void OnOpenClick(object? sender, RoutedEventArgs e) => Vm?.ViewShotCommand.Execute(ShotOf(sender));
     private void OnCopyClick(object? sender, RoutedEventArgs e) => Vm?.CopyShotCommand.Execute(ShotOf(sender));
     private void OnRevealClick(object? sender, RoutedEventArgs e) => Vm?.RevealShotCommand.Execute(ShotOf(sender));
+    private void OnSendClick(object? sender, RoutedEventArgs e) => Vm?.SendShotCommand.Execute(ShotOf(sender));
+    private void OnOpenLinkClick(object? sender, RoutedEventArgs e) { if (ShotOf(sender) is { } s) Vm?.OpenInLightcone(s.AsEntry()); }
+    private void OnCopyLinkClick(object? sender, RoutedEventArgs e) { if (ShotOf(sender) is { } s) _ = Vm?.CopyLightconeLinkOf(s.AsEntry()); }
+    private void OnEditCaptionClick(object? sender, RoutedEventArgs e) { if (ShotOf(sender) is { } s) _ = Vm?.EditLightconeCaptionAsync(s); }
+    private void OnPrivateClick(object? sender, RoutedEventArgs e) { if (ShotOf(sender) is { } s) _ = Vm?.ToggleLightconePrivateAsync(s.AsEntry()); }
+
+    /// <summary>Runs before the card's own handler opens the menu; the menu has no DataContext yet then.</summary>
+    private void OnMenuRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        var card = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("shot"));
+        if (Vm is not { } vm || card is not { DataContext: ShotViewModel shot, ContextMenu: { } menu }) return;
+        var there = vm.HasLightconeLink(shot.AsEntry());
+        foreach (var mi in menu.Items.OfType<MenuItem>())
+            switch (mi.Tag as string)
+            {
+                case "send": mi.IsVisible = vm.ShowLightconeShots; break;
+                case "link": mi.IsVisible = there; break;
+                case "private":
+                    mi.IsVisible = there && vm.LightconeCanHide;
+                    mi.Header = vm.IsPrivateInLightcone(shot.AsEntry()) ? T("Make public in Lightcone") : T("Make private in Lightcone");
+                    break;
+            }
+    }
+
     private void OnDeleteClick(object? sender, RoutedEventArgs e) => Vm?.DeleteShotCommand.Execute(ShotOf(sender));
 }

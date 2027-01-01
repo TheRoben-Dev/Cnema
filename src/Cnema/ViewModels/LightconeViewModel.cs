@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Cnema.ViewModels;
 
-/// <summary>One clip in the list behind the Lightcone button.</summary>
+/// <summary>One clip or screenshot in the list behind the Lightcone button.</summary>
 public sealed class LightconeSendViewModel : ObservableObject
 {
     public LightconeSend Send { get; }
@@ -17,7 +17,15 @@ public sealed class LightconeSendViewModel : ObservableObject
     }
 
     public string Name => Send.Name;
-    public string Detail => (Send.IsEdit ? T("Edited version") + " · " : "") + VideoItemViewModel.FormatSize(Send.Size);
+    public string Detail => string.Join(" · ", new[]
+    {
+        Send.IsEdit ? T("Edited version") : Send.IsPicture ? T("Screenshot") : null, VideoItemViewModel.FormatSize(Send.Size), Send.Private ? T("Private") : null,
+    }.OfType<string>());
+    public string Caption => (Send.Caption ?? "").ReplaceLineEndings(" ");
+    public bool HasCaption => Send.Caption is not null;
+    public bool CanEdit => !IsSent || (Send.ClipId is not null && _service.IsConnected);
+    public bool CanHide => CanEdit && _service.Connection?.PrivateClips == true;
+    public string HideText => Send.Private ? T("Make public") : T("Make private");
     public bool IsSending => Send.State == LightconeSendState.Sending;
     public bool IsSent => Send.State == LightconeSendState.Sent;
     public bool IsFailed => Send.State == LightconeSendState.Failed;
@@ -62,6 +70,9 @@ public sealed partial class LightconeViewModel : ObservableObject
     public bool NeedsConnecting => !IsConnected && _service.Connection is { SignedOut: false };
     public string ConnectionTitle => _service.Connection is { } c
         ? c.AccountName.Length > 0 ? F("Connected to {0} as {1}", c.Server, c.AccountName) : F("Connected to {0}", c.Server) : "";
+    /// <summary>The server only takes videos.</summary>
+    public bool NeedsShotUpdate => IsConnected && _service.Connection?.Screenshots == false;
+    public bool CanHide => _service.Connection?.PrivateClips == true;
     public string ConnectionAddress => _service.Connection?.Address ?? "";
 
     public void ShowStatus(string text, bool error) { Status = text; IsError = error; }

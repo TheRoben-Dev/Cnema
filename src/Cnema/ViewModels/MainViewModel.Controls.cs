@@ -95,6 +95,11 @@ public sealed partial class MainViewModel
             Rumble(1);
             Log.Info($"Screenshot saved: {path}");
             ShowToast(T("Screenshot saved"));
+            if (ShowLightconeShots && _lightcone.IsConnected)
+            {
+                ToastSendPath = path;
+                KeepToast(8); // long enough to reach for the button
+            }
             OnShotSaved(path);
         }
         catch (Exception ex)

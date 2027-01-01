@@ -1,3 +1,4 @@
+using Avalonia.LogicalTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -99,6 +100,8 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnTitleBarPointerPressed, RoutingStrategies.Bubble, handledEventsToo: false);
 
         CloseOnScrimPress(SettingsScrim, () => Vm?.CancelSettingsCommand.Execute(null));
+        // A caption that's begun isn't lost to a click beside the window.
+        CloseOnScrimPress(PostScrim, () => { if (Vm?.LightconePost is { HasText: false } p) p.CancelCommand.Execute(null); });
         CloseOnScrimPress(EditScrim, () => Vm?.CancelEditCommand.Execute(null));
         EditTagInput.KeyDown += (_, e) =>
         {
@@ -458,12 +461,26 @@ public partial class MainWindow : Window
 
     private void OnOpenInLightconeClick(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Control)?.DataContext is VideoItemViewModel item) Vm?.OpenInLightcone(item);
+        if ((sender as Control)?.DataContext is VideoItemViewModel item) Vm?.OpenInLightcone(item.Entry);
     }
 
     private void OnCopyLightconeLinkClick(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Control)?.DataContext is VideoItemViewModel item) _ = Vm?.CopyLightconeLinkOf(item);
+        if ((sender as Control)?.DataContext is VideoItemViewModel item) _ = Vm?.CopyLightconeLinkOf(item.Entry);
+    }
+
+    /// <summary>The caption window opens under the Lightcone list, which has to get out of the way.</summary>
+    private void OnLightconeRowClick(object? sender, RoutedEventArgs e) =>
+        (sender as Control)?.FindLogicalAncestorOfType<Avalonia.Controls.Primitives.Popup>()?.Close();
+
+    private void OnEditLightconeCaptionClick(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is VideoItemViewModel item) _ = Vm?.EditLightconeCaptionAsync(item);
+    }
+
+    private void OnLightconePrivateClick(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is VideoItemViewModel item) _ = Vm?.ToggleLightconePrivateAsync(item.Entry);
     }
 
     private void OnEditItemClick(object? sender, RoutedEventArgs e) =>
@@ -553,7 +570,11 @@ public partial class MainWindow : Window
                     mi.IsVisible = vm.ShowLightcone;
                     break;
                 case "lightcone-link":
-                    mi.IsVisible = vm.HasLightconeLink(item);
+                    mi.IsVisible = vm.HasLightconeLink(item.Entry);
+                    break;
+                case "lightcone-private":
+                    mi.IsVisible = vm.LightconeCanHide && vm.HasLightconeLink(item.Entry);
+                    mi.Header = vm.IsPrivateInLightcone(item.Entry) ? T("Make public in Lightcone") : T("Make private in Lightcone");
                     break;
                 case "uncollect":
                     mi.IsVisible = vm.ShowCollections && vm.IsInCollectionView;
@@ -801,6 +822,17 @@ public partial class MainWindow : Window
         if (vm.IsConfirming)
         {
             if (e.Key == Key.Escape) { vm.ConfirmNoAnswerCommand.Execute(null); e.Handled = true; }
+            return;
+        }
+        if (vm.LightconePost is { } post)
+        {
+            // Enter makes a new line in the caption; with Ctrl (Cmd on a Mac) it posts.
+            if (e.Key == Key.Escape) { post.CancelCommand.Execute(null); e.Handled = true; }
+            else if (e.Key == Key.Enter && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
+            {
+                if (post.CanPost) post.PostCommand.Execute(null);
+                e.Handled = true;
+            }
             return;
         }
         if (vm.IsShowingShortcuts && vm.ShortcutSheet is { } sheet)

@@ -20,8 +20,9 @@ public sealed class LightconeConnection
     public bool Revoked { get; set; }
     /// <summary>Disconnected on purpose. The rest is kept so the same place is recognised when it's connected again.</summary>
     public bool SignedOut { get; set; }
-    /// <summary>The person has seen what is sent, and where, once.</summary>
-    public bool Confirmed { get; set; }
+    /// <summary>What the server said it can do, last time it was asked; null when it hasn't been asked yet.</summary>
+    public bool? PrivateClips { get; set; }
+    public bool? Screenshots { get; set; }
 }
 
 /// <summary>What one library video looked like when it was sent (or queued), and where it is on the server.</summary>
@@ -36,11 +37,13 @@ public sealed class LightconeClip
     /// <summary>A path on the server, such as /clips/…; joined to the address when it's opened.</summary>
     public string? ClipUrl { get; set; }
     public DateTime? SentUtc { get; set; }
+    /// <summary>Only the sender sees it. A hint: it can be changed in Lightcone too.</summary>
+    public bool Private { get; set; }
 }
 
 public enum LightconeSendState { Waiting, Sending, Sent, Failed }
 
-/// <summary>One clip on its way to Lightcone. Kept in lightcone.json, so it carries on after a restart.</summary>
+/// <summary>One clip or screenshot on its way to Lightcone. Kept in lightcone.json, so it carries on after a restart.</summary>
 public sealed class LightconeSend
 {
     public string ClientId { get; set; } = "";
@@ -55,6 +58,19 @@ public sealed class LightconeSend
     public string Name { get; set; } = "";
     /// <summary>The title the person saw when they sent it.</summary>
     public string? ShownTitle { get; set; }
+    /// <summary>What the person wrote with it; null for nothing.</summary>
+    public string? Caption { get; set; }
+    /// <summary>Only the person who sends it will see it.</summary>
+    public bool Private { get; set; }
+    /// <summary>It was there as private and the person picked Public this time.</summary>
+    public bool Publish { get; set; }
+    /// <summary>An upload of it may have begun before, with another caption.</summary>
+    public bool Again { get; set; }
+    /// <summary>How often the caption or Private was changed after Send, and how many of those the server knows.</summary>
+    public int Edits { get; set; }
+    public int Told { get; set; }
+    /// <summary>The game a screenshot was taken in. A clip's is looked up when its upload starts.</summary>
+    public string? Game { get; set; }
     public DateTime CapturedUtc { get; set; }
     public DateTime AddedUtc { get; set; }
     public long Size { get; set; }
@@ -65,8 +81,10 @@ public sealed class LightconeSend
     public LightconeSendState State { get; set; }
     /// <summary>Why it failed, or why it's waiting; null when there's nothing to say.</summary>
     public string? Note { get; set; }
+    public string? ClipId { get; set; }
     public string? ClipUrl { get; set; }
 
+    [JsonIgnore] public bool IsPicture => LightconeService.IsPicture(FilePath);
     [JsonIgnore] internal CancellationTokenSource? Cts;
     [JsonIgnore] internal bool Removed;
     /// <summary>Internal errors in a row for this very clip.</summary>
@@ -84,16 +102,22 @@ public sealed class LightconeStateFile
 /// <summary>What Lightcone is told about a clip. Friends, notes, transcripts, voices and screen text never are.</summary>
 public sealed record LightconeDetails(string? Title, string? Game, int? SteamAppId, DateTime? CapturedUtc, IReadOnlyList<string> Tags);
 
-public sealed record LightconeStatus(bool Enabled, string Account, long MaxBytes, long FreeBytes);
+public sealed record LightconeStatus(bool Enabled, string Account, long MaxBytes, long FreeBytes, bool PrivateClips, bool Screenshots);
+
+/// <summary>A post as it is in Lightcone now.</summary>
+public sealed record LightconePosted(string Caption, bool Private);
 
 /// <summary>
-/// Sends clips to the person's own Lightcone server, one at a time in the background. Uploads go in pieces and
-/// continue where they were after a dropped connection or a restart. The only address used is the one typed in,
-/// and nothing is ever deleted there except an unfinished upload that was cancelled here.
+/// Sends clips and screenshots to the person's own Lightcone server, one at a time in the background. Uploads go in
+/// pieces and continue where they were after a dropped connection or a restart. The only address used is the one typed
+/// in, and nothing is ever deleted there except an unfinished upload that was cancelled here, and a clip meant to be
+/// private that the server just made public.
 /// </summary>
 public sealed class LightconeService
 {
     public const string SecretName = "lightcone-key";
+    /// <summary>The longest caption, counted like the server does (string.Length).</summary>
+    public const int MaxCaption = 2000;
     private const int DefaultChunk = 16 * 1024 * 1024;
     private const int MostFaults = 6;
     private const int MaxChunk = 64 * 1024 * 1024;
@@ -171,11 +195,26 @@ public sealed class LightconeService
     public bool IsConnected { get { lock (_lock) return _state.Connection is { Revoked: false } && !_keyMissing; } }
     public IReadOnlyList<LightconeSend> Sends { get { lock (_lock) return _state.Queue.ToList(); } }
 
-    private LightconeClip? Known(VideoEntry e) =>
-        _state.Clips.TryGetValue(e.Path, out var c) && c.Size == e.Size && c.ModifiedUtc == e.ModifiedUtc ? c : null;
+    public static bool IsPicture(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp" or ".avif" or ".bmp";
+
+    /// <summary>A caption as it's sent: trimmed, with plain line breaks, never too long. Null when there's nothing in it.</summary>
+    public static string? CleanCaption(string? typed)
+    {
+        var text = (typed ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+        if (text.Length > MaxCaption) text = text[..(char.IsHighSurrogate(text[MaxCaption - 1]) ? MaxCaption - 1 : MaxCaption)].TrimEnd();
+        return text.Length == 0 ? null : text;
+    }
+
+    private LightconeClip? Known(string path, long size, DateTime modifiedUtc) =>
+        _state.Clips.TryGetValue(path, out var c) && c.Size == size && c.ModifiedUtc == modifiedUtc ? c : null;
+    private LightconeClip? Known(VideoEntry e) => Known(e.Path, e.Size, e.ModifiedUtc);
 
     /// <summary>True when this exact file (same size and date) is in Lightcone.</summary>
-    public bool IsSent(VideoEntry e) { lock (_lock) return Known(e)?.SentUtc is not null; }
+    public bool IsSent(VideoEntry e) => SentAs(e) is not null;
+
+    /// <summary>What's known about this exact file in Lightcone; null when it isn't there.</summary>
+    public LightconeClip? SentAs(VideoEntry e) { lock (_lock) return Known(e) is { SentUtc: not null } c ? c : null; }
 
     /// <summary>The sent clip's page, or null.</summary>
     public string? LinkFor(VideoEntry e) { lock (_lock) return Known(e) is { SentUtc: not null } c ? Link(c.ClipUrl) : null; }
@@ -243,9 +282,9 @@ public sealed class LightconeService
 
     private sealed record ConnectAnswer(string? Key, string? Server, AccountAnswer? Account);
     private sealed record AccountAnswer(string? Id, string? Name);
-    private sealed record StatusAnswer(bool? Enabled, AccountAnswer? Account, long MaxBytes, long FreeBytes);
+    private sealed record StatusAnswer(bool? Enabled, AccountAnswer? Account, long MaxBytes, long FreeBytes, bool? PrivateClips, bool? Screenshots);
     private sealed record UploadAnswer(string? Id, long Offset, int ChunkBytes, ClipAnswer? Clip);
-    private sealed record ClipAnswer(string? Id, string? Url);
+    private sealed record ClipAnswer(string? Id, string? Url, bool? Private, string? Description, string? State);
 
     /// <summary>
     /// Trades the one-time code for a key. Null when it worked; otherwise what went wrong. <paramref name="keyKept"/>
@@ -278,7 +317,6 @@ public sealed class LightconeService
             _state.Connection = new LightconeConnection
             {
                 Address = address, Server = answer.Server ?? "Lightcone", AccountId = account, AccountName = answer.Account?.Name ?? "",
-                Confirmed = same && before!.Confirmed,
             };
             // An upload begun with the old key belongs to that key; the clip's own id finds it again if it can be continued.
             foreach (var s in _state.Queue) { s.UploadId = null; s.Offset = 0; if (s.State == LightconeSendState.Waiting) s.Note = null; }
@@ -300,7 +338,17 @@ public sealed class LightconeService
     {
         var a = await CallAsync<StatusAnswer>(HttpMethod.Get, "/api/clips/connection", null, ct);
         if (a.Enabled is not { } enabled) throw new RefusedException(NotLightcone);
-        return new LightconeStatus(enabled, a.Account?.Name ?? "", a.MaxBytes, a.FreeBytes);
+        var news = false;
+        var status = new LightconeStatus(enabled, a.Account?.Name ?? "", a.MaxBytes, a.FreeBytes, a.PrivateClips == true, a.Screenshots == true);
+        lock (_lock)
+            if (_state.Connection is { } c && (c.PrivateClips != status.PrivateClips || c.Screenshots != status.Screenshots))
+            {
+                (c.PrivateClips, c.Screenshots) = (status.PrivateClips, status.Screenshots);
+                news = true;
+                Save();
+            }
+        if (news) ListChanged?.Invoke();
+        return status;
     }
 
     /// <summary>Checks the connection and says how it went, with the space left on the clips drive.</summary>
@@ -334,28 +382,33 @@ public sealed class LightconeService
         ListChanged?.Invoke();
     }
 
-    public void MarkConfirmed()
-    {
-        lock (_lock) { if (_state.Connection is not { Confirmed: false } c) return; c.Confirmed = true; Save(); }
-    }
-
     // ---------- the queue ----------
 
     /// <summary>Queues a library video. One that's already on its way isn't queued twice (null).</summary>
-    public LightconeSend? Send(VideoEntry e, string name, string? shownTitle, bool automatic = false)
+    public LightconeSend? Send(VideoEntry e, string name, string? shownTitle, bool automatic = false, string? caption = null, bool isPrivate = false) =>
+        Queue(e.Path, e.Size, e.ModifiedUtc, new LightconeSend { Name = name, ShownTitle = shownTitle, Automatic = automatic, Caption = CleanCaption(caption), Private = isPrivate });
+
+    /// <summary>Queues a screenshot, or any other file that isn't in the library.</summary>
+    public LightconeSend? SendFile(string path, long size, DateTime modifiedUtc, string name, string? game, string? caption = null, bool isPrivate = false) =>
+        Queue(path, size, modifiedUtc, new LightconeSend { Name = name, Game = string.IsNullOrWhiteSpace(game) ? null : game, Caption = CleanCaption(caption), Private = isPrivate });
+
+    private LightconeSend? Queue(string path, long size, DateTime modifiedUtc, LightconeSend send)
     {
-        LightconeSend send;
         lock (_lock)
         {
-            if (_state.Queue.Any(s => !s.IsEdit && s.IsPending && Same(s.FilePath, e.Path))) return null;
-            _state.Queue.RemoveAll(s => !s.IsEdit && Same(s.FilePath, e.Path)); // an earlier try, or an earlier send
-            if (Known(e) is not { } clip)
-                _state.Clips[e.Path] = clip = new LightconeClip { ClientId = NewId(), Size = e.Size, ModifiedUtc = e.ModifiedUtc };
-            send = new LightconeSend
-            {
-                ClientId = clip.ClientId, SourcePath = e.Path, FilePath = e.Path, Name = name, ShownTitle = shownTitle, Automatic = automatic,
-                CapturedUtc = e.ModifiedUtc, AddedUtc = DateTime.UtcNow, Size = e.Size, ModifiedUtc = e.ModifiedUtc, UploadId = clip.UploadId,
-            };
+            if (_state.Queue.Any(s => !s.IsEdit && s.IsPending && Same(s.FilePath, path))) return null;
+            _state.Queue.RemoveAll(s => !s.IsEdit && Same(s.FilePath, path)); // an earlier try, or an earlier send
+            if (Known(path, size, modifiedUtc) is not { } clip)
+                _state.Clips[path] = clip = new LightconeClip { ClientId = NewId(), Size = size, ModifiedUtc = modifiedUtc };
+            send.ClientId = clip.ClientId;
+            send.SourcePath = send.FilePath = path;
+            send.CapturedUtc = send.ModifiedUtc = modifiedUtc;
+            send.AddedUtc = DateTime.UtcNow;
+            send.Size = size;
+            // An upload begun earlier isn't picked up by its id: asking to start with the same clip id finds it too,
+            // and tells the server this time's caption and Private.
+            send.Again = clip.UploadId is not null;
+            send.Publish = !send.Private && clip is { SentUtc: not null, Private: true };
             _state.Queue.Add(send);
             Save();
         }
@@ -365,13 +418,14 @@ public sealed class LightconeService
     }
 
     /// <summary>Queues an edited version (made with <see cref="NewEditFile"/>) as a clip of its own.</summary>
-    public LightconeSend SendEdit(VideoEntry source, string file, string name, string? shownTitle)
+    public LightconeSend SendEdit(VideoEntry source, string file, string name, string? shownTitle, string? caption = null, bool isPrivate = false)
     {
         var info = new FileInfo(file);
         var send = new LightconeSend
         {
             ClientId = NewId(), SourcePath = source.Path, FilePath = file, IsEdit = true, Name = name, ShownTitle = shownTitle,
             CapturedUtc = source.ModifiedUtc, AddedUtc = DateTime.UtcNow, Size = info.Length, ModifiedUtc = info.LastWriteTimeUtc,
+            Caption = CleanCaption(caption), Private = isPrivate,
         };
         lock (_lock) { _state.Queue.Add(send); Save(); }
         ListChanged?.Invoke();
@@ -415,6 +469,50 @@ public sealed class LightconeService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn($"Lightcone: tidying up edited versions: {ex.Message}"); }
     }
+
+    /// <summary>
+    /// Another caption or visibility for something that's still on its way; the server hears it with the next piece.
+    /// False when it got there meanwhile: <see cref="ChangeAsync"/> is the way then.
+    /// </summary>
+    public bool ChangePending(LightconeSend send, string? caption, bool isPrivate)
+    {
+        lock (_lock)
+        {
+            if (send.Removed || send.State == LightconeSendState.Sent) return false;
+            send.Caption = CleanCaption(caption);
+            send.Private = isPrivate;
+            send.Edits++;
+            Save();
+        }
+        Changed?.Invoke(send);
+        return true;
+    }
+
+    // ---------- afterwards ----------
+
+    /// <summary>The post as it is now; it may have been changed in Lightcone.</summary>
+    public Task<LightconePosted> LookAsync(string clipId, CancellationToken ct = default) => ChangeAsync(clipId, null, null, ct);
+
+    /// <summary>Changes a sent post: the caption ("" removes it), who sees it, or both. Null leaves a field as it is.</summary>
+    public async Task<LightconePosted> ChangeAsync(string clipId, string? caption, bool? isPrivate, CancellationToken ct = default)
+    {
+        var now = await ChangeClipAsync(clipId, caption is null ? null : CleanCaption(caption) ?? "", isPrivate, ct);
+        if (isPrivate == true && now.Private != true) throw new RefusedException(NoPrivate);
+        var post = new LightconePosted(now.Description ?? "", now.Private == true);
+        lock (_lock)
+        {
+            foreach (var c in _state.Clips.Values.Where(c => c.ClipId == clipId)) c.Private = post.Private;
+            foreach (var s in _state.Queue.Where(s => s.State == LightconeSendState.Sent && s.ClipId == clipId)) (s.Caption, s.Private) = (now.Description, post.Private);
+            Save();
+        }
+        ListChanged?.Invoke();
+        return post;
+    }
+
+    private Task<ClipAnswer> ChangeClipAsync(string clipId, string? caption, bool? isPrivate, CancellationToken ct) =>
+        CallAsync<ClipAnswer>(HttpMethod.Patch, ClipPath(clipId), new { description = caption, @private = isPrivate }, ct);
+
+    private static string ClipPath(string id) => "/api/clips/" + Uri.EscapeDataString(id);
 
     /// <summary>Tries a failed send again, or one that's waiting for its next try right away.</summary>
     public void Retry(LightconeSend send)
@@ -509,7 +607,7 @@ public sealed class LightconeService
     {
         var ct = run.Token;
         var pause = FirstPause;
-        var @checked = false;
+        LightconeStatus? status = null;
         using var awake = PlatformShell.StayAwake("Sending to Lightcone");
         while (true)
         {
@@ -533,11 +631,13 @@ public sealed class LightconeService
             var stop = false;
             try
             {
-                if (!@checked)
+                if (status is not { Enabled: true })
                 {
-                    if (!(await CheckAsync(own.Token)).Enabled) throw new RefusedException(ClipsOff);
-                    @checked = true;
+                    status = await CheckAsync(own.Token);
+                    if (!status.Enabled) throw new RefusedException(ClipsOff);
                 }
+                if (send.IsPicture && !status.Screenshots) throw new RefusedException(NoScreenshots);
+                if (send.Private && !status.PrivateClips) throw new RefusedException(NoPrivate);
                 await SendOneAsync(send, own.Token);
                 pause = FirstPause;
             }
@@ -593,7 +693,7 @@ public sealed class LightconeService
             lock (_lock) wake = _wake = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             await Task.WhenAny(Task.Delay(pause, ct), wake.Task);
             pause = TimeSpan.FromTicks(Math.Min(pause.Ticks * 2, LongestPause.Ticks));
-            @checked = false;
+            status = null;
         }
     }
 
@@ -637,7 +737,9 @@ public sealed class LightconeService
             var info = new FileInfo(path);
             if (info.Exists) return info;
             if (DateTime.UtcNow >= until)
-                throw new RefusedException(BinService.DriveMissing(path) ? T("The drive the video is on isn't connected.") : T("The video isn't there any more."));
+                throw new RefusedException(BinService.DriveMissing(path) ? 
+                    send.IsPicture ? T("The drive the screenshot is on isn't connected.") : T("The drive the video is on isn't connected.")
+                    : send.IsPicture ? T("The screenshot isn't there any more.") : T("The video isn't there any more."));
             await Task.Delay(250, ct);
         }
     }
@@ -664,26 +766,16 @@ public sealed class LightconeService
     private async Task<bool> UploadAsync(LightconeSend send, CancellationToken ct)
     {
         UploadAnswer at;
-        if (send.UploadId is { } known)
+        var already = false; // it was there before this upload
+        if (send.UploadId is { } known && send.Edits == send.Told)
         {
             try { at = await CallAsync<UploadAnswer>(HttpMethod.Get, UploadPath(known), null, ct); }
             catch (RefusedException ex) when (ex.Status == 404) { Forget(send); return false; }
         }
         else
         {
-            var d = DetailsFor is null ? new LightconeDetails(send.ShownTitle, null, null, send.CapturedUtc, Array.Empty<string>()) : await DetailsFor(send, ct);
-            string name;
-            lock (_lock) name = Path.GetFileName(send.FilePath);
-            at = await CallAsync<UploadAnswer>(HttpMethod.Post, "/api/clips/uploads", new
-            {
-                clientId = send.ClientId,
-                fileName = name,
-                size = send.Size,
-                title = d.Title,
-                game = d.Game is null ? null : new { name = d.Game, steamAppId = d.SteamAppId },
-                capturedAt = d.CapturedUtc?.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture),
-                tags = d.Tags,
-            }, ct);
+            at = await StartAsync(send, ct);
+            already = at.Clip is not null;
             if (at.Clip is null)
             {
                 if (at.Id is not { Length: > 0 }) throw new RefusedException(NotLightcone);
@@ -711,6 +803,14 @@ public sealed class LightconeService
                 Forget(send);
                 return false;
             }
+            if (send.Edits != send.Told)
+            {
+                // Another caption or visibility meanwhile: starting again with the same id tells the server and carries on.
+                at = await StartAsync(send, ct);
+                if (at.Clip is not null) { already = true; break; }
+                if (at.Id != id) { Forget(send); return false; }
+                continue;
+            }
             var info = await FileOfAsync(send, ct);
             if (info.Length != send.Size || info.LastWriteTimeUtc != send.ModifiedUtc) throw new FileChangedException();
             var chunk = send.ChunkBytes is > 0 and <= MaxChunk ? send.ChunkBytes : DefaultChunk;
@@ -728,8 +828,68 @@ public sealed class LightconeService
             stuck = at.Offset > offset ? 0 : stuck + 1;
             if (at.Clip is null && stuck > 3) throw new RetryException(T("Lightcone isn't taking the next piece."));
         }
-        Done(send, at.Clip);
+        var clip = at.Clip;
+        do clip = await SettleAsync(send, clip, already, ct); while (!Done(send, clip));
         return true;
+    }
+
+    /// <summary>Starts the upload, or finds the one with the same clip id, and tells the server about the post.</summary>
+    private async Task<UploadAnswer> StartAsync(LightconeSend send, CancellationToken ct)
+    {
+        var d = send.IsPicture || DetailsFor is null
+            ? new LightconeDetails(send.ShownTitle, send.Game, null, send.CapturedUtc, Array.Empty<string>()) : await DetailsFor(send, ct);
+        string name;
+        string? caption;
+        bool isPrivate;
+        int edits;
+        lock (_lock) (name, caption, isPrivate, edits) = (Path.GetFileName(send.FilePath), send.Caption, send.Private, send.Edits);
+        var at = await CallAsync<UploadAnswer>(HttpMethod.Post, "/api/clips/uploads", new
+        {
+            clientId = send.ClientId,
+            fileName = name,
+            size = send.Size,
+            title = d.Title,
+            description = caption ?? (send.Again || edits > 0 ? "" : null), // "" takes away one sent earlier
+            game = d.Game is null ? null : new { name = d.Game, steamAppId = d.SteamAppId },
+            capturedAt = d.CapturedUtc?.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture),
+            tags = d.Tags,
+            @private = isPrivate,
+        }, ct);
+        // A clip that's there already keeps its own; SettleAsync sees to that.
+        if (at.Clip is null) lock (_lock) { send.Told = edits; Save(); }
+        return at;
+    }
+
+    /// <summary>Makes the clip that's there what the person asked for: the caption and, above all, Private.</summary>
+    private async Task<ClipAnswer> SettleAsync(LightconeSend send, ClipAnswer clip, bool already, CancellationToken ct)
+    {
+        if (clip.State == "failed") throw new RefusedException(send.IsPicture ? T("Lightcone couldn't read the picture.") : T("Lightcone couldn't read the video."));
+        string? caption;
+        bool isPrivate, changed, sentBefore;
+        int edits;
+        lock (_lock)
+        {
+            (caption, isPrivate, edits, changed) = (send.Caption, send.Private, send.Edits, send.Edits != send.Told);
+            sentBefore = !send.IsEdit && _state.Clips.TryGetValue(send.FilePath, out var c) && c.ClientId == send.ClientId && c.SentUtc is not null;
+        }
+        if (clip.Id is { Length: > 0 } id)
+        {
+            if (isPrivate && clip.Private != true)
+            {
+                if (already || changed) clip = await ChangeClipAsync(id, null, true, ct);
+                if (clip.Private != true)
+                {
+                    // The server doesn't know Private and shows it to everyone. One that was public before stays as it was.
+                    if (!sentBefore) await CallAsync<JsonElement?>(HttpMethod.Delete, ClipPath(id), null, ct);
+                    throw new RefusedException(NoPrivate);
+                }
+            }
+            else if (!isPrivate && clip.Private == true && (changed || send.Publish)) clip = await ChangeClipAsync(id, null, false, ct);
+            if ((already || changed) && (caption ?? "") != (clip.Description ?? "") && (caption is not null || changed))
+                clip = await ChangeClipAsync(id, caption ?? "", null, ct);
+        }
+        lock (_lock) send.Told = edits;
+        return clip;
     }
 
     private void Forget(LightconeSend send)
@@ -749,24 +909,30 @@ public sealed class LightconeService
         Raise(send);
     }
 
-    private void Done(LightconeSend send, ClipAnswer clip)
+    /// <summary>False when the caption or visibility was changed at the last moment: the server has to hear that first.</summary>
+    private bool Done(LightconeSend send, ClipAnswer clip)
     {
         lock (_lock)
         {
+            if (send.Edits != send.Told) return false;
             send.Offset = send.Size;
             send.State = LightconeSendState.Sent;
             send.Note = null;
+            send.ClipId = clip.Id;
             send.ClipUrl = clip.Url;
+            send.Private = clip.Private == true;
             send.UploadId = null;
             if (!send.IsEdit)
                 _state.Clips[send.FilePath] = new LightconeClip
                 {
                     ClientId = send.ClientId, Size = send.Size, ModifiedUtc = send.ModifiedUtc, ClipId = clip.Id, ClipUrl = clip.Url, SentUtc = DateTime.UtcNow,
+                    Private = send.Private,
                 };
             Save();
         }
         if (send.IsEdit) DropEditFile(send.FilePath);
-        Log.Info($"Lightcone: a clip of {send.Size / 1_000_000} MB is there");
+        Log.Info($"Lightcone: a {(send.IsPicture ? "screenshot" : "clip")} of {send.Size / 1_000_000} MB is there");
+        return true;
     }
 
     private static async Task<byte[]> ReadPieceAsync(string path, long offset, int count, CancellationToken ct)
@@ -782,13 +948,15 @@ public sealed class LightconeService
         }
         catch (EndOfStreamException) { throw new FileChangedException(); }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { throw new FileChangedException(); } // moved just now: look again
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new RefusedException(F("The video can't be read: {0}", ex.Message)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new RefusedException(F(IsPicture(path) ? "The screenshot can't be read: {0}" : "The video can't be read: {0}", ex.Message)); }
     }
 
     // ---------- talking to the server ----------
 
     private static string NotLightcone => T("That address answered, but not like a Lightcone server.");
     private static string ClipsOff => T("Clips are turned off on that Lightcone server.");
+    internal static string NoScreenshots => T("Update Lightcone Server to 1.1.0 to send screenshots.");
+    internal static string NoPrivate => T("This Lightcone server can't keep posts private. Update Lightcone Server to 1.0.1 or newer, or post it as public.");
     private static string ConnectAgain => T("Lightcone no longer accepts Savefile's key. Connect again in Settings.");
 
     private async Task<(string Address, string Key)> SignInAsync()

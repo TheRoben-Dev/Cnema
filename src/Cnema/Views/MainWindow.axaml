@@ -103,8 +103,15 @@
                     <StackPanel Spacing="3">
                       <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                       <TextBlock Classes="dim" Text="{Binding Detail}" FontSize="11" />
+                      <TextBlock Text="{Binding Caption}" FontSize="11" TextTrimming="CharacterEllipsis" MaxLines="1" ToolTip.Tip="{Binding Send.Caption}" IsVisible="{Binding HasCaption}" />
                       <ProgressBar Value="{Binding Progress, Mode=OneWay}" Height="4" MinHeight="4" CornerRadius="{DynamicResource R2}" Margin="0,3,0,1" IsVisible="{Binding IsSending}" />
                       <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap" Classes.err="{Binding IsFailed}" Classes.dim="{Binding !IsFailed}" />
+                      <StackPanel Orientation="Horizontal" Spacing="4" Margin="-6,0,0,-4" IsVisible="{Binding CanEdit}">
+                        <Button Classes="ghost" FontSize="11" Padding="6,3" svc:Tr.Content="Edit caption" Click="OnLightconeRowClick"
+                                Command="{Binding #Root.((vm:MainViewModel)DataContext).EditSendCaptionCommand}" CommandParameter="{Binding}" />
+                        <Button Classes="ghost" FontSize="11" Padding="6,3" Content="{Binding HideText}" IsVisible="{Binding CanHide}"
+                                Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleSendPrivateCommand}" CommandParameter="{Binding}" />
+                      </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="6,0,0,0">
                       <Button Classes="ghost" Padding="6" svc:Tr.Tip="Try again now" IsVisible="{Binding CanRetry}"
@@ -131,7 +138,7 @@
           </ItemsControl>
         </ScrollViewer>
         <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Margin="4,0"
-                   svc:Tr.Text="Clips go one at a time while you keep working. If you quit Savefile, they carry on next time." />
+                   svc:Tr.Text="They go one at a time while you keep working. If you quit Savefile, they carry on next time." />
       </StackPanel>
     </DataTemplate>
   </Window.DataTemplates>
@@ -587,7 +594,7 @@
               <TextBlock x:Name="FriendWrappedText" Text="{Binding FriendWrappedLabel}" FontSize="13" />
             </StackPanel>
           </Button>
-          <Button Classes="soft" VerticalAlignment="Center" Margin="0,0,10,0" Padding="12,8" svc:Tr.Tip="Clips on their way to Lightcone"
+          <Button Classes="soft" VerticalAlignment="Center" Margin="0,0,10,0" Padding="12,8" svc:Tr.Tip="On their way to Lightcone"
                   IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).ShowLightconeButton}">
             <StackPanel Orientation="Horizontal" Spacing="7">
               <PathIcon Data="{StaticResource IcSend}" Width="14" Height="14" />
@@ -882,6 +889,8 @@
                         <MenuItem svc:Tr.Header="Send to Lightcone" Click="OnSendToLightconeClick" Tag="lightcone" />
                         <MenuItem svc:Tr.Header="Open in Lightcone" Click="OnOpenInLightconeClick" Tag="lightcone-link" />
                         <MenuItem svc:Tr.Header="Copy Lightcone link" Click="OnCopyLightconeLinkClick" Tag="lightcone-link" />
+                        <MenuItem svc:Tr.Header="Edit Lightcone caption…" Click="OnEditLightconeCaptionClick" Tag="lightcone-link" />
+                        <MenuItem Click="OnLightconePrivateClick" Tag="lightcone-private" />
                         <MenuItem svc:Tr.Header="Delete…" Click="OnDeleteItemClick" />
                       </ContextMenu>
                     </Button.ContextMenu>
@@ -1564,7 +1573,7 @@
             <TextBlock Classes="dim" Text="{Binding Subtitle}" FontSize="12" VerticalAlignment="Center" />
           </StackPanel>
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="0,0,12,0">
-            <Button Classes="ghost" svc:Tr.Tip="Clips on their way to Lightcone"
+            <Button Classes="ghost" svc:Tr.Tip="On their way to Lightcone"
                     IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).ShowLightconeButton}">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <PathIcon Data="{StaticResource IcSend}" Width="15" Height="15" />
@@ -1889,6 +1898,11 @@
         </StackPanel>
       </Border>
     </Grid>
+
+    <!-- ======================= POST TO LIGHTCONE (a caption, and who sees it; above the editor and the Quick player) ======================= -->
+    <Border x:Name="PostScrim" Background="{DynamicResource Scrim}" IsVisible="{Binding IsPostingToLightcone}" ZIndex="25">
+      <c:LazyView Of="{x:Type v:LightconePostPanel}" />
+    </Border>
 
     <!-- ======================= ARE YOU SURE? (above everything, the editor too) ======================= -->
     <Border x:Name="ConfirmScrim" Background="{DynamicResource Scrim}" IsVisible="{Binding IsConfirming}" ZIndex="30">

@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Cnema.ViewModels;
 
-// Send to Lightcone: clips to your own Lightcone server, in the background.
+// Send to Lightcone: clips and screenshots to your own Lightcone server, in the background.
 public sealed partial class MainViewModel
 {
     private readonly LightconeService _lightcone = new();
@@ -19,13 +19,17 @@ public sealed partial class MainViewModel
     /// <summary>New clips go by themselves (once there is a server to send them to).</summary>
     private bool SendsNewClips => Features.Lightcone && Features.LightconeAuto && _lightcone.Connection is { SignedOut: false };
 
-    /// <summary>The clip the "Clip saved" message can send with its button; null when it has none.</summary>
+    /// <summary>Screenshots can be sent: hidden once the server has said it only takes videos.</summary>
+    public bool ShowLightconeShots => Features.Lightcone && (!_lightcone.IsConnected || _lightcone.Connection?.Screenshots != false);
+
+    /// <summary>The clip or screenshot the "saved" message can send with its button; null when it has none.</summary>
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ToastCanSend))] private string? _toastSendPath;
     public bool ToastCanSend => ToastSendPath is not null;
 
     private void HookLightcone()
     {
         VideoItemViewModel.InLightcone = MarkOf;
+        ShotViewModel.InLightcone = s => MarkOf(s.AsEntry());
         _lightcone.DetailsFor = (send, ct) => Dispatcher.UIThread.InvokeAsync(() => LightconeDetailsAsync(send, ct));
         _lightcone.Changed += s =>
         {
@@ -41,14 +45,14 @@ public sealed partial class MainViewModel
             SyncLightcone();
         });
         Player.CanSend = () => EnsureLightcone();
-        Player.ConfirmSend = item => ConfirmTitlesAsync(new[] { item });
+        Player.AskPost = item => AskPostAsync(new[] { RowOf(item, plain: true) }, false);
         Player.SendWhole = item => SendToLightconeAsync(item);
         Player.NewSendFile = (item, ext) => _lightcone.NewEditFile(TitleFor(item.Entry) ?? Path.GetFileNameWithoutExtension(item.Entry.Path), ext);
         Player.DropSendFile = _lightcone.DropEditFile;
-        Player.SendEdit = (item, file, shown) => Dispatcher.UIThread.Post(() =>
+        Player.SendEdit = (item, file, post) => Dispatcher.UIThread.Post(() =>
         {
             CountLightcone(1);
-            _lightcone.SendEdit(item.Entry, file, item.Title, shown);
+            _lightcone.SendEdit(item.Entry, file, item.Title, post.First.Title, post.First.Caption, post.IsPrivate);
         });
     }
 
@@ -56,21 +60,42 @@ public sealed partial class MainViewModel
     private void ApplyLightcone()
     {
         Player.ShowLightcone = Features.Lightcone;
-        if (_lightcone.Enabled != Features.Lightcone) _lightcone.Enabled = Features.Lightcone;
+        if (_lightcone.Enabled != Features.Lightcone)
+        {
+            _lightcone.Enabled = Features.Lightcone;
+            if (Features.Lightcone && _lightcone.IsConnected) _ = AskWhatItCanAsync();
+        }
         SyncLightcone();
+    }
+
+    /// <summary>Asks the server whether it takes screenshots and private posts; the service remembers the answer.</summary>
+    private async Task AskWhatItCanAsync()
+    {
+        try { await _lightcone.CheckAsync(); }
+        catch (Exception ex) when (ex is LightconeService.RefusedException or LightconeService.RetryException) { Log.Info($"Lightcone: {ex.Message}"); }
     }
 
     private void SyncLightcone()
     {
+        LightconePost?.RefreshServer();
         Lightcone.Sync();
         OnPropertyChanged(nameof(ShowLightconeButton));
+        OnPropertyChanged(nameof(ShowLightconeShots));
         foreach (var v in _items.Values) v.RefreshLightcone();
+        foreach (var v in _allShots) v.RefreshLightcone();
+        RaiseOpenShotLightcone();
     }
 
     private readonly HashSet<LightconeSend> _lightconeDirty = new();
     private int _lightconeGoing;
+    private bool _lightconeShots; // a screenshot is among them
 
-    private void CountLightcone(int added) => _lightconeGoing = (_lightcone.Sends.Any(s => s.IsPending) ? _lightconeGoing : 0) + added;
+    private void CountLightcone(int added, bool shot = false)
+    {
+        if (!_lightcone.Sends.Any(s => s.IsPending)) (_lightconeGoing, _lightconeShots) = (0, false);
+        _lightconeGoing += added;
+        _lightconeShots |= shot;
+    }
 
     private void RefreshLightconeSends()
     {
@@ -81,11 +106,16 @@ public sealed partial class MainViewModel
             var row = Lightcone.Sends.FirstOrDefault(r => r.Send == s);
             row?.Refresh();
             if (!s.IsEdit && _items.TryGetValue(s.FilePath, out var item)) item.RefreshLightcone();
+            if (s.IsPicture && _allShots.FirstOrDefault(x => x.Path == s.FilePath) is { } shot)
+            {
+                shot.RefreshLightcone();
+                if (shot == OpenShot) RaiseOpenShotLightcone();
+            }
             if (row is null) continue;
             if (s.State == LightconeSendState.Failed) Say(F("Couldn't send “{0}” to Lightcone: {1}", s.Name, s.Note));
             else if (s.State == LightconeSendState.Sent && !_lightcone.Sends.Any(x => x.IsPending))
             {
-                Say(_lightconeGoing > 1 ? F("{0} clips are in Lightcone now.", _lightconeGoing) : F("“{0}” is in Lightcone now.", s.Name));
+                Say(_lightconeGoing > 1 ? F(_lightconeShots ? "{0} posts are in Lightcone now." : "{0} clips are in Lightcone now.", _lightconeGoing) : F("“{0}” is in Lightcone now.", s.Name));
                 _lightconeGoing = 0;
             }
         }
@@ -109,7 +139,7 @@ public sealed partial class MainViewModel
                 LightconeSendState.Sending => F("Sending to Lightcone, {0:0}%", s.Size > 0 ? 100.0 * s.Offset / s.Size : 0),
                 _ => T("Waiting to be sent to Lightcone"),
             });
-        return _lightcone.IsSent(e) ? new LightconeMark(LightconeSendState.Sent, T("In Lightcone")) : null;
+        return _lightcone.IsSent(e) ? new LightconeMark(LightconeSendState.Sent, _lightcone.SentAs(e) is { Private: true } ? T("In Lightcone, only for you") : T("In Lightcone")) : null;
     }
 
     // ---------- sending ----------
@@ -154,28 +184,181 @@ public sealed partial class MainViewModel
         await SendFileToLightconeAsync(path);
     }
 
-    /// <summary>From a "Clip saved" message: the library may still be reading the file in.</summary>
+    /// <summary>From a "Clip saved" or "Screenshot saved" message: the library may still be reading the file in.</summary>
     private async Task SendFileToLightconeAsync(string path)
     {
         if (!Features.Lightcone) return;
         if (!File.Exists(path)) { ShowToast(F("Can't find {0}", Path.GetFileName(path))); return; }
-        var item = await FindOrMakeItemAsync(path);
-        // A question needs the window in front; without one the game stays there.
-        if (!_lightcone.IsConnected || NeedsLook(new[] { item })) WindowWanted?.Invoke();
-        await SendToLightconeAsync(item);
+        WindowWanted?.Invoke();
+        if (LightconeService.IsPicture(path)) { await SendShotAsync(ShotAt(path)); return; }
+        await SendToLightconeAsync(await FindOrMakeItemAsync(path));
     }
 
     private async Task<bool> SendManyAsync(IReadOnlyList<VideoItemViewModel> items)
     {
-        if (!EnsureLightcone() || !await ConfirmTitlesAsync(items)) return false;
+        if (!EnsureLightcone()) return false;
+        var rows = items.Select(v => RowOf(v)).ToList();
+        // Posting something again starts on what it is now, so a private post never goes public by itself.
+        if (await AskPostAsync(rows, items.Any(v => _lightcone.SentAs(v.Entry) is { Private: true })) is not { } post) return false;
         CountLightcone(0);
         var sent = 0;
-        foreach (var v in items)
-            if (_lightcone.Send(v.Entry, v.Title, TitleFor(v.Entry)) is not null) { sent++; _lightconeGoing++; }
+        for (var i = 0; i < items.Count; i++)
+            if (_lightcone.Send(items[i].Entry, items[i].Title, rows[i].Title, caption: rows[i].Caption, isPrivate: post.IsPrivate) is not null) { sent++; _lightconeGoing++; }
         Say(sent == 0 ? T("Already on its way to Lightcone.")
             : sent == 1 ? F("Sending “{0}” to Lightcone…", items[0].Title)
             : F("Sending {0} clips to Lightcone…", sent));
         return true;
+    }
+
+    // ---------- the window for the caption ----------
+
+    /// <summary>The post being written; null when the window is closed.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsPostingToLightcone))] private LightconePostViewModel? _lightconePost;
+    public bool IsPostingToLightcone => LightconePost is not null;
+
+    /// <param name="plain">An edited version, or only the caption: nothing is posted again.</param>
+    private LightconePostRow RowOf(VideoItemViewModel v, bool plain = false)
+    {
+        var e = v.Entry;
+        var title = TitleFor(e);
+        var friends = FriendNames();
+        return new LightconePostRow(title, DetailsOf(e, title, GameTest(e), friends, null).Game, e.ModifiedUtc.ToLocalTime(), isPicture: false,
+            namesFriend: title is not null && friends.Any(f => Names(title, f)), isThere: !plain && _lightcone.IsSent(e), () => v.Entry.ThumbPath);
+    }
+
+    /// <summary>Opens the window and waits for it. Null when it was cancelled.</summary>
+    private async Task<LightconePostViewModel?> AskPostAsync(IReadOnlyList<LightconePostRow> rows, bool isPrivate)
+    {
+        _ = AskWhatItCanAsync();
+        var post = new LightconePostViewModel(_lightcone, rows, isPrivate);
+        return await ShowPostAsync(post) ? post : null;
+    }
+
+    private async Task<bool> ShowPostAsync(LightconePostViewModel post)
+    {
+        // One at a time: never throw away a caption that's being written.
+        if (LightconePost is not null)
+        {
+            foreach (var r in post.Rows) r.Close();
+            Say(T("Finish the Lightcone post that's open first."));
+            return false;
+        }
+        LightconePost = post;
+        try { return await post.Answer; }
+        finally
+        {
+            LightconePost = null;
+            foreach (var r in post.Rows) r.Close();
+        }
+    }
+
+    // ---------- screenshots ----------
+
+    /// <summary>The screenshot's card, or one made for it when the page hasn't read it in yet.</summary>
+    private ShotViewModel ShotAt(string path) => _allShots.FirstOrDefault(s => s.Path == path) ?? ShotViewModel.Of(Shots.ResolvedFolder, path);
+
+    private LightconePostRow RowOf(ShotViewModel s, bool plain = false) => new(null, s.Game.Length > 0 ? s.Game : null, s.Taken, isPicture: true, namesFriend: false,
+        isThere: !plain && _lightcone.IsSent(s.AsEntry()), () => s.Path);
+
+    [RelayCommand]
+    private async Task SendShotAsync(ShotViewModel? shot)
+    {
+        if ((shot ?? OpenShot) is not { } s || !EnsureLightcone()) return;
+        var row = RowOf(s);
+        if (await AskPostAsync(new[] { row }, _lightcone.SentAs(s.AsEntry()) is { Private: true }) is not { } post) return;
+        CountLightcone(0);
+        var name = $"{s.Title} · {s.When}";
+        if (_lightcone.SendFile(s.Path, s.Size, s.ModifiedUtc, name, s.Game, row.Caption, post.IsPrivate) is null)
+        {
+            Say(T("Already on its way to Lightcone."));
+            return;
+        }
+        CountLightcone(1, shot: true);
+        Say(F("Sending “{0}” to Lightcone…", name));
+    }
+
+    /// <summary>For the viewer's buttons: whether the open picture is in Lightcone.</summary>
+    public bool IsOpenShotSent => OpenShot is { } s && ShowLightcone && _lightcone.LinkFor(s.AsEntry()) is not null;
+    private void RaiseOpenShotLightcone() => OnPropertyChanged(nameof(IsOpenShotSent));
+    [RelayCommand] private void OpenShotInLightcone() { if (OpenShot is { } s) OpenInLightcone(s.AsEntry()); }
+
+    // ---------- changing a post ----------
+
+    public bool LightconeCanHide => _lightcone.Connection?.PrivateClips == true;
+    public bool IsPrivateInLightcone(VideoEntry e) => _lightcone.SentAs(e) is { Private: true };
+
+    public Task EditLightconeCaptionAsync(VideoItemViewModel v) =>
+        _lightcone.SentAs(v.Entry)?.ClipId is { } id ? EditCaptionAsync(id, RowOf(v, plain: true)) : Task.CompletedTask;
+    public Task EditLightconeCaptionAsync(ShotViewModel s) =>
+        _lightcone.SentAs(s.AsEntry())?.ClipId is { } id ? EditCaptionAsync(id, RowOf(s, plain: true)) : Task.CompletedTask;
+
+    /// <summary>Starts from the caption as it is in Lightcone, which may not be the one Savefile sent.</summary>
+    private async Task EditCaptionAsync(string clipId, LightconePostRow row)
+    {
+        if (!EnsureLightcone()) return;
+        var post = new LightconePostViewModel(_lightcone, new[] { row }, false, editing: true)
+        {
+            Save = () => TryLightconeAsync(() => _lightcone.ChangeAsync(clipId, row.Caption, null)),
+            IsBusy = true,
+        };
+        var shown = ShowPostAsync(post);
+        if (LightconePost == post)
+        {
+            if (await TryLightconeAsync(async () => row.Caption = (await _lightcone.LookAsync(clipId)).Caption) is { } wrong)
+            {
+                if (LightconePost == post) Say(wrong);
+                post.CancelCommand.Execute(null);
+            }
+            post.IsBusy = false;
+        }
+        if (await shown) Say(T("Caption saved."));
+    }
+
+    public Task ToggleLightconePrivateAsync(VideoEntry e) =>
+        _lightcone.SentAs(e) is { ClipId: { } id } c ? SetPrivateAsync(id, !c.Private) : Task.CompletedTask;
+
+    private async Task SetPrivateAsync(string clipId, bool isPrivate)
+    {
+        if (!EnsureLightcone()) return;
+        Say(await TryLightconeAsync(() => _lightcone.ChangeAsync(clipId, null, isPrivate))
+            ?? (isPrivate ? T("Only you can see it in Lightcone now.") : T("Everyone who can see your page in Lightcone sees it now.")));
+    }
+
+    /// <summary>Null when it worked, otherwise what went wrong in words.</summary>
+    private static async Task<string?> TryLightconeAsync(Func<Task> what)
+    {
+        try { await what(); return null; }
+        catch (Exception ex) when (ex is LightconeService.RefusedException or LightconeService.RetryException) { return ex.Message; }
+    }
+
+    [RelayCommand]
+    private async Task EditSendCaptionAsync(LightconeSendViewModel? row)
+    {
+        if (row?.Send is not { } s) return;
+        var when = s.CapturedUtc.ToLocalTime();
+        var card = new LightconePostRow(s.Name, null, when, s.IsPicture, namesFriend: false, isThere: false,
+            () => s.IsPicture ? s.FilePath : _items.TryGetValue(s.SourcePath, out var v) ? v.Entry.ThumbPath : null);
+        if (s.State == LightconeSendState.Sent)
+        {
+            if (s.ClipId is { } id) await EditCaptionAsync(id, card);
+            return;
+        }
+        card.Caption = s.Caption ?? "";
+        var post = new LightconePostViewModel(_lightcone, new[] { card }, false, editing: true)
+        {
+            // It can get there while the caption is being written.
+            Save = async () => _lightcone.ChangePending(s, card.Caption, s.Private) || s.ClipId is not { } id ? null
+                : await TryLightconeAsync(() => _lightcone.ChangeAsync(id, card.Caption, null)),
+        };
+        if (await ShowPostAsync(post)) Say(T("Caption saved."));
+    }
+
+    [RelayCommand]
+    private async Task ToggleSendPrivateAsync(LightconeSendViewModel? row)
+    {
+        if (row?.Send is not { } s) return;
+        var wanted = !s.Private;
+        if (!_lightcone.ChangePending(s, s.Caption, wanted) && s.ClipId is { } id) await SetPrivateAsync(id, wanted);
     }
 
     /// <summary>A clip was just saved: sends it by itself when that's switched on, or puts a Send button on the message.</summary>
@@ -189,7 +372,7 @@ public sealed partial class MainViewModel
             var entry = _items.TryGetValue(path, out var known) ? known.Entry
                 : new VideoEntry { Path = path, Size = info.Length, ModifiedUtc = info.LastWriteTimeUtc };
             CountLightcone(1);
-            _lightcone.Send(entry, Path.GetFileNameWithoutExtension(path), null, automatic: true);
+            _lightcone.Send(entry, Path.GetFileNameWithoutExtension(path), null, automatic: true, isPrivate: Features.LightconeAutoPrivate);
             return;
         }
         if (!_lightcone.IsConnected || Toast is null) return;
@@ -276,43 +459,6 @@ public sealed partial class MainViewModel
         return false;
     }
 
-    /// <summary>The titles that name a friend, among videos that aren't in Lightcone yet.</summary>
-    private List<string> TitlesWithFriends(IEnumerable<VideoItemViewModel> items)
-    {
-        var friends = FriendNames();
-        return items.Where(v => !_lightcone.IsSent(v.Entry)).Select(v => TitleFor(v.Entry)).OfType<string>()
-            .Where(t => friends.Any(f => Names(t, f))).ToList();
-    }
-
-    private bool NeedsLook(IReadOnlyList<VideoItemViewModel> items) =>
-        _lightcone.Connection is not { Confirmed: true } || TitlesWithFriends(items).Count > 0;
-
-    /// <summary>Shows the titles before the very first send, and whenever one names a friend: everyone on that Lightcone will read it.</summary>
-    private async Task<bool> ConfirmTitlesAsync(IReadOnlyList<VideoItemViewModel> items)
-    {
-        if (_lightcone.Connection is not { } c || !NeedsLook(items)) return true;
-        var named = TitlesWithFriends(items);
-        var titles = c.Confirmed ? named
-            : named.Concat(items.Select(v => TitleFor(v.Entry)).OfType<string>().Except(named)).ToList();
-        var parts = new List<string>
-        {
-            P(items.Count, "{0} clip goes to your Lightcone server, where everyone with an account can watch it.",
-                "{0} clips go to your Lightcone server, where everyone with an account can watch them."),
-        };
-        if (titles.Count > 0)
-        {
-            const int most = 12;
-            var list = string.Join("\n", titles.Take(most).Select(t => $"“{t}”"));
-            if (titles.Count > most) list += "\n" + F("and {0} more", titles.Count - most);
-            parts.Add((named.Count > 0 ? P(named.Count, "This title names a friend:", "Some titles name a friend:") : P(titles.Count, "With this title:", "With these titles:")) + "\n" + list);
-        }
-        else parts.Add(T("Without a title, Lightcone uses the game and the time it was recorded."));
-        parts.Add(T("The game and your tags go along. Friends, notes and transcripts are never sent."));
-        if (!await ConfirmAsync(T("Send to Lightcone?"), string.Join("\n\n", parts), T("Send"), danger: false)) return false;
-        _lightcone.MarkConfirmed();
-        return true;
-    }
-
     // ---------- the list, and links ----------
 
     [RelayCommand] private void RetryLightcone(LightconeSendViewModel? row) { if (row is not null) _lightcone.Retry(row.Send); }
@@ -321,9 +467,9 @@ public sealed partial class MainViewModel
     [RelayCommand] private void OpenLightconeLink(LightconeSendViewModel? row) { if (row is not null && _lightcone.LinkFor(row.Send) is { } url) PlatformShell.OpenUrl(url); }
     [RelayCommand] private Task CopyLightconeLinkAsync(LightconeSendViewModel? row) => CopyLinkAsync(row is null ? null : _lightcone.LinkFor(row.Send));
 
-    public bool HasLightconeLink(VideoItemViewModel item) => ShowLightcone && _lightcone.LinkFor(item.Entry) is not null;
-    public void OpenInLightcone(VideoItemViewModel item) { if (_lightcone.LinkFor(item.Entry) is { } url) PlatformShell.OpenUrl(url); }
-    public Task CopyLightconeLinkOf(VideoItemViewModel item) => CopyLinkAsync(_lightcone.LinkFor(item.Entry));
+    public bool HasLightconeLink(VideoEntry e) => ShowLightcone && _lightcone.LinkFor(e) is not null;
+    public void OpenInLightcone(VideoEntry e) { if (_lightcone.LinkFor(e) is { } url) PlatformShell.OpenUrl(url); }
+    public Task CopyLightconeLinkOf(VideoEntry e) => CopyLinkAsync(_lightcone.LinkFor(e));
 
     private async Task CopyLinkAsync(string? url)
     {

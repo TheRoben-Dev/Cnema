@@ -38,6 +38,7 @@ public sealed partial class SettingsViewModel
     [ObservableProperty] private bool _featureBackup;
     [ObservableProperty] private bool _featureLightcone;
     [ObservableProperty] private bool _featureLightconeAuto;
+    [ObservableProperty] private bool _featureLightconeAutoPrivate;
     [ObservableProperty] private bool _featureSeveralFolders;
     [ObservableProperty] private bool _featureHighlights;
     [ObservableProperty] private bool _featureSpeech;
@@ -126,6 +127,7 @@ public sealed partial class SettingsViewModel
         FeatureBackup = f.Backup;
         FeatureLightcone = f.Lightcone;
         FeatureLightconeAuto = f.LightconeAuto;
+        FeatureLightconeAutoPrivate = f.LightconeAutoPrivate;
         FeatureSeveralFolders = f.SeveralFolders == true;
         FeatureHighlights = f.Highlights;
         FeatureSmartTitles = f.SmartTitles;

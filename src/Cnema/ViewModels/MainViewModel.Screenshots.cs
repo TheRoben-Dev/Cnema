@@ -21,8 +21,37 @@ public sealed partial class ShotViewModel : ObservableObject
     public string When => Taken.ToString("g", CultureInfo.CurrentCulture);
     [ObservableProperty] private Bitmap? _thumb;
     private int _shown;
+    public long Size { get; }
+    public DateTime ModifiedUtc { get; }
 
-    public ShotViewModel(string path, DateTime taken, string game) => (Path, Taken, Game) = (path, taken, game);
+    private ShotViewModel(FileInfo file, string game) =>
+        (Path, Taken, Game, Size, ModifiedUtc) = (file.FullName, file.LastWriteTime, game, file.Exists ? file.Length : 0, file.LastWriteTimeUtc);
+
+    /// <summary>The picture at <paramref name="path"/>; its first folder under <paramref name="root"/> is the game.</summary>
+    public static ShotViewModel Of(string root, string path)
+    {
+        var folder = System.IO.Path.GetRelativePath(root, System.IO.Path.GetDirectoryName(path)!);
+        return new(new FileInfo(path), folder is "." or ".." || folder.StartsWith(".." + System.IO.Path.DirectorySeparatorChar) || System.IO.Path.IsPathRooted(folder)
+            ? "" : folder.Split(System.IO.Path.DirectorySeparatorChar)[0]);
+    }
+
+    // ---------- Lightcone ----------
+    /// <summary>The file as Lightcone's sent marks know it.</summary>
+    public VideoEntry AsEntry() => new() { Path = Path, Size = Size, ModifiedUtc = ModifiedUtc };
+    /// <summary>Where it is on its way to Lightcone; set by the main view model.</summary>
+    public static Func<ShotViewModel, LightconeMark?>? InLightcone { get; set; }
+    private LightconeMark? Lightcone => InLightcone?.Invoke(this);
+    public bool IsSentToLightcone => Lightcone is { State: LightconeSendState.Sent };
+    public bool IsGoingToLightcone => Lightcone is { State: LightconeSendState.Waiting or LightconeSendState.Sending };
+    public bool IsLightconeFailed => Lightcone is { State: LightconeSendState.Failed };
+    public string? LightconeText => Lightcone?.Text;
+    public void RefreshLightcone()
+    {
+        OnPropertyChanged(nameof(IsSentToLightcone));
+        OnPropertyChanged(nameof(IsGoingToLightcone));
+        OnPropertyChanged(nameof(IsLightconeFailed));
+        OnPropertyChanged(nameof(LightconeText));
+    }
 
     /// <summary>Its card came into view.</summary>
     public async Task ShowThumbAsync()
@@ -83,7 +112,8 @@ public sealed partial class MainViewModel
     private int _shotScan;
 
     [ObservableProperty] private bool _isShowingShots;
-    public ObservableCollection<ShotViewModel> ShotItems { get; } = new();
+    /// <summary>Replaced as a whole, like the library's list: filled in place, the grid left a new picture's card blank.</summary>
+    [ObservableProperty] private List<ShotViewModel> _shotItems = new();
     public ObservableCollection<ShotGame> ShotGames { get; } = new();
     public bool ShowShotGames => ShotGames.Count > 2;
     public bool ShowShotsNav => Features.Screenshots;
@@ -112,9 +142,7 @@ public sealed partial class MainViewModel
         {
             // Hidden ones are being written right now.
             if (!IsPicture(path) || System.IO.Path.GetFileName(path).StartsWith('.') || BinService.IsBinPath(path)) continue;
-            var folder = System.IO.Path.GetRelativePath(root, System.IO.Path.GetDirectoryName(path)!);
-            var game = folder == "." ? "" : folder.Split(System.IO.Path.DirectorySeparatorChar)[0];
-            list.Add(new ShotViewModel(path, File.GetLastWriteTime(path), game));
+            list.Add(ShotViewModel.Of(root, path));
         }
         return list.OrderByDescending(s => s.Taken).ToList();
     }
@@ -130,7 +158,7 @@ public sealed partial class MainViewModel
             if (scan != _shotScan) return;
             // The same pictures keep their cards, so nothing blinks.
             var known = _allShots.ToDictionary(s => s.Path);
-            _allShots = found.Select(f => known.TryGetValue(f.Path, out var k) && k.Taken == f.Taken && k.Game == f.Game ? k : f).ToList();
+            _allShots = found.Select(f => known.TryGetValue(f.Path, out var k) && k.ModifiedUtc == f.ModifiedUtc && k.Size == f.Size && k.Game == f.Game ? k : f).ToList();
             FilterShots();
         }
         catch (Exception ex) { Log.Warn($"Screenshots folder: {ex.Message}"); }
@@ -143,11 +171,7 @@ public sealed partial class MainViewModel
         if (_shotGame is not null && _allShots.All(s => s.Game != _shotGame)) _shotGame = null;
         var open = OpenShot;
         var wanted = _allShots.Where(s => _shotGame is null || s.Game == _shotGame).ToList();
-        if (!wanted.SequenceEqual(ShotItems))
-        {
-            ShotItems.Clear();
-            foreach (var s in wanted) ShotItems.Add(s);
-        }
+        if (!wanted.SequenceEqual(ShotItems)) ShotItems = wanted;
         ShotGames.Clear();
         ShotGames.Add(new ShotGame(null, _allShots.Count, _shotGame is null, PickShotGame));
         foreach (var g in _allShots.GroupBy(s => s.Game).OrderBy(g => g.Key.Length == 0).ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase))
@@ -188,7 +212,11 @@ public sealed partial class MainViewModel
         OpenShot = ShotItems[Math.Clamp(ShotItems.IndexOf(s) + by, 0, ShotItems.Count - 1)];
     }
 
-    partial void OnOpenShotChanged(ShotViewModel? value) => _ = LoadShotAsync(value);
+    partial void OnOpenShotChanged(ShotViewModel? value)
+    {
+        RaiseOpenShotLightcone();
+        _ = LoadShotAsync(value);
+    }
 
     private async Task LoadShotAsync(ShotViewModel? shot)
     {

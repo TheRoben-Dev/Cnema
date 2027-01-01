@@ -2,6 +2,13 @@
 
 What changed in each Savefile (formerly Cnema) release. The app shows the entries you have not seen yet after it updates.
 
+## 0.61.0
+- New: **write a caption when you send to Lightcone**. "Send to Lightcone" now opens a small window with a preview, a caption box and who will see the post. Ctrl + Enter (Cmd + Enter on a Mac) posts it, and the upload goes on in the background as before. Select several clips and each gets its own caption. The caption is optional.
+- New: **send screenshots to Lightcone**, from the Screenshots page (right-click or the viewer) and with the button on the "Screenshot saved" message. This needs Lightcone Server 1.1.0.
+- New: **Public or Private**. A private post is one only you can see in Lightcone. This needs Lightcone Server 1.0.1 or newer, and Savefile won't send anything as private to a server that can't keep it private.
+- After sending, you can edit the caption and switch between public and private: right-click the clip or screenshot, or use the Lightcone list. Both also work while something is still on its way.
+- "Send new clips automatically" works as before, without a window. A new switch under it sends them as private.
+
 ## 0.60.0
 - New: **browse your clips with the keyboard**. The arrow keys move the highlight from clip to clip, Space or Enter opens the one it's on, and Esc brings you back to it. Home, End, Page Up and Page Down work too, and Down or Enter in the search box goes straight to the first result. The switch is under Settings › Library.
 - New: **controller buttons** save clips and take screenshots while you play, as on Savefile Pocket. Pick your own combos (Select + R3 and Select + L3 to start with), or one back button, and feel a short rumble when it worked. Savefile only listens, so the game still gets every press. It's off until you switch it on under Settings › Clipping › Controller.
