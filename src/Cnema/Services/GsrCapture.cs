@@ -398,6 +398,35 @@ public sealed class GsrCapture : ICaptureBackend
         finally { _gate.Release(); }
     }
 
+    public async Task<bool> SaveLastFrameAsync(string output)
+    {
+        if (State != ClipState.Recording || _process is not { } p || ToolLocator.Ffmpeg is not { } ffmpeg) return false;
+        await _gate.WaitAsync();
+        string? replay = null;
+        try
+        {
+            replay = await SignalAndWaitAsync(p, LinuxSignals.SIGUSR1, ReplayDir, w => _replayWait = w, TimeSpan.FromSeconds(30));
+            if (replay is null || !File.Exists(replay)) return false;
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            // Starts a second before the end and keeps overwriting one picture: what's left is the last frame.
+            var r = await ProcessRunner.RunAsync(ffmpeg, new[]
+            {
+                "-hide_banner", "-loglevel", "error", "-y", "-sseof", "-1", "-i", replay,
+                "-map", "0:v:0", "-update", "1", "-q:v", "1", "-f", "image2", output,
+            }, ct: limit.Token);
+            return r.ExitCode == 0 && File.Exists(output) && new FileInfo(output).Length > 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            if (replay is not null) try { File.Delete(replay); } catch { /* cache */ }
+            _gate.Release();
+        }
+    }
+
     /// <summary>
     /// Sends <paramref name="signal"/> and waits for the file it makes: the path printed on stdout, or (older
     /// versions) the newest file that appears in <paramref name="dir"/> and stops growing.

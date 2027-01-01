@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cnema.ViewModels"
+             xmlns:c="using:Cnema.Controls"
+             xmlns:svc="using:Cnema.Services"
+             x:Class="Cnema.Views.ScreenshotsPanel"
+             x:DataType="vm:MainViewModel"
+             x:Name="Root">
+  <UserControl.Styles>
+    <Style Selector="Button.shot">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="ClipToBounds" Value="False" />
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="CornerRadius" Value="{DynamicResource R12}" />
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+    </Style>
+    <Style Selector="Button.shot:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.shot:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </UserControl.Styles>
+    <Panel>
+      <!-- ==== the grid ==== -->
+      <DockPanel IsVisible="{Binding !IsViewingShot}">
+        <!-- The same page head as the library's, which its name gives it the looks of -->
+        <Grid x:Name="Toolbar" DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="28,0" Background="Transparent">
+          <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,14,0">
+            <TextBlock Classes="ngdata ngon" Text="{Binding DossierKicker}" Margin="0,0,0,1" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="display pagetitle" svc:Tr.Text="Screenshots" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="dim ngoff" FontSize="12" Text="{Binding ShotsFolderText}" TextTrimming="PathSegmentEllipsis" />
+            <TextBlock Classes="ngdata ngon" Text="{Binding ShotsFolderText}" TextTrimming="PathSegmentEllipsis" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="soft" VerticalAlignment="Center" svc:Tr.Content="Take a screenshot" Command="{Binding TakeShotNowCommand}" />
+          <Button Grid.Column="2" Classes="soft" VerticalAlignment="Center" Margin="8,0,0,0" svc:Tr.Content="Open folder" Command="{Binding OpenShotsFolderCommand}" />
+        </Grid>
+        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding ShotGames}" IsVisible="{Binding ShowShotGames}" Margin="28,0,20,8">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ShotGame">
+              <Button Classes="chip" Classes.on="{Binding IsOn}" Content="{Binding Label}" Command="{Binding PickCommand}" Margin="0,0,6,6" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Panel>
+          <StackPanel IsVisible="{Binding ShotsEmpty}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" Margin="40,0,40,60">
+            <PathIcon Data="{StaticResource IcImage}" Width="38" Height="38" Foreground="{DynamicResource Line}" />
+            <TextBlock Classes="dim" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" Text="{Binding ShotsEmptyText}" />
+          </StackPanel>
+          <ScrollViewer x:Name="ShotScroll" HorizontalScrollBarVisibility="Disabled" BringIntoViewOnFocusChange="False">
+            <ItemsRepeater x:Name="ShotGrid" ItemsSource="{Binding ShotItems}" Margin="20,2,20,20">
+              <ItemsRepeater.Layout><c:CardGridLayout MinItemWidth="230" Spacing="8" /></ItemsRepeater.Layout>
+              <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="vm:ShotViewModel">
+                  <c:CardHost>
+                    <Button Classes="shot" VerticalAlignment="Top" AutomationProperties.Name="{Binding Title}"
+                            Command="{Binding #Root.((vm:MainViewModel)DataContext).ViewShotCommand}" CommandParameter="{Binding}">
+                      <Button.ContextMenu>
+                        <ContextMenu>
+                          <MenuItem svc:Tr.Header="Open" Click="OnOpenClick" />
+                          <MenuItem svc:Tr.Header="Copy" Click="OnCopyClick" />
+                          <MenuItem svc:Tr.Header="Show in file manager" Click="OnRevealClick" />
+                          <Separator />
+                          <MenuItem svc:Tr.Header="Delete" Click="OnDeleteClick" />
+                        </ContextMenu>
+                      </Button.ContextMenu>
+                      <StackPanel Spacing="7">
+                        <c:AspectPanel>
+                          <Border CornerRadius="{DynamicResource R9}" ClipToBounds="True" Background="{DynamicResource Bg2}">
+                            <Panel>
+                              <PathIcon Data="{StaticResource IcImage}" Width="28" Height="28" Foreground="{DynamicResource Line}" />
+                              <Image Source="{Binding Thumb}" Stretch="UniformToFill" />
+                            </Panel>
+                          </Border>
+                        </c:AspectPanel>
+                        <StackPanel Spacing="1" Margin="2,0">
+                          <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="dim" Text="{Binding When}" FontSize="11" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Button>
+                  </c:CardHost>
+                </DataTemplate>
+              </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+          </ScrollViewer>
+          <c:GlideRing CardClass="shot" Snap="{Binding ReducedMotion}" />
+        </Panel>
+      </DockPanel>
+
+      <!-- ==== one picture ==== -->
+      <DockPanel IsVisible="{Binding IsViewingShot}">
+        <Grid DockPanel.Dock="Top" x:Name="ViewerBar" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="20,12" Background="Transparent">
+          <Button Classes="ghost" Padding="8" svc:Tr.Tip="Back to all screenshots (Esc)" Command="{Binding CloseShotCommand}">
+            <PathIcon Data="{StaticResource IcChevronLeft}" Width="14" Height="14" />
+          </Button>
+          <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Spacing="1">
+            <TextBlock Text="{Binding OpenShot.Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="dim" FontSize="11" Text="{Binding OpenShot.When}" />
+              <TextBlock Classes="dim" FontSize="11" Text="{Binding ShotPosition}" />
+            </StackPanel>
+          </StackPanel>
+          <Button Grid.Column="2" Classes="soft" svc:Tr.Content="Copy" Command="{Binding CopyShotCommand}" />
+          <Button Grid.Column="3" Classes="soft" Margin="6,0" svc:Tr.Content="Show in folder" Command="{Binding RevealShotCommand}" />
+          <Button Grid.Column="4" Classes="ghost" Padding="8" svc:Tr.Tip="Delete (Del)" Command="{Binding DeleteShotCommand}">
+            <PathIcon Data="{StaticResource IcDelete}" Width="15" Height="15" />
+          </Button>
+        </Grid>
+        <Panel Background="{DynamicResource Bg0}">
+          <Image Source="{Binding OpenShotImage}" Stretch="Uniform" StretchDirection="DownOnly" Margin="12" RenderOptions.BitmapInterpolationMode="HighQuality" />
+          <Button Classes="soft" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12" Padding="10,16" svc:Tr.Tip="Previous (←)" Command="{Binding PreviousShotCommand}">
+            <PathIcon Data="{StaticResource IcChevronLeft}" Width="14" Height="14" />
+          </Button>
+          <Button Classes="soft" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12" Padding="10,16" svc:Tr.Tip="Next (→)" Command="{Binding NextShotCommand}">
+            <PathIcon Data="{StaticResource IcChevronRight}" Width="14" Height="14" />
+          </Button>
+        </Panel>
+      </DockPanel>
+    </Panel>
+</UserControl>

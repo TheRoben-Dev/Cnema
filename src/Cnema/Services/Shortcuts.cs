@@ -70,6 +70,9 @@ public static class Shortcuts
         ("General", "Quit Savefile", Mod + "+Q"),
         ("General", "Close a dialog or the player", "Esc"),
         ("General", "Select all (while selecting)", Mod + "+A"),
+        ("General", "Clips: move between them, first and last, a screen at a time", "← → ↑ ↓ Home End Page Up Page Down"),
+        ("General", "Clips: open the highlighted one", "Space Enter"),
+        ("General", "From the search box to the first result", "↓ Enter"),
         ("General", "Quick player: play/pause, previous / next video, seek, mute, captions, favourite, close", "Space ← → Shift+← → M V F Esc"),
     };
 

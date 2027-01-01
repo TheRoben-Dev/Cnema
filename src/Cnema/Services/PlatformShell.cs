@@ -320,6 +320,21 @@ public static class PlatformShell
         "searchhost", "shellexperiencehost", "startmenuexperiencehost", "gnome-shell", "plasmashell", "xfdesktop",
     };
 
+    [DllImport(ObjC, EntryPoint = "objc_msgSend")] private static extern nint SendIndex(IntPtr receiver, IntPtr selector, IntPtr arg);
+
+    /// <summary>macOS: the display with the window in front, counted from 1 the way screencapture does. 1 (the main one) when unsure.</summary>
+    public static int MacFrontDisplay()
+    {
+        try
+        {
+            var screen = objc_getClass("NSScreen");
+            var main = Send(screen, sel_registerName("mainScreen"));
+            var i = SendIndex(Send(screen, sel_registerName("screens")), sel_registerName("indexOfObject:"), main);
+            return main != IntPtr.Zero && i is >= 0 and < 16 ? (int)i + 1 : 1;
+        }
+        catch { return 1; }
+    }
+
     /// <summary>
     /// Name of the app in front right now ("Warframe"), used to label clips with the game they came
     /// from. Null for the desktop, the shell or Cnema itself. Needs no permission on any OS.

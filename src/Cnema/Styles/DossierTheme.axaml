@@ -310,6 +310,14 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
     <Setter Property="BorderThickness" Value="2,0,0,0" />
   </Style>
+  <Style Selector="Window.ng Button.navrow.on /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg2}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+  </Style>
+  <Style Selector="Window.ng Button.navrow.on PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+  </Style>
   <Style Selector="Window.ng ListBox.nav ListBoxItem:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource Bg2}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Text}" />

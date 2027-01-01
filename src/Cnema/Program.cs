@@ -8,6 +8,10 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // Reading it all makes .NET keep this copy. On Linux, GTK's start-up (file dialogs) later overwrites
+        // WAYLAND_DISPLAY inside the process: an X11 session then looked like Wayland, and recorders started
+        // from here couldn't find the real one.
+        Environment.GetEnvironmentVariables();
         if (args.Contains("--selftest")) return SelfTest();
         if (args.Contains(VlcBootstrap.CacheFlag)) return VlcBootstrap.WriteCache();
         if (Array.IndexOf(args, "--selftest-models") is var mi and >= 0) return ModelSelfTest(args.Skip(mi + 1).FirstOrDefault());
@@ -16,7 +20,7 @@ internal static class Program
         if (Array.IndexOf(args, "--selftest-update") is var ui and >= 0 && ui + 1 < args.Length) return UpdateService.SelfTestInstallerUpdate(args[ui + 1]);
         // Linux: savefile status [--json], savefile <video>, savefile --edit <video> (see LaunchArgs).
         if (OperatingSystem.IsLinux() && LinuxLaunch(args) is { } exit) return exit;
-        // savefile --save-clip / --bookmark / --toggle-session / --toggle-clipping: tell the running copy, then exit.
+        // savefile --save-clip / --bookmark / --toggle-session / --toggle-clipping / --screenshot: tell the running copy, then exit.
         if (SingleInstance.ParseAction(args) is { } action)
         {
             if (SingleInstance.Send(action)) return 0;
@@ -205,7 +209,7 @@ internal static class Program
     {
         var presses = 0;
         GlobalShortcutsPortal.Activated += id => { presses++; Console.WriteLine($"pressed: {id}"); };
-        GlobalShortcutsPortal.BindOnceAsync(GlobalShortcutsPortal.Trigger(true, true, false, false, "S")).GetAwaiter().GetResult();
+        GlobalShortcutsPortal.BindOnceAsync(GlobalShortcutsPortal.Trigger(true, true, false, false, "S"), GlobalShortcutsPortal.Trigger(true, false, true, false, "F8")).GetAwaiter().GetResult();
         Console.WriteLine($"portal: {GlobalShortcutsPortal.Status}");
         if (!GlobalShortcutsPortal.Bound) return 1;
         var wait = Environment.GetEnvironmentVariable("SAVEFILE_SHORTCUT_WAIT") is { } w && int.TryParse(w, out var s) ? s : 30;
@@ -273,7 +277,16 @@ internal static class Program
         Console.WriteLine($"speech: {speech ?? "MISSING"}");
         var sound = PlatformShell.SaveSoundCheck();
         Console.WriteLine($"save sound: {sound}");
-        var ok = vlc is not null && ToolLocator.Ffmpeg is not null && playback.StartsWith("OK") && speech is not null
+        // Linux hears controllers through the kernel; the others need SDL in the package.
+        var pads = "kernel";
+        if (!OperatingSystem.IsLinux())
+        {
+            using var sdl = new SdlPads((_, _) => { });
+            for (var i = 0; i < 50 && !sdl.Ready && sdl.Problem is null; i++) Thread.Sleep(100);
+            pads = sdl.Ready ? "OK" : "FAILED " + (sdl.Problem ?? "no answer");
+        }
+        Console.WriteLine($"controllers: {pads}");
+        var ok = vlc is not null && ToolLocator.Ffmpeg is not null && !pads.StartsWith("FAILED") && playback.StartsWith("OK") && speech is not null
                  && sound.StartsWith("OK");
         Console.WriteLine(ok ? "selftest OK" : "selftest FAILED");
         return ok ? 0 : 1;

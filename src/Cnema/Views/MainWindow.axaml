@@ -344,7 +344,7 @@
           <ScrollViewer VerticalScrollBarVisibility="Hidden">
             <StackPanel>
               <c:SectionHead Compact="True" Index="01" svc:Tr.Text="LIBRARY" Margin="10,0,0,8" />
-          <ListBox x:Name="FolderList" Classes="nav" ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}">
+          <ListBox x:Name="FolderList" Classes="nav" Classes.searching="{Binding IsShowingShots}" ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:FolderViewModel">
                 <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Tooltip}" Background="Transparent">
@@ -372,9 +372,18 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+              <!-- Settings, Clipping, Screenshots -->
+              <Button x:Name="ShotsNav" Classes="ghost navrow" Classes.on="{Binding IsShowingShots}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,8" Margin="0,2,0,0"
+                      IsVisible="{Binding ShowShotsNav}" Command="{Binding OpenShotsCommand}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <PathIcon Width="15" Height="15" Margin="0,0,10,0" Data="{StaticResource IcImage}" />
+                  <TextBlock Grid.Column="1" svc:Tr.Text="Screenshots" FontSize="13" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Classes="dim" Text="{Binding ShotCountText}" FontSize="11" VerticalAlignment="Center" />
+                </Grid>
+              </Button>
               <!-- Savefile's bin: every delete goes here first (Settings, Features, Savefile bin) -->
               <Button x:Name="BinNav" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="10,8" Margin="0,2,0,0"
-                      IsVisible="{Binding ShowBinNav}" Command="{Binding OpenBinCommand}" svc:Tr.Tip="Deleted videos wait here for 24 hours">
+                      IsVisible="{Binding ShowBinNav}" Command="{Binding OpenBinCommand}" svc:Tr.Tip="Deleted videos and screenshots wait here for 24 hours">
                 <Grid ColumnDefinitions="Auto,*,Auto">
                   <PathIcon Width="15" Height="15" Margin="0,0,10,0" Foreground="{DynamicResource TextDim}" Data="{StaticResource IcDelete}" />
                   <TextBlock Grid.Column="1" svc:Tr.Text="Bin" FontSize="13" VerticalAlignment="Center" />
@@ -392,7 +401,7 @@
                          Text="{Binding CollectionName}" IsVisible="{Binding IsNamingCollection}" KeyDown="OnCollectionNameKeyDown" />
                 <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Margin="10,0,8,4"
                            IsVisible="{Binding !HasCollections}" svc:Tr.Text="Group videos from any folders. Right-click a video to add it." />
-                <ListBox x:Name="CollectionList" Classes="nav" ItemsSource="{Binding Collections}" SelectedItem="{Binding SelectedCollection}">
+                <ListBox x:Name="CollectionList" Classes="nav" Classes.searching="{Binding IsShowingShots}" ItemsSource="{Binding Collections}" SelectedItem="{Binding SelectedCollection}">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:FolderViewModel">
                       <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Tooltip}" Background="Transparent">
@@ -477,7 +486,7 @@
               <c:SectionHead Compact="True" Index="04" svc:Tr.Text="FRIENDS" Margin="10,22,0,8" IsVisible="{Binding HasFriends}" />
               <TextBox Margin="4,2,4,6" CornerRadius="{DynamicResource R8}" FontSize="12" svc:Tr.Watermark="New name, then Enter"
                        x:Name="FriendRenameBox" Text="{Binding RenameText}" IsVisible="{Binding IsRenamingFriend}" KeyDown="OnRenameNameKeyDown" />
-              <ListBox x:Name="FriendList" Classes="nav" ItemsSource="{Binding Friends}" SelectedItem="{Binding SelectedFriend}" IsVisible="{Binding HasFriends}">
+              <ListBox x:Name="FriendList" Classes="nav" Classes.searching="{Binding IsShowingShots}" ItemsSource="{Binding Friends}" SelectedItem="{Binding SelectedFriend}" IsVisible="{Binding HasFriends}">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:FolderViewModel">
                     <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Tooltip}" Background="Transparent">
@@ -501,7 +510,7 @@
               <c:SectionHead Compact="True" Index="05" svc:Tr.Text="TAGS" Margin="10,22,0,8" IsVisible="{Binding HasTags}" />
               <TextBox Margin="4,2,4,6" CornerRadius="{DynamicResource R8}" FontSize="12" svc:Tr.Watermark="New name, then Enter"
                        x:Name="TagRenameBox" Text="{Binding RenameText}" IsVisible="{Binding IsRenamingTag}" KeyDown="OnRenameNameKeyDown" />
-              <ListBox x:Name="TagList" Classes="nav" ItemsSource="{Binding Tags}" SelectedItem="{Binding SelectedTag}" IsVisible="{Binding HasTags}">
+              <ListBox x:Name="TagList" Classes="nav" Classes.searching="{Binding IsShowingShots}" ItemsSource="{Binding Tags}" SelectedItem="{Binding SelectedTag}" IsVisible="{Binding HasTags}">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:FolderViewModel">
                     <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Tooltip}" Background="Transparent">
@@ -526,7 +535,7 @@
       </Border>
 
       <!-- Main pane -->
-      <DockPanel Grid.Column="1" x:Name="MainPane">
+      <DockPanel Grid.Column="1" x:Name="MainPane" IsVisible="{Binding !IsShowingShots}">
         <!-- Toolbar -->
         <Grid x:Name="Toolbar" DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="28,0,28,0"
               Background="Transparent">
@@ -1104,6 +1113,8 @@
           </Border>
         </Panel>
       </DockPanel>
+      <!-- The Screenshots page, in the clips' place (Settings, Clipping, Screenshots) -->
+      <c:LazyView Grid.Column="1" x:Name="ShotsLazy" Of="{x:Type v:ScreenshotsPanel}" IsVisible="{Binding IsShowingShots}" />
       <!-- One highlight that glides from card to card (Nightgrid style) -->
       <c:GlideRing Grid.ColumnSpan="2" Snap="{Binding ReducedMotion}" />
     </Grid>

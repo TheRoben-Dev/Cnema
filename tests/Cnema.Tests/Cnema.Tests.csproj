@@ -10,6 +10,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <!-- SDL's native library on every system, Linux too, so SdlPads is tested with made-up controllers everywhere. -->
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1217.0" ExcludeAssets="compile" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>

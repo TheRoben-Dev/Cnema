@@ -24,8 +24,8 @@ public sealed class GlideRing : Control
     /// <summary>The ring colour; the theme's Accent when unset.</summary>
     public IBrush? Accent { get => GetValue(AccentProperty); set => SetValue(AccentProperty, value); }
 
-    /// <summary>Card classes the ring goes to.</summary>
-    private const string CardClass = "card";
+    /// <summary>The class of the buttons the ring goes to.</summary>
+    public string CardClass { get; set; } = "card";
 
     /// <summary>How far outside its card the pointer may be, in a gap, with the ring still holding on to it.</summary>
     private const double GapReach = 20;
@@ -73,7 +73,7 @@ public sealed class GlideRing : Control
         _top = null;
     }
 
-    private static Control? CardOf(object? source)
+    private Control? CardOf(object? source)
     {
         for (var v = source as Visual; v is not null; v = v.GetVisualParent())
         {

@@ -39,4 +39,7 @@ public interface ICaptureBackend : IDisposable
     TimeSpan? AddBookmark();
     Task<string?> StopSessionAsync();
     Task RecoverAtLaunchAsync();
+
+    /// <summary>Saves the newest recorded frame as a picture, for screenshots where the screen can't be read directly. False when there is none.</summary>
+    Task<bool> SaveLastFrameAsync(string output) => Task.FromResult(false);
 }

@@ -57,7 +57,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private SettingsViewModel? _settingsEditor;
     [ObservableProperty] private string? _toast;
     public bool IsSettingsOpen => SettingsEditor is not null;
-    partial void OnSettingsEditorChanged(SettingsViewModel? value) => OnPropertyChanged(nameof(IsSettingsOpen));
+    partial void OnSettingsEditorChanged(SettingsViewModel? oldValue, SettingsViewModel? newValue)
+    {
+        oldValue?.StopControls();
+        OnPropertyChanged(nameof(IsSettingsOpen));
+    }
 
     // ---------- updates, diagnostics, delete ----------
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(UpdateText))] private UpdateInfo? _update;
@@ -607,6 +611,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _ = RecoverThenApplyClipsAsync();
         _ = Task.Run(TrimDragCopies);
         StartBin();
+        _ = RefreshShotsAsync();
         _ = CheckForUpdatesAsync();
         LoadWrappedSongs();
         StartWrappedSeason();
@@ -1175,6 +1180,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _hotkeyRefused = false;
             RegisterExtraHotkeys(null);
         }
+        ApplyControls();
         ApplyHandheld();
         RaiseClipState();
         await Clips.ApplyAsync();
@@ -1308,6 +1314,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void OpenSettings()
     {
         var editor = new SettingsViewModel(_settings.Current) { PickFolder = PickFolder, PickFile = PickFile };
+        editor.ShotKeyRefused = _shotKeyRefused;
         SettingsEditor = editor;
         OnCostsChanged();
         _ = editor.LoadDevicesAsync();
@@ -1351,6 +1358,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             editor.Error = autostartProblem;
             return;
         }
+        draft.Screenshots.AskDesktop |= draft.Features.Screenshots;
         _settings.ReplaceWith(draft); // saves
         // The shortcut sheet edits the live dictionary; point it at the one that is now saved.
         Shortcuts.Load(_settings.Current.Shortcuts);
@@ -1426,6 +1434,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Exports.CancelAll();
         _ = _lightcone.StopAsync(); // what isn't finished carries on next time
         _hotkey.Dispose();
+        DisposeControls();
         DisposeHandheld();
         RegisterExtraHotkeys(null);
         Clips.Dispose();

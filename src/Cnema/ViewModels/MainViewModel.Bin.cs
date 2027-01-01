@@ -113,9 +113,11 @@ public sealed partial class MainViewModel
         try
         {
             var path = await Task.Run(() => _bin.Restore(row.Item));
-            if (row.Item.Details is { } details) _library.Adopt(path, details);
+            var picture = IsPicture(path);
+            if (!picture && row.Item.Details is { } details) _library.Adopt(path, details);
             ShowToast(F("Put back: {0}", row.Name));
             FillBinRows();
+            if (picture) { await RefreshShotsAsync(); return; }
             await RescanAsync();
         }
         catch (Exception ex)

@@ -40,6 +40,10 @@ public sealed class AppSettings
     public ClipSettings Clip { get; set; } = new();
     /// <summary>What Savefile Pocket set up here (Windows); empty until it connects.</summary>
     public HandheldSettings Handheld { get; set; } = new();
+    /// <summary>Controller combos for clips and screenshots (Settings, Clipping, Controller).</summary>
+    public ControllerSettings Controller { get; set; } = new();
+    /// <summary>The screenshot hotkey and folder.</summary>
+    public ScreenshotSettings Screenshots { get; set; } = new();
     public bool CheckForUpdates { get; set; } = true;
     /// <summary>How many clips the hotkey has saved, for milestone messages.</summary>
     public int ClipsSaved { get; set; }
@@ -89,6 +93,48 @@ public sealed class AppSettings
     public BackupSettings Backup { get; set; } = new();
     /// <summary>The year's video: the person's songs and what has been made.</summary>
     public WrappedSettings Wrapped { get; set; } = new();
+}
+
+/// <summary>Controller buttons held together, by the names Savefile Pocket uses too: "select", "r3", "l4".</summary>
+public sealed class ControllerSettings
+{
+    public static readonly string[] DefaultClip = { "select", "r3" };
+    public static readonly string[] DefaultShot = { "select", "l3" };
+
+    public List<string> Clip { get; set; } = DefaultClip.ToList();
+    public List<string> Shot { get; set; } = DefaultShot.ToList();
+    /// <summary>A short rumble: twice for a clip, once for a screenshot, three times when it failed.</summary>
+    public bool Rumble { get; set; } = true;
+}
+
+public sealed class ScreenshotSettings
+{
+    public bool Ctrl { get; set; } = true;
+    public bool Alt { get; set; }
+    public bool Shift { get; set; } = true;
+    public bool Meta { get; set; }
+    public string Key { get; set; } = "F8";
+    /// <summary>Empty: "Savefile" in the Pictures folder.</summary>
+    public string Folder { get; set; } = "";
+    public bool Sound { get; set; } = true;
+    /// <summary>
+    /// Wayland: Settings was saved with screenshots on, so the desktop may be asked to bind the shortcut even with
+    /// clipping off. Before that, an update doesn't make the desktop's question pop up by itself.
+    /// </summary>
+    public bool AskDesktop { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore] public string KeyText => ClipSettings.FormatHotkey(Ctrl, Alt, Shift, Meta, Key);
+    [System.Text.Json.Serialization.JsonIgnore] public string ResolvedFolder => string.IsNullOrWhiteSpace(Folder) ? DefaultFolder : Folder;
+
+    public static string DefaultFolder
+    {
+        get
+        {
+            var pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+            if (string.IsNullOrEmpty(pictures)) pictures = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Pictures");
+            return Path.Combine(pictures, "Savefile");
+        }
+    }
 }
 
 public sealed class WrappedSettings
@@ -203,6 +249,12 @@ public sealed class FeatureSettings
     public bool Collections { get; set; } = true;
     /// <summary>A dot on videos you haven't opened yet, and the Unwatched filter.</summary>
     public bool Unwatched { get; set; } = true;
+    /// <summary>Arrow keys move through the clips in the library; Space or Enter opens the highlighted one.</summary>
+    public bool KeyboardBrowse { get; set; } = true;
+    /// <summary>A hotkey (and a controller combo) takes a screenshot, and the sidebar has a Screenshots page.</summary>
+    public bool Screenshots { get; set; } = true;
+    /// <summary>Controller buttons save clips and take screenshots. Off until switched on: nothing listens to controllers before that.</summary>
+    public bool Controller { get; set; }
     public bool CleanUp { get; set; } = true;
     public bool Stats { get; set; } = true;
     /// <summary>Videos open in a small player over the library; Edit opens the full editor.</summary>

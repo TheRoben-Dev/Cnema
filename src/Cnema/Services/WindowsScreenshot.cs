@@ -5,7 +5,7 @@ using SkiaSharp;
 namespace Cnema.Services;
 
 /// <summary>
-/// A screenshot of the screen the game is on, for Savefile Pocket's screenshot button. GDI copies the screen in
+/// A screenshot of the screen the game is on, for the screenshot hotkey and buttons. GDI copies the screen in
 /// a few milliseconds; a game that owns the screen exclusively comes out black that way, and then one frame is
 /// taken through Desktop Duplication (ffmpeg's ddagrab) instead. Works with clipping on or off.
 /// </summary>

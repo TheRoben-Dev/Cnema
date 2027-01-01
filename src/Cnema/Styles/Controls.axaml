@@ -773,11 +773,19 @@
   </Style>
 
   <!-- ======================= Player (v0.13) ======================= -->
+  <!-- A page of its own in the sidebar, lit like the lists' rows while it's open -->
+  <Style Selector="Button.navrow PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource TextDim}" />
+  </Style>
   <Style Selector="Button.ghost.on">
     <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
     <Setter Property="Foreground" Value="{DynamicResource Highlight}" />
   </Style>
   <Style Selector="Button.ghost.on PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource Highlight}" />
+  </Style>
+  <Style Selector="Button.navrow.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
     <Setter Property="Foreground" Value="{DynamicResource Highlight}" />
   </Style>
   <!-- A row in a flyout list (speed, chapters) -->
@@ -1063,6 +1071,10 @@
   <Style Selector="ListBox.nav ListBoxItem:selected TextBlock:not(.dim):not(.navicon)">
     <Setter Property="Foreground" Value="{DynamicResource Highlight}" />
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="ListBox.nav.searching ListBoxItem:selected TextBlock:not(.dim):not(.navicon)">
+    <Setter Property="Foreground" Value="{DynamicResource Text}" />
+    <Setter Property="FontWeight" Value="Normal" />
   </Style>
   <Style Selector="Button.navbutton">
     <Setter Property="Padding" Value="10,9" />

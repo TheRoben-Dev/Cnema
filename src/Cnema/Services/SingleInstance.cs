@@ -7,7 +7,7 @@ namespace Cnema.Services;
 /// Linux only, two-way: <see cref="Status"/> is answered with a length-prefixed UTF-8 JSON reply; <see cref="Open"/>
 /// and <see cref="Edit"/> are followed by a length-prefixed UTF-8 path.
 /// </remarks>
-public enum RemoteAction : byte { Show = 1, SaveClip = 2, Bookmark = 3, ToggleSession = 4, ToggleClipping = 5, Status = 6, Open = 7, Edit = 8 }
+public enum RemoteAction : byte { Show = 1, SaveClip = 2, Bookmark = 3, ToggleSession = 4, ToggleClipping = 5, Status = 6, Open = 7, Edit = 8, Screenshot = 9 }
 
 /// <summary>
 /// Cnema keeps running in the tray, so opening it again must bring back the running copy instead
@@ -46,6 +46,7 @@ public sealed class SingleInstance : IDisposable
         ["--bookmark"] = RemoteAction.Bookmark,
         ["--toggle-session"] = RemoteAction.ToggleSession,
         ["--toggle-clipping"] = RemoteAction.ToggleClipping,
+        ["--screenshot"] = RemoteAction.Screenshot,
     };
 
     /// <summary>The action asked for on the command line, if any.</summary>
@@ -186,18 +187,27 @@ public sealed class SingleInstance : IDisposable
         }
     }
 
+    private NamedPipeServerStream NewServer() => new(_name, TwoWay ? PipeDirection.InOut : PipeDirection.In,
+        OperatingSystem.IsWindows() ? 1 : 2, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
     public void Listen() => _ = Task.Run(async () =>
     {
+        // On macOS and Linux the pipe is a socket that closes with its last server, and a launch that connected while
+        // the message before it was being handled went down with it: sent, never heard. This one never takes a
+        // connection; it keeps the socket open from one message to the next. (Windows pipes don't queue like that.)
+        NamedPipeServerStream? keepOpen = null;
+        try { if (!OperatingSystem.IsWindows()) keepOpen = NewServer(); }
+        catch (Exception ex) { Log.Warn($"Keeping the pipe open: {ex.Message}"); }
+        using var _ = keepOpen;
         while (!_cts.IsCancellationRequested)
         {
             try
             {
-                await using var server = new NamedPipeServerStream(_name, TwoWay ? PipeDirection.InOut : PipeDirection.In, 1,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                await using var server = NewServer();
                 await server.WaitForConnectionAsync(_cts.Token);
                 var b = server.ReadByte();
                 if (b == (int)RemoteAction.Show) ShowRequested?.Invoke();
-                else if (b is >= 2 and <= 5) ActionRequested?.Invoke((RemoteAction)b);
+                else if (b is >= 2 and <= 5 or (int)RemoteAction.Screenshot) ActionRequested?.Invoke((RemoteAction)b);
                 else if (TwoWay && b == (int)RemoteAction.Status)
                 {
                     string json;

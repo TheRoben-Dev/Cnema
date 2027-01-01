@@ -102,6 +102,7 @@ bind these commands in your system's keyboard settings; they reach the running c
 ```
 savefile --save-clip        savefile --toggle-session
 savefile --bookmark         savefile --toggle-clipping
+savefile --screenshot
 ```
 
 **Notifications.** "Clip saved", "Session saved" and "Clipping can't run" go to the desktop's notification centre

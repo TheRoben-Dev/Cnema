@@ -181,7 +181,9 @@ public sealed partial class MainViewModel
         _pads ??= new HandheldPads(() => Dispatcher.UIThread.Post(() => _ = HandheldClipAsync()),
             () => Dispatcher.UIThread.Post(() => _ = HandheldShotAsync()));
         _pads.Paused = _handheldHeld;
-        _pads.Set(h.Active ? h.ClipPad : Array.Empty<string>(), h.Active ? h.ShotPad : Array.Empty<string>());
+        // A combo that's also set here (Settings, Clipping, Controller) already does this: once per press is enough.
+        _pads.Set(h.Active && !OwnsCombo(h.ClipPad) ? h.ClipPad : Array.Empty<string>(),
+            h.Active && !OwnsCombo(h.ShotPad) ? h.ShotPad : Array.Empty<string>());
 
         if (h is { Active: true, BatterySaver: true })
         {
@@ -204,6 +206,7 @@ public sealed partial class MainViewModel
             // Savefile's own clip shortcut already does this.
             var c = _settings.Current.Clip;
             if (slot == 0 && c.Enabled && k == HandheldKeys.Parse(OwnShortcut(c))) return;
+            if (slot == 1 && Features.Screenshots && k == HandheldKeys.Parse(OwnShortcut(Shots))) return;
             var hotkey = new GlobalHotkey(() => Dispatcher.UIThread.Post(pressed));
             if (hotkey.RegisterVirtualKey(k.Ctrl, k.Alt, k.Shift, k.Win, k.Key))
             {
@@ -217,6 +220,9 @@ public sealed partial class MainViewModel
 
     private static string OwnShortcut(ClipSettings c) =>
         (c.HotkeyCtrl ? "ctrl+" : "") + (c.HotkeyAlt ? "alt+" : "") + (c.HotkeyShift ? "shift+" : "") + (c.HotkeyMeta ? "super+" : "") + c.HotkeyKey;
+
+    private static string OwnShortcut(ScreenshotSettings s) =>
+        (s.Ctrl ? "ctrl+" : "") + (s.Alt ? "alt+" : "") + (s.Shift ? "shift+" : "") + (s.Meta ? "super+" : "") + s.Key;
 
     private void CheckPower()
     {
@@ -277,6 +283,7 @@ public sealed partial class MainViewModel
             if (_settings.Current.Clip.Sound) PlatformShell.PlayShotSound();
             RumbleHandheld(1);
             Log.Info($"Screenshot saved: {path}");
+            OnShotSaved(path);
             return "ok";
         }
         catch (Exception ex)
@@ -301,7 +308,7 @@ public sealed partial class MainViewModel
     {
         _handheldLast = path;
         _handheldSaves++;
-        RumbleHandheld(2);
+        if (PadsOn) Rumble(2); else RumbleHandheld(2);
     }
 
     /// <summary>Stars and titles given in Pocket, so the storage limits here never remove a favourite from there.</summary>

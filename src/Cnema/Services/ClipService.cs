@@ -86,6 +86,7 @@ public sealed class ClipService : IDisposable
     public bool StartSession(string? label) => _backend.StartSession(label);
     public TimeSpan? AddBookmark() => _backend.AddBookmark();
     public Task<string?> StopSessionAsync() => _backend.StopSessionAsync();
+    public Task<bool> SaveLastFrameAsync(string output) => _backend.SaveLastFrameAsync(output);
     public Task RecoverAtLaunchAsync() => _backend.RecoverAtLaunchAsync();
 
     public void Dispose() => _backend.Dispose();
