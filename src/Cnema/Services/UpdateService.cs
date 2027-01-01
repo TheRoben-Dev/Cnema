@@ -94,24 +94,17 @@ public static class UpdateService
             var latest = Parse(root.GetProperty("tag_name").GetString());
             var url = root.TryGetProperty("html_url", out var u) ? u.GetString() : null;
             Log.Info($"Update check: running {CurrentText}, latest release {latest?.ToString(3) ?? "unreadable"}");
+            NotReadyYet = null;
             if (latest is null || latest <= Current) return (null, null);
 
-            string? assetUrl = null, sha = null;
-            long size = 0;
-            if (root.TryGetProperty("assets", out var assets))
-                foreach (var a in assets.EnumerateArray())
-                {
-                    var name = a.TryGetProperty("name", out var n) ? n.GetString() : null;
-                    if (name is null || !name.EndsWith(AssetSuffix, StringComparison.OrdinalIgnoreCase)) continue;
-                    assetUrl = a.TryGetProperty("browser_download_url", out var d) ? d.GetString() : null;
-                    size = a.TryGetProperty("size", out var s) ? s.GetInt64() : 0;
-                    // GitHub publishes "sha256:<hex>" for release assets.
-                    if (a.TryGetProperty("digest", out var dg) && dg.GetString() is { } digest &&
-                        digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
-                        sha = digest[7..];
-                    break;
-                }
-            return (new UpdateInfo(latest, url ?? ReleasesPage, assetUrl, size, sha), null);
+            // Each system's build is published when it is ready, so a release can be out before ours is in it.
+            if (FindAsset(root, AssetSuffix) is not { } asset)
+            {
+                Log.Info($"Update check: {latest.ToString(3)} has no {AssetSuffix} yet");
+                NotReadyYet = latest;
+                return (null, null);
+            }
+            return (new UpdateInfo(latest, url ?? ReleasesPage, asset.Url, asset.Size, asset.Sha256), null);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
@@ -135,6 +128,29 @@ public static class UpdateService
             Log.Warn("Update check failed: " + ex.Message);
             return (null, ex.Message);
         }
+    }
+
+    /// <summary>A newer release the last check found that has no build for this system yet; otherwise null.</summary>
+    public static Version? NotReadyYet { get; private set; }
+
+    /// <summary>The fully uploaded file in a release whose name ends with <paramref name="suffix"/>, or null.</summary>
+    internal static (string Url, long Size, string? Sha256)? FindAsset(JsonElement release, string suffix)
+    {
+        if (!release.TryGetProperty("assets", out var assets)) return null;
+        foreach (var a in assets.EnumerateArray())
+        {
+            var name = a.TryGetProperty("name", out var n) ? n.GetString() : null;
+            if (name is null || !name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
+            // A file that is still uploading is listed too, with another state.
+            if (a.TryGetProperty("state", out var st) && st.GetString() != "uploaded") continue;
+            if (!a.TryGetProperty("browser_download_url", out var d) || d.GetString() is not { Length: > 0 } url) continue;
+            var size = a.TryGetProperty("size", out var s) ? s.GetInt64() : 0;
+            // GitHub publishes "sha256:<hex>" for release assets.
+            var sha = a.TryGetProperty("digest", out var dg) && dg.GetString() is { } digest &&
+                      digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..] : null;
+            return (url, size, sha);
+        }
+        return null;
     }
 
     public static Version? Parse(string? tag)

@@ -3,6 +3,9 @@ name: Release
 # Two ways to cut a release:
 #   - Actions tab -> Release -> Run workflow, with a version like 0.2.0 (creates the tag for you)
 #   - push a tag like v0.2.0
+#
+# Every platform is built, tested and published on its own: each build goes public the moment it is ready, and a
+# slow, queued or failed platform never holds back the others. To retry one that failed, re-run the failed jobs.
 on:
   workflow_dispatch:
     inputs:
@@ -16,52 +19,14 @@ permissions:
   contents: write
 
 jobs:
-  package:
-    uses: ./.github/workflows/package.yml
+  platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [osx-arm64, osx-x64, win-x64, linux-x64]
+    uses: ./.github/workflows/release-platform.yml
     with:
+      rid: ${{ matrix.rid }}
       version: ${{ inputs.version || github.ref_name }}
-
-  release:
-    needs: package
-    runs-on: ubuntu-latest
-    env:
-      RAW_VERSION: ${{ inputs.version || github.ref_name }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          merge-multiple: true
-      - name: Resolve tag
-        run: echo "TAG=v${RAW_VERSION#v}" >> "$GITHUB_ENV"
-      # The release notes are this version's section of CHANGELOG.md, the same text the app shows.
-      - name: Release notes
-        run: |
-          awk -v v="${TAG#v}" '$0 == "## " v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
-          [ -s notes.md ] || echo "Savefile $TAG." > notes.md
-          printf '\n**Installing:** macOS: unzip, move Cnema.app to Applications, then right-click and Open the first time (the app file keeps its old name for now so updates keep working; it shows as Savefile). Windows: run the Savefile setup (choose just you or everyone on the PC; Windows SmartScreen may warn the first time because the installer is not signed: click More info, then Run anyway), or take the zip to run it without installing (portable, e.g. from a USB stick). Linux: needs libvlc5, vlc-plugin-base and ffmpeg from your distribution, plus gpu-screen-recorder for clipping on Wayland or in Steam Game Mode; put the savefile launcher on PATH. Savefile (formerly Cnema) installs later versions by itself.\n' >> notes.md
-          cat notes.md
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.TAG }}
-          target_commitish: ${{ github.sha }}
-          name: Savefile ${{ env.TAG }}
-          body_path: notes.md
-          files: |
-            Savefile-*.zip
-            Savefile-*.tar.gz
-            Savefile-*-setup.exe
-      # The source repository is private, so its releases are invisible to the app's update check
-      # and to anyone downloading. The same builds are published to a public, releases-only repository.
-      # Needs the secret RELEASES_TOKEN: a fine-grained token with Contents read/write on that repo only.
-      - name: Publish to the public releases repository
-        env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          PUBLIC_REPO: TheRoben-Dev/Cnema-releases
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::RELEASES_TOKEN is not set; skipped publishing to $PUBLIC_REPO"
-            exit 0
-          fi
-          gh release create "$TAG" Savefile-*.zip Savefile-*.tar.gz Savefile-*-setup.exe --repo "$PUBLIC_REPO" \
-            --title "Savefile $TAG" \
-            --notes-file notes.md
+    secrets:
+      RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}

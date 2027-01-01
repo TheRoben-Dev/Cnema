@@ -1,0 +1,53 @@
+name: Release one platform
+
+# Packages one platform and publishes it straight away, without waiting for the others. Called by release.yml.
+on:
+  workflow_call:
+    inputs:
+      rid:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+    secrets:
+      RELEASES_TOKEN:
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    uses: ./.github/workflows/package.yml
+    with:
+      rid: ${{ inputs.rid }}
+      version: ${{ inputs.version }}
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    env:
+      RAW_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.rid }}
+          path: builds
+      # The app checks this public, releases-only repository for updates, so it goes first.
+      # Needs the secret RELEASES_TOKEN: a fine-grained token with Contents read/write on that repo only.
+      - name: Publish to the public releases repository
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::RELEASES_TOKEN is not set; skipped publishing to Cnema-releases"
+            exit 0
+          fi
+          scripts/ci/publish-release.sh TheRoben-Dev/Cnema-releases "$RAW_VERSION" builds
+      - name: Publish to this repository
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/publish-release.sh "$GITHUB_REPOSITORY" "$RAW_VERSION" builds "$GITHUB_SHA"
