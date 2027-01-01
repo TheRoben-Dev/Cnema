@@ -26,6 +26,11 @@ jobs:
 
   package:
     if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [osx-arm64, osx-x64, win-x64, linux-x64]
     uses: ./.github/workflows/package.yml
     with:
+      rid: ${{ matrix.rid }}
       version: 0.0.0-pr${{ github.event.number }}

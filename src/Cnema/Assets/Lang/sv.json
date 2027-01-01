@@ -802,6 +802,7 @@
   "Uses the app that is in front when you save.": "Använder appen som ligger överst när du sparar.",
   "Version {0}": "Version {0}",
   "Version {0} is available.": "Version {0} finns.",
+  "Version {0} is out, but the build for your system isn't ready yet. Try again in a little while.": "Version {0} är släppt, men bygget för ditt system är inte klart än. Försök igen om en stund.",
   "Version {0} is available. Open Savefile to get it.": "Version {0} finns. Öppna Savefile för att hämta den.",
   "Vertical 9:16": "Stående 9:16",
   "VIDEO": "VIDEO",
