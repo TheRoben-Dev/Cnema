@@ -83,7 +83,8 @@ public sealed partial class MainViewModel
     private int _shotScan;
 
     [ObservableProperty] private bool _isShowingShots;
-    public ObservableCollection<ShotViewModel> ShotItems { get; } = new();
+    /// <summary>The pictures on show. Replaced whole: filled one by one, the grid left cards blank.</summary>
+    [ObservableProperty] private List<ShotViewModel> _shotItems = new();
     public ObservableCollection<ShotGame> ShotGames { get; } = new();
     public bool ShowShotGames => ShotGames.Count > 2;
     public bool ShowShotsNav => Features.Screenshots;
@@ -143,11 +144,7 @@ public sealed partial class MainViewModel
         if (_shotGame is not null && _allShots.All(s => s.Game != _shotGame)) _shotGame = null;
         var open = OpenShot;
         var wanted = _allShots.Where(s => _shotGame is null || s.Game == _shotGame).ToList();
-        if (!wanted.SequenceEqual(ShotItems))
-        {
-            ShotItems.Clear();
-            foreach (var s in wanted) ShotItems.Add(s);
-        }
+        if (!wanted.SequenceEqual(ShotItems)) ShotItems = wanted;
         ShotGames.Clear();
         ShotGames.Add(new ShotGame(null, _allShots.Count, _shotGame is null, PickShotGame));
         foreach (var g in _allShots.GroupBy(s => s.Game).OrderBy(g => g.Key.Length == 0).ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase))
