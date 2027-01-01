@@ -46,6 +46,9 @@ internal sealed class StandInLightcone : IDisposable
     /// <summary>Answers with nothing when this many bytes are in. Once.</summary>
     public long EmptyAt = -1;
     public string? RedirectTo;
+    public string State = "ready";
+    /// <summary>What's left after the server converted the clip; null when it kept it as it was.</summary>
+    public long? KeptSize;
 
     public StandInLightcone()
     {
@@ -91,7 +94,7 @@ internal sealed class StandInLightcone : IDisposable
             await c.Response.OutputStream.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(o, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
             c.Response.Close();
         }
-        object ClipOf(Clip k) => KnowsPrivate && !Lies ? new { id = k.Id, url = k.Url, kind = k.Kind, @private = k.Private, description = k.Description, state = "ready" }
+        object ClipOf(Clip k) => KnowsPrivate && !Lies ? new { id = k.Id, url = k.Url, kind = k.Kind, @private = k.Private, description = k.Description, state = State, size = KeptSize ?? k.Bytes.Length }
             : new { id = k.Id, url = k.Url };
 
         if (path == "/api/clips/connect")
@@ -355,6 +358,32 @@ public sealed class LightconeTests : IDisposable
         await Until(() => again.State == LightconeSendState.Sent, "sent again");
         Assert.Single(_server.Clips);
         Assert.Equal(pieces, _server.Calls.Count(c => c.StartsWith("PATCH")));
+    }
+
+    [Theory]
+    [InlineData("processing")]
+    [InlineData("ready")]
+    public async Task AClipTheServerConvertsIsStillThatClip(string state)
+    {
+        (_server.State, _server.KeptSize) = (state, 777);
+        var s = await ConnectedAsync();
+        var v = Video();
+        var send = s.Send(v, "x", null)!;
+        await Until(() => send.State == LightconeSendState.Sent, "sent");
+        Assert.Equal(v.Size, send.Size);
+        await s.StopAsync();
+
+        s = Savefile(); // after a restart too
+        Assert.True(s.IsSent(v));
+        Assert.NotNull(s.LinkFor(v));
+        var pieces = _server.Calls.Count(c => c.StartsWith("PATCH"));
+        var again = s.Send(v, "x", null)!;
+        await Until(() => again.State == LightconeSendState.Sent, "sent again");
+        Assert.True(s.IsSent(v));
+        Assert.Single(_server.Clips);
+        Assert.Equal(v.Size, _server.Clips.Values.Single().Start.GetProperty("size").GetInt64());
+        Assert.Equal(pieces, _server.Calls.Count(c => c.StartsWith("PATCH")));
+        Assert.Equal(v.Size, new FileInfo(v.Path).Length);
     }
 
     [Fact]

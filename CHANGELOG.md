@@ -8,6 +8,7 @@ What changed in each Savefile (formerly Cnema) release. The app shows the entrie
 - New: **Public or Private**. A private post is one only you can see in Lightcone. This needs Lightcone Server 1.0.1 or newer, and Savefile won't send anything as private to a server that can't keep it private.
 - After sending, you can edit the caption and switch between public and private: right-click the clip or screenshot, or use the Lightcone list. Both also work while something is still on its way.
 - "Send new clips automatically" works as before, without a window. A new switch under it sends them as private.
+- Good to know: clips are still sent in full quality, but newer Lightcone servers may convert them and keep only a smaller version. Lightcone isn't a backup, and Savefile never deletes your own clip because it was sent.
 
 ## 0.60.0
 - New: **browse your clips with the keyboard**. The arrow keys move the highlight from clip to clip, Space or Enter opens the one it's on, and Esc brings you back to it. Home, End, Page Up and Page Down work too, and Down or Enter in the search box goes straight to the first result. The switch is under Settings › Library.

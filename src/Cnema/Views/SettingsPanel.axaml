@@ -1570,7 +1570,7 @@
                 <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" Margin="4,0" svc:Tr.Text="Update Lightcone Server to 1.1.0 to send screenshots."
                            IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.NeedsShotUpdate}" />
                 <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Margin="4,0"
-                           svc:Tr.Text="Sent with a clip: your caption, its title, game, tags and when it was recorded. With a screenshot: your caption, the game and the time. Never sent: friends, notes, transcripts, voices and text read off the screen. Deleting something in Savefile doesn't delete it in Lightcone." />
+                           svc:Tr.Text="Sent with a clip: your caption, its title, game, tags and when it was recorded. With a screenshot: your caption, the game and the time. Never sent: friends, notes, transcripts, voices and text read off the screen. Deleting something in Savefile doesn't delete it in Lightcone. Lightcone isn't a backup: it may convert a clip and keep only a smaller version, so keep your own file if you want full quality." />
               </StackPanel>
 
               <!-- ==== Accessibility ==== -->

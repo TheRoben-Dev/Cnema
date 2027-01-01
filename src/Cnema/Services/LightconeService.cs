@@ -25,11 +25,15 @@ public sealed class LightconeConnection
     public bool? Screenshots { get; set; }
 }
 
-/// <summary>What one library video looked like when it was sent (or queued), and where it is on the server.</summary>
+/// <summary>
+/// What one library video looked like when it was sent (or queued), and where it is on the server. The server may convert
+/// it and throw the sent file away, so a sent mark never means there's a copy: nothing may be deleted here because of it.
+/// </summary>
 public sealed class LightconeClip
 {
     /// <summary>Savefile's own id for the clip: sending it again can never make a second copy.</summary>
     public string ClientId { get; set; } = "";
+    /// <summary>The file here, as it was sent. Never the size in the server's answer: that's of what it keeps.</summary>
     public long Size { get; set; }
     public DateTime ModifiedUtc { get; set; }
     public string? UploadId { get; set; }
