@@ -219,6 +219,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var error = await CheckForUpdatesCoreAsync(announce: false);
         UpdateStatus = error is not null ? T("Couldn't check for updates: ") + error
             : Update is { } u ? F("Version {0} is available.", u.Version.ToString(3))
+            : UpdateService.NotReadyYet is { } next ? F("Version {0} is out, but the build for your system isn't ready yet. Try again in a little while.", next.ToString(3))
             : F("You have the latest version ({0}).", UpdateService.CurrentText);
     }
 
