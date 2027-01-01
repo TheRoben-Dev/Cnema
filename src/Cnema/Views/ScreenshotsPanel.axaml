@@ -26,15 +26,26 @@
       <!-- ==== the grid ==== -->
       <DockPanel IsVisible="{Binding !IsViewingShot}">
         <!-- The same page head as the library's, which its name gives it the looks of -->
-        <Grid x:Name="Toolbar" DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="28,0" Background="Transparent">
+        <Grid x:Name="Toolbar" DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="28,0" Background="Transparent">
           <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,14,0">
             <TextBlock Classes="ngdata ngon" Text="{Binding DossierKicker}" Margin="0,0,0,1" TextTrimming="CharacterEllipsis" />
             <TextBlock Classes="display pagetitle" svc:Tr.Text="Screenshots" TextTrimming="CharacterEllipsis" />
             <TextBlock Classes="dim ngoff" FontSize="12" Text="{Binding ShotsFolderText}" TextTrimming="PathSegmentEllipsis" />
             <TextBlock Classes="ngdata ngon" Text="{Binding ShotsFolderText}" TextTrimming="PathSegmentEllipsis" />
           </StackPanel>
-          <Button Grid.Column="1" Classes="soft" VerticalAlignment="Center" svc:Tr.Content="Take a screenshot" Command="{Binding TakeShotNowCommand}" />
-          <Button Grid.Column="2" Classes="soft" VerticalAlignment="Center" Margin="8,0,0,0" svc:Tr.Content="Open folder" Command="{Binding OpenShotsFolderCommand}" />
+          <Button Grid.Column="1" Classes="soft" VerticalAlignment="Center" Margin="0,0,8,0" svc:Tr.Tip="On their way to Lightcone" IsVisible="{Binding ShowLightconeButton}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{StaticResource IcSend}" Width="13" Height="13" />
+              <TextBlock Text="{Binding Lightcone.ButtonText}" FontSize="13" />
+            </StackPanel>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <ContentControl Content="{Binding Lightcone}" />
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <Button Grid.Column="2" Classes="soft" VerticalAlignment="Center" svc:Tr.Content="Take a screenshot" Command="{Binding TakeShotNowCommand}" />
+          <Button Grid.Column="3" Classes="soft" VerticalAlignment="Center" Margin="8,0,0,0" svc:Tr.Content="Open folder" Command="{Binding OpenShotsFolderCommand}" />
         </Grid>
         <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding ShotGames}" IsVisible="{Binding ShowShotGames}" Margin="28,0,20,8">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -62,6 +73,11 @@
                           <MenuItem svc:Tr.Header="Open" Click="OnOpenClick" />
                           <MenuItem svc:Tr.Header="Copy" Click="OnCopyClick" />
                           <MenuItem svc:Tr.Header="Show in file manager" Click="OnRevealClick" />
+                          <MenuItem svc:Tr.Header="Send to Lightcone" Click="OnSendClick" Tag="send" />
+                          <MenuItem svc:Tr.Header="Open in Lightcone" Click="OnOpenLinkClick" Tag="link" />
+                          <MenuItem svc:Tr.Header="Copy Lightcone link" Click="OnCopyLinkClick" Tag="link" />
+                          <MenuItem svc:Tr.Header="Edit Lightcone caption…" Click="OnEditCaptionClick" Tag="link" />
+                          <MenuItem Click="OnPrivateClick" Tag="private" />
                           <Separator />
                           <MenuItem svc:Tr.Header="Delete" Click="OnDeleteClick" />
                         </ContextMenu>
@@ -77,7 +93,15 @@
                         </c:AspectPanel>
                         <StackPanel Spacing="1" Margin="2,0">
                           <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Classes="dim" Text="{Binding When}" FontSize="11" />
+                          <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="dim" Text="{Binding When}" FontSize="11" />
+                            <!-- Lightcone: there (dim), on its way (highlight) or failed (red) -->
+                            <Panel Grid.Column="1" ToolTip.Tip="{Binding LightconeText}" Background="Transparent">
+                              <PathIcon Data="{StaticResource IcSend}" Width="11" Height="11" Foreground="{DynamicResource TextDim}" IsVisible="{Binding IsSentToLightcone}" />
+                              <PathIcon Data="{StaticResource IcSend}" Width="11" Height="11" Foreground="{DynamicResource Highlight}" IsVisible="{Binding IsGoingToLightcone}" />
+                              <PathIcon Data="{StaticResource IcSend}" Width="11" Height="11" Foreground="{DynamicResource Danger}" IsVisible="{Binding IsLightconeFailed}" />
+                            </Panel>
+                          </Grid>
                         </StackPanel>
                       </StackPanel>
                     </Button>
@@ -92,7 +116,7 @@
 
       <!-- ==== one picture ==== -->
       <DockPanel IsVisible="{Binding IsViewingShot}">
-        <Grid DockPanel.Dock="Top" x:Name="ViewerBar" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="20,12" Background="Transparent">
+        <Grid DockPanel.Dock="Top" x:Name="ViewerBar" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" Margin="20,12" Background="Transparent">
           <Button Classes="ghost" Padding="8" svc:Tr.Tip="Back to all screenshots (Esc)" Command="{Binding CloseShotCommand}">
             <PathIcon Data="{StaticResource IcChevronLeft}" Width="14" Height="14" />
           </Button>
@@ -103,9 +127,13 @@
               <TextBlock Classes="dim" FontSize="11" Text="{Binding ShotPosition}" />
             </StackPanel>
           </StackPanel>
-          <Button Grid.Column="2" Classes="soft" svc:Tr.Content="Copy" Command="{Binding CopyShotCommand}" />
-          <Button Grid.Column="3" Classes="soft" Margin="6,0" svc:Tr.Content="Show in folder" Command="{Binding RevealShotCommand}" />
-          <Button Grid.Column="4" Classes="ghost" Padding="8" svc:Tr.Tip="Delete (Del)" Command="{Binding DeleteShotCommand}">
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="0,0,6,0">
+            <Button Classes="soft" svc:Tr.Content="Open in Lightcone" IsVisible="{Binding IsOpenShotSent}" Command="{Binding OpenShotInLightconeCommand}" />
+            <Button Classes="soft" svc:Tr.Content="Send to Lightcone" IsVisible="{Binding ShowLightconeShots}" Command="{Binding SendShotCommand}" />
+          </StackPanel>
+          <Button Grid.Column="3" Classes="soft" svc:Tr.Content="Copy" Command="{Binding CopyShotCommand}" />
+          <Button Grid.Column="4" Classes="soft" Margin="6,0" svc:Tr.Content="Show in folder" Command="{Binding RevealShotCommand}" />
+          <Button Grid.Column="5" Classes="ghost" Padding="8" svc:Tr.Tip="Delete (Del)" Command="{Binding DeleteShotCommand}">
             <PathIcon Data="{StaticResource IcDelete}" Width="15" Height="15" />
           </Button>
         </Grid>

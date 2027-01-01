@@ -1509,8 +1509,8 @@
                   <StackPanel>
                     <Grid Classes="row" ColumnDefinitions="*,Auto">
                       <StackPanel Spacing="2">
-                        <TextBlock svc:Tr.Text="Send clips to Lightcone" />
-                        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="Puts a Send button on your clips. They go to your own Lightcone server, where everyone with an account can watch them, and nowhere else." />
+                        <TextBlock svc:Tr.Text="Send clips and screenshots to Lightcone" />
+                        <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="Puts a Send button on your clips and screenshots. You write a caption and pick who sees the post. They go to your own Lightcone server, and nowhere else." />
                       </StackPanel>
                       <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding FeatureLightcone}" />
                     </Grid>
@@ -1554,12 +1554,23 @@
                       </StackPanel>
                       <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding FeatureLightconeAuto}" />
                     </Grid>
+                    <Panel IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.CanHide}">
+                      <Grid Classes="row" ColumnDefinitions="*,Auto" IsVisible="{Binding FeatureLightconeAuto}" IsEnabled="{Binding FeatureLightcone}">
+                        <StackPanel Spacing="2">
+                          <TextBlock svc:Tr.Text="Send them as private" />
+                          <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" svc:Tr.Text="Only you see them in Lightcone, until you make them public." />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding FeatureLightconeAutoPrivate}" />
+                      </Grid>
+                    </Panel>
                   </StackPanel>
                 </Border>
                 <TextBlock FontSize="12" TextWrapping="Wrap" Margin="4,0" Text="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.Status}" IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.HasStatus}"
                            Classes.err="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.IsError}" Classes.dim="{Binding !#Root.((vm:MainViewModel)DataContext).Lightcone.IsError}" />
+                <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" Margin="4,0" svc:Tr.Text="Update Lightcone Server to 1.1.0 to send screenshots."
+                           IsVisible="{Binding #Root.((vm:MainViewModel)DataContext).Lightcone.NeedsShotUpdate}" />
                 <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Margin="4,0"
-                           svc:Tr.Text="Sent with a clip: its title, game, tags and when it was recorded. Never sent: friends, notes, transcripts, voices and text read off the screen. Deleting a clip in Savefile doesn't delete it in Lightcone." />
+                           svc:Tr.Text="Sent with a clip: your caption, its title, game, tags and when it was recorded. With a screenshot: your caption, the game and the time. Never sent: friends, notes, transcripts, voices and text read off the screen. Deleting something in Savefile doesn't delete it in Lightcone. Lightcone isn't a backup: it may convert a clip and keep only a smaller version, so keep your own file if you want full quality." />
               </StackPanel>
 
               <!-- ==== Accessibility ==== -->

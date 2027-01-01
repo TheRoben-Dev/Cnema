@@ -14,8 +14,15 @@ namespace Cnema.Tests;
 /// <summary>A small Lightcone that follows the clip API's description, with switches to make it misbehave.</summary>
 internal sealed class StandInLightcone : IDisposable
 {
-    public sealed class Upload { public string Id = "", ClientId = "", FileName = ""; public long Size; public MemoryStream Bytes = new(); public JsonElement Start; }
-    public sealed record Clip(string Id, string ClientId, byte[] Bytes, JsonElement Start);
+    public sealed class Upload { public string Id = "", ClientId = "", FileName = ""; public long Size; public MemoryStream Bytes = new(); public JsonElement Start; public bool Private; public string Description = ""; }
+    public sealed class Clip(string id, string clientId, byte[] bytes, JsonElement start, string fileName)
+    {
+        public string Id => id; public string ClientId => clientId; public byte[] Bytes => bytes; public JsonElement Start => start; public string FileName => fileName;
+        public bool Private, Deleted;
+        public string Description = "";
+        public string Kind => LightconeService.IsPicture(fileName) ? "screenshot" : "clip";
+        public string Url => Kind == "clip" ? "/clips/" + id : "/social/shot/" + id;
+    }
 
     private HttpListener _http = null!;
     public int Port { get; }
@@ -23,6 +30,10 @@ internal sealed class StandInLightcone : IDisposable
     public string Key = "lcc_first-key";
     public string AccountId = "a1";
     public string? Code = "123456";
+    /// <summary>What the server can do. 1.0.1 knows Private and no screenshots; older ones know neither.</summary>
+    public bool KnowsPrivate = true, TakesShots = true;
+    /// <summary>Says it can do Private and then doesn't.</summary>
+    public bool Lies;
     public bool TooManyTries, ClipsOn = true;
     public int ChunkBytes = 1000;
     public readonly ConcurrentDictionary<string, Upload> Uploads = new();
@@ -35,6 +46,9 @@ internal sealed class StandInLightcone : IDisposable
     /// <summary>Answers with nothing when this many bytes are in. Once.</summary>
     public long EmptyAt = -1;
     public string? RedirectTo;
+    public string State = "ready";
+    /// <summary>What's left after the server converted the clip; null when it kept it as it was.</summary>
+    public long? KeptSize;
 
     public StandInLightcone()
     {
@@ -80,7 +94,8 @@ internal sealed class StandInLightcone : IDisposable
             await c.Response.OutputStream.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(o, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
             c.Response.Close();
         }
-        object ClipOf(Clip k) => new { id = k.Id, url = "/clips/" + k.Id };
+        object ClipOf(Clip k) => KnowsPrivate && !Lies ? new { id = k.Id, url = k.Url, kind = k.Kind, @private = k.Private, description = k.Description, state = State, size = KeptSize ?? k.Bytes.Length }
+            : new { id = k.Id, url = k.Url };
 
         if (path == "/api/clips/connect")
         {
@@ -95,21 +110,38 @@ internal sealed class StandInLightcone : IDisposable
         if (Trouble?.Invoke(method, path) is { } t) { await Say(t.Item1, new { error = t.Item2 }); return; }
         if (path == "/api/clips/connection")
         {
-            await Say(200, new { enabled = ClipsOn, account = new { id = AccountId, name = "Tester" }, maxBytes = 8589934592, freeBytes = 412000000000, extensions = new[] { ".mp4" } });
+            var about = new Dictionary<string, object> { ["enabled"] = ClipsOn, ["account"] = new { id = AccountId, name = "Tester" }, ["maxBytes"] = 8589934592, ["freeBytes"] = 412000000000, ["extensions"] = new[] { ".mp4" } };
+            if (KnowsPrivate) about["privateClips"] = true;
+            if (TakesShots) about["screenshots"] = true;
+            await Say(200, about);
             return;
         }
         if (path == "/api/clips/uploads" && method == "POST")
         {
             var s = JsonDocument.Parse(body.ToArray()).RootElement;
             var clientId = s.GetProperty("clientId").GetString()!;
-            if (Clips.TryGetValue(clientId, out var had)) { await Say(200, new { clip = ClipOf(had) }); return; }
+            if (!TakesShots && LightconeService.IsPicture(s.GetProperty("fileName").GetString()!)) { await Say(400, new { error = "That file type can't be sent." }); return; }
+            if (Clips.TryGetValue(clientId, out var had) && had.Deleted) { had.Deleted = false; Apply(had, s); }
+            if (had is not null) { await Say(200, new { clip = ClipOf(had) }); return; }
             var u = Uploads.Values.FirstOrDefault(x => x.ClientId == clientId && x.Size == s.GetProperty("size").GetInt64());
             if (u is null)
             {
                 u = new Upload { Id = Guid.NewGuid().ToString("N"), ClientId = clientId, Size = s.GetProperty("size").GetInt64(), FileName = s.GetProperty("fileName").GetString()!, Start = s };
                 Uploads[u.Id] = u;
             }
+            // An unfinished upload takes the values sent now; a caption left out keeps the one from before.
+            if (s.TryGetProperty("private", out var pv)) u.Private = pv.GetBoolean();
+            if (s.TryGetProperty("description", out var dv)) u.Description = dv.GetString()!;
             await Say(200, new { id = u.Id, offset = u.Bytes.Length, chunkBytes = ChunkBytes });
+            return;
+        }
+        if (!path.StartsWith("/api/clips/uploads/"))
+        {
+            if (Clips.Values.FirstOrDefault(x => path == "/api/clips/" + x.Id && !x.Deleted) is not { } k) { await Say(404, new { error = "No such clip." }); return; }
+            if (method == "DELETE") { k.Deleted = true; c.Response.StatusCode = 204; c.Response.Close(); return; }
+            if (method != "PATCH") { await Say(405, new { error = "No." }); return; }
+            Apply(k, JsonDocument.Parse(body.ToArray()).RootElement);
+            await Say(200, ClipOf(k));
             return;
         }
         var id = path["/api/clips/uploads/".Length..];
@@ -121,9 +153,18 @@ internal sealed class StandInLightcone : IDisposable
         if (EmptyAt >= 0 && have >= EmptyAt) { EmptyAt = -1; c.Response.Close(); return; }
         if (AfterPiece is { } after) await after(have);
         if (have < up.Size) { await Say(200, new { offset = have, clip = (object?)null }); return; }
-        var clip = Clips[up.ClientId] = new Clip("clip" + (Clips.Count + 1), up.ClientId, up.Bytes.ToArray(), up.Start);
+        var clip = Clips[up.ClientId] = new Clip("clip" + (Clips.Count + 1), up.ClientId, up.Bytes.ToArray(), up.Start, up.FileName)
+        {
+            Private = KnowsPrivate && !Lies && up.Private, Description = up.Description,
+        };
         Uploads.TryRemove(id, out _);
         await Say(200, new { offset = have, clip = ClipOf(clip) });
+    }
+
+    private void Apply(Clip k, JsonElement s)
+    {
+        if (KnowsPrivate && !Lies && s.TryGetProperty("private", out var p)) k.Private = p.GetBoolean();
+        if (s.TryGetProperty("description", out var d)) k.Description = d.GetString()!;
     }
 }
 
@@ -317,6 +358,32 @@ public sealed class LightconeTests : IDisposable
         await Until(() => again.State == LightconeSendState.Sent, "sent again");
         Assert.Single(_server.Clips);
         Assert.Equal(pieces, _server.Calls.Count(c => c.StartsWith("PATCH")));
+    }
+
+    [Theory]
+    [InlineData("processing")]
+    [InlineData("ready")]
+    public async Task AClipTheServerConvertsIsStillThatClip(string state)
+    {
+        (_server.State, _server.KeptSize) = (state, 777);
+        var s = await ConnectedAsync();
+        var v = Video();
+        var send = s.Send(v, "x", null)!;
+        await Until(() => send.State == LightconeSendState.Sent, "sent");
+        Assert.Equal(v.Size, send.Size);
+        await s.StopAsync();
+
+        s = Savefile(); // after a restart too
+        Assert.True(s.IsSent(v));
+        Assert.NotNull(s.LinkFor(v));
+        var pieces = _server.Calls.Count(c => c.StartsWith("PATCH"));
+        var again = s.Send(v, "x", null)!;
+        await Until(() => again.State == LightconeSendState.Sent, "sent again");
+        Assert.True(s.IsSent(v));
+        Assert.Single(_server.Clips);
+        Assert.Equal(v.Size, _server.Clips.Values.Single().Start.GetProperty("size").GetInt64());
+        Assert.Equal(pieces, _server.Calls.Count(c => c.StartsWith("PATCH")));
+        Assert.Equal(v.Size, new FileInfo(v.Path).Length);
     }
 
     [Fact]
@@ -602,6 +669,209 @@ public sealed class LightconeTests : IDisposable
         Assert.Equal(calls, _server.Calls.Count);
         s.Enabled = true;
         await Until(() => s.IsSent(v), "sent once on");
+    }
+
+    // ---------- captions, Private and screenshots ----------
+
+    private const string Written = "Första rundan 🎉\nvi klarade det, på håret!";
+
+    private VideoEntry Shot(string name = "Screenshot 2027-01-01 21-14-03.png", int size = 2500) => Video(name, size);
+    private static LightconeSend SendShot(LightconeService s, VideoEntry e, string? caption = null, bool isPrivate = false) =>
+        s.SendFile(e.Path, e.Size, e.ModifiedUtc, "shot", "Destiny 2", caption, isPrivate)!;
+
+    [Fact]
+    public async Task CaptionsArriveAsWritten()
+    {
+        var s = await ConnectedAsync();
+        var (clip, shot) = (Video(), Shot());
+        s.Send(clip, "x", "Triple kill", caption: "  " + Written.Replace("\n", "\r\n") + "\n ");
+        SendShot(s, shot, Written);
+        await Until(() => s.IsSent(clip) && s.IsSent(shot), "sent");
+        Assert.All(_server.Clips.Values, c => Assert.Equal(Written, c.Description));
+        Assert.All(_server.Clips.Values, c => Assert.False(c.Private));
+        Assert.Equal("Triple kill", _server.Clips.Values.Single(c => c.Kind == "clip").Start.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task WithoutACaptionNothingExtraIsSent()
+    {
+        var s = await ConnectedAsync();
+        var (v, shot) = (Video(), Shot());
+        s.Send(v, "x", null, caption: " \n ");
+        SendShot(s, shot);
+        await Until(() => s.IsSent(v) && s.IsSent(shot), "sent");
+        Assert.All(_server.Clips.Values, c => Assert.False(c.Start.TryGetProperty("description", out _)));
+        Assert.DoesNotContain(_server.Calls, c => c.StartsWith("PATCH /api/clips/clip"));
+    }
+
+    [Fact]
+    public async Task AScreenshotGoesWithItsGameAndTimeAndNoTitle()
+    {
+        var s = await ConnectedAsync();
+        s.DetailsFor = (_, _) => throw new InvalidOperationException("not a library video");
+        var shot = Shot();
+        var send = SendShot(s, shot);
+        await Until(() => s.IsSent(shot), "sent");
+        var got = Assert.Single(_server.Clips.Values);
+        Assert.Equal(File.ReadAllBytes(shot.Path), got.Bytes);
+        Assert.Equal("Screenshot 2027-01-01 21-14-03.png", got.FileName);
+        Assert.False(got.Start.TryGetProperty("title", out _));
+        Assert.Equal("Destiny 2", got.Start.GetProperty("game").GetProperty("name").GetString());
+        Assert.Equal(shot.ModifiedUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"), got.Start.GetProperty("capturedAt").GetString());
+        Assert.Equal(_server.Address + "/social/shot/clip1", s.LinkFor(shot));
+        Assert.Equal(s.LinkFor(shot), s.LinkFor(send));
+        var to = Path.Combine(_dir, "moved.png");
+        File.Move(shot.Path, to);
+        s.Moved(shot.Path, to);
+        Assert.True(s.IsSent(Entry(to)));
+    }
+
+    [Fact]
+    public async Task CaptionAndPrivateSurviveARestart()
+    {
+        var first = await ConnectedAsync();
+        var v = Video();
+        var half = new TaskCompletionSource();
+        _server.AfterPiece = async have => { if (have == 5000) { half.TrySetResult(); await Task.Delay(200); } };
+        first.Send(v, "x", null, caption: Written, isPrivate: true);
+        await half.Task;
+        await first.StopAsync();
+        _server.AfterPiece = null;
+        _server.Uploads.Clear(); // even when the server has to be told from the start
+        var second = Savefile();
+        await Until(() => second.IsSent(v), "sent after restart");
+        var clip = Assert.Single(_server.Clips.Values);
+        Assert.Equal((Written, true), (clip.Description, clip.Private));
+        Assert.True(second.SentAs(v)!.Private);
+    }
+
+    [Theory]
+    [InlineData(5000)]
+    [InlineData(10_500)] // with the last piece: it's there before the server hears about it
+    public async Task ChangedOnTheWay(int at)
+    {
+        var s = await ConnectedAsync();
+        var v = Video();
+        LightconeSend? send = null;
+        _server.AfterPiece = have => { if (have == at) Assert.True(s.ChangePending(send!, null, true)); return Task.CompletedTask; };
+        send = s.Send(v, "x", null, caption: "first");
+        await Until(() => s.IsSent(v), "sent");
+        var clip = Assert.Single(_server.Clips.Values);
+        Assert.Equal(("", true), (clip.Description, clip.Private));
+        Assert.Equal(11, _server.Calls.Count(c => c.StartsWith("PATCH /api/clips/uploads/"))); // nothing twice
+        Assert.False(s.ChangePending(send!, "late", false));
+    }
+
+    [Fact]
+    public async Task AServerWithoutPrivateNeverGetsAPrivatePost()
+    {
+        _server.KnowsPrivate = false;
+        var s = await ConnectedAsync();
+        var v = Video();
+        var send = s.Send(v, "x", null, isPrivate: true)!;
+        await Until(() => send.State == LightconeSendState.Failed, "refused");
+        Assert.Empty(_server.Uploads);
+        Assert.Empty(_server.Clips);
+        Assert.False(s.Connection!.PrivateClips);
+    }
+
+    [Fact]
+    public async Task APostThatCameOutPublicIsTakenBack()
+    {
+        _server.Lies = true;
+        var s = await ConnectedAsync();
+        var v = Video();
+        var send = s.Send(v, "x", null, isPrivate: true)!;
+        await Until(() => send.State == LightconeSendState.Failed, "refused");
+        Assert.True(Assert.Single(_server.Clips.Values).Deleted);
+        Assert.False(s.IsSent(v));
+        // Public after all: the same clip comes back.
+        s.Send(v, "x", null);
+        await Until(() => s.IsSent(v), "sent");
+        Assert.False(Assert.Single(_server.Clips.Values).Deleted);
+    }
+
+    [Fact]
+    public async Task ScreenshotsNeedAServerThatTakesThem()
+    {
+        _server.TakesShots = false;
+        var s = await ConnectedAsync();
+        var (shot, v) = (Shot(), Video());
+        var send = SendShot(s, shot);
+        s.Send(v, "x", null, caption: Written);
+        await Until(() => s.IsSent(v), "the clip still goes");
+        Assert.Equal(LightconeSendState.Failed, send.State);
+        Assert.Contains("1.1.0", send.Note);
+        Assert.False(s.Connection!.Screenshots);
+        Assert.Equal(Written, Assert.Single(_server.Clips.Values).Description);
+        _server.TakesShots = true;
+        Assert.True((await s.CheckAsync()).Screenshots);
+        Assert.True(s.Connection.Screenshots);
+    }
+
+    [Fact]
+    public async Task SwitchingAndEditingAfterwards()
+    {
+        var s = await ConnectedAsync();
+        var v = Video();
+        s.Send(v, "x", null, caption: "one");
+        await Until(() => s.IsSent(v), "sent");
+        var clip = Assert.Single(_server.Clips.Values);
+        var id = s.SentAs(v)!.ClipId!;
+        Assert.True((await s.ChangeAsync(id, null, true)).Private);
+        Assert.Equal((true, "one"), (clip.Private, clip.Description));
+        Assert.True(s.SentAs(v)!.Private);
+        clip.Description = "changed in Lightcone";
+        Assert.Equal("changed in Lightcone", (await s.LookAsync(id)).Caption);
+        await s.ChangeAsync(id, "", null);
+        Assert.Equal((true, ""), (clip.Private, clip.Description));
+        await s.ChangeAsync(id, null, false);
+        Assert.False(clip.Private);
+    }
+
+    [Fact]
+    public async Task PostingAgainNeverOpensAPrivatePostByItself()
+    {
+        var s = await ConnectedAsync();
+        var v = Video();
+        s.Send(v, "x", null, caption: "one");
+        await Until(() => s.IsSent(v), "sent");
+        var clip = Assert.Single(_server.Clips.Values);
+        clip.Private = true; // made private in Lightcone; Savefile doesn't know
+        var again = s.Send(v, "x", null)!;
+        await Until(() => again.State == LightconeSendState.Sent, "again");
+        Assert.Equal((true, "one"), (clip.Private, clip.Description));
+        Assert.True(s.SentAs(v)!.Private);
+        // Now it's known to be private, so Public is a choice.
+        again = s.Send(v, "x", null, caption: "two")!;
+        await Until(() => again.State == LightconeSendState.Sent, "public");
+        Assert.Equal((false, "two"), (clip.Private, clip.Description));
+        again = s.Send(v, "x", null, isPrivate: true)!;
+        await Until(() => again.State == LightconeSendState.Sent, "private");
+        Assert.True(clip.Private);
+    }
+
+    [Fact]
+    public async Task AnUploadTakenUpAgainGetsTheNewCaption()
+    {
+        var s = await ConnectedAsync();
+        var v = Video();
+        _server.Trouble = (m, p) => m == "PATCH" ? (413, "Too big.") : null;
+        var send = s.Send(v, "x", null, caption: "first", isPrivate: true)!;
+        await Until(() => send.State == LightconeSendState.Failed, "failed");
+        _server.Trouble = null;
+        s.Send(v, "x", null);
+        await Until(() => s.IsSent(v), "sent");
+        var clip = Assert.Single(_server.Clips.Values);
+        Assert.Equal(("", false), (clip.Description, clip.Private));
+    }
+
+    [Fact]
+    public void LongCaptionsAreCutWithoutBreakingAnEmoji()
+    {
+        Assert.Equal(1999, LightconeService.CleanCaption(new string('a', 1999) + "🎉")!.Length);
+        Assert.Equal(2000, LightconeService.CleanCaption(new string('a', 1998) + "🎉b")!.Length);
+        Assert.Null(LightconeService.CleanCaption("\r\n "));
     }
 
     // ---------- what's told ----------

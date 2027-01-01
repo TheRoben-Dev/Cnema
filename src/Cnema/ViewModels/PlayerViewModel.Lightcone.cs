@@ -11,14 +11,15 @@ public sealed partial class PlayerViewModel
 
     // Set by the main view model, which owns the connection and the queue.
     public Func<bool>? CanSend { get; set; }
-    public Func<VideoItemViewModel, Task<bool>>? ConfirmSend { get; set; }
+    /// <summary>Opens the window for the caption; null when it was cancelled.</summary>
+    public Func<VideoItemViewModel, Task<LightconePostViewModel?>>? AskPost { get; set; }
     /// <summary>Sends the video as it is.</summary>
     public Func<VideoItemViewModel, Task>? SendWhole { get; set; }
     /// <summary>(video, extension) to the file the edited version is made in.</summary>
     public Func<VideoItemViewModel, string, string>? NewSendFile { get; set; }
     public Action<string>? DropSendFile { get; set; }
-    /// <summary>(video, edited file, title as shown): queues the finished edited version.</summary>
-    public Action<VideoItemViewModel, string, string?>? SendEdit { get; set; }
+    /// <summary>(video, edited file, post as written): queues the finished edited version.</summary>
+    public Action<VideoItemViewModel, string, LightconePostViewModel>? SendEdit { get; set; }
 
     [RelayCommand]
     private async Task SendEditedAsync()
@@ -27,7 +28,7 @@ public sealed partial class PlayerViewModel
         // Nothing cut or changed: the original goes, untouched.
         if (!ChangesVideo()) { await SendWhole!(item); return; }
         if (PlanExport(wholeIsFine: true) is not { } plan) return;
-        if (!await ConfirmSend!(item)) return;
+        if (await AskPost!(item) is not { } post) return;
         string target;
         try { target = NewSendFile!(item, TrimService.SuggestedExtension(plan.Source, plan.Mode)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -35,13 +36,12 @@ public sealed partial class PlayerViewModel
             ShowToast(T("Could not create the folder: ") + ex.Message);
             return;
         }
-        var shown = MainViewModel.TitleFor(item.Entry);
         var render = WorkFor(plan, target);
         await RunExportAsync(target, T("For Lightcone"), async (progress, ct) =>
         {
             try { await render(progress, ct); }
             catch { DropSendFile?.Invoke(target); throw; }
-            SendEdit!(item, target, shown);
+            SendEdit!(item, target, post);
         }, () => T("The edited version is ready and on its way to Lightcone."), reveal: false, temporary: true);
     }
 

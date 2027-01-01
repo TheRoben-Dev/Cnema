@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cnema.ViewModels"
+             xmlns:c="using:Cnema.Controls"
+             xmlns:svc="using:Cnema.Services"
+             x:Class="Cnema.Views.LightconePostPanel"
+             x:DataType="vm:MainViewModel"
+             KeyboardNavigation.TabNavigation="Cycle">
+  <UserControl.Styles>
+    <Style Selector="TextBox.caption">
+      <Setter Property="AcceptsReturn" Value="True" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="MaxLength" Value="{x:Static vm:LightconePostRow.MaxCaption}" />
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    </Style>
+  </UserControl.Styles>
+  <c:DossierFrame>
+    <Border Width="520" MaxHeight="760" Margin="0,24" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource Bg1}"
+            BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{DynamicResource R16}" Padding="22" BoxShadow="{DynamicResource DialogShadow}"
+            DataContext="{Binding LightconePost}" x:DataType="vm:LightconePostViewModel">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Classes="dlgtitle" Text="{Binding WindowTitle}" TextWrapping="Wrap" Margin="0,0,0,14" />
+
+        <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,14,0,0">
+          <StackPanel Spacing="6" IsVisible="{Binding IsPosting}">
+            <Border Background="{DynamicResource Bg2}" CornerRadius="{DynamicResource R8}" Padding="3" HorizontalAlignment="Left" IsVisible="{Binding ShowChoice}">
+              <StackPanel Orientation="Horizontal">
+                <RadioButton Classes="seg" GroupName="lightconewho" svc:Tr.Content="Public" IsChecked="{Binding !IsPrivate}" />
+                <RadioButton Classes="seg" GroupName="lightconewho" svc:Tr.Content="Private" IsChecked="{Binding IsPrivate}" />
+              </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding WhoText}" FontSize="12" TextWrapping="Wrap" />
+            <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding ShowPrivateHint}"
+                       svc:Tr.Text="To post something only you can see, update Lightcone Server to 1.0.1 or newer." />
+            <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap"
+                       svc:Tr.Text="The game goes along, and a clip's tags. Friends, notes and transcripts are never sent." />
+          </StackPanel>
+          <TextBlock Classes="err" FontSize="12" TextWrapping="Wrap" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Classes="soft" svc:Tr.Content="Cancel" Command="{Binding CancelCommand}" />
+            <Button Classes="accent" Content="{Binding PostText}" Command="{Binding PostCommand}" MinWidth="76" HorizontalContentAlignment="Center" />
+          </StackPanel>
+        </StackPanel>
+
+        <Panel>
+          <!-- one: a big preview over the caption -->
+          <Panel IsVisible="{Binding IsSingle}">
+          <DockPanel DataContext="{Binding First}" x:DataType="vm:LightconePostRow">
+            <c:AspectPanel DockPanel.Dock="Top">
+              <Border CornerRadius="{DynamicResource R9}" ClipToBounds="True" Background="{DynamicResource Bg2}">
+                <Panel>
+                  <PathIcon Data="{StaticResource IcImage}" Width="28" Height="28" Foreground="{DynamicResource Line}" />
+                  <Image Source="{Binding Thumb}" Stretch="Uniform" />
+                </Panel>
+              </Border>
+            </c:AspectPanel>
+            <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,10">
+              <TextBlock Text="{Binding Heading}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="dim" Text="{Binding Line}" FontSize="11" />
+              <TextBlock Foreground="{DynamicResource Highlight}" FontSize="11" IsVisible="{Binding NamesFriend}" svc:Tr.Text="This title names a friend." />
+              <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding IsThere}" svc:Tr.Text="Already in Lightcone. Posting it again changes that post." />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Bottom" Classes="dim" FontSize="11" HorizontalAlignment="Right" Margin="0,4,0,0" Text="{Binding Counter}" IsVisible="{Binding ShowCounter}" />
+            <TextBox Classes="caption" MinHeight="84" MaxHeight="170" Text="{Binding Caption}" svc:Tr.Watermark="Write a caption…" svc:Tr.Name="Write a caption…" />
+          </DockPanel>
+          </Panel>
+
+          <!-- several: a row each -->
+          <ScrollViewer IsVisible="{Binding IsSeveral}" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:LightconePostRow">
+                <Grid ColumnDefinitions="150,12,*" Margin="0,0,10,12">
+                  <Border VerticalAlignment="Top" Height="84" CornerRadius="{DynamicResource R9}" ClipToBounds="True" Background="{DynamicResource Bg2}">
+                    <Panel>
+                      <PathIcon Data="{StaticResource IcImage}" Width="22" Height="22" Foreground="{DynamicResource Line}" />
+                      <Image Source="{Binding Thumb}" Stretch="UniformToFill" />
+                    </Panel>
+                  </Border>
+                  <StackPanel Grid.Column="2" Spacing="2">
+                    <TextBlock Text="{Binding Heading}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="dim" Text="{Binding Line}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Foreground="{DynamicResource Highlight}" FontSize="11" IsVisible="{Binding NamesFriend}" svc:Tr.Text="This title names a friend." />
+                    <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding IsThere}" svc:Tr.Text="Already in Lightcone. Posting it again changes that post." />
+                    <TextBox Classes="caption" MinHeight="52" MaxHeight="110" Margin="0,4,0,0" Text="{Binding Caption}" svc:Tr.Watermark="Write a caption…" svc:Tr.Name="Write a caption…" />
+                    <TextBlock Classes="dim" FontSize="11" HorizontalAlignment="Right" Text="{Binding Counter}" IsVisible="{Binding ShowCounter}" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          </ScrollViewer>
+        </Panel>
+      </DockPanel>
+    </Border>
+  </c:DossierFrame>
+</UserControl>
