@@ -112,7 +112,7 @@ public sealed partial class MainViewModel
     private int _shotScan;
 
     [ObservableProperty] private bool _isShowingShots;
-    /// <summary>Replaced as a whole, like the library's list: filled in place, the grid left a new picture's card blank.</summary>
+    /// <summary>The pictures on show. Replaced whole: filled one by one, the grid left cards blank.</summary>
     [ObservableProperty] private List<ShotViewModel> _shotItems = new();
     public ObservableCollection<ShotGame> ShotGames { get; } = new();
     public bool ShowShotGames => ShotGames.Count > 2;
